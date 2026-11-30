@@ -893,6 +893,7 @@ function save() {
 }
 
 .asset-type-editor__image-preview {
+  position: relative;
   display: grid;
   place-items: center;
   width: 100%;
@@ -904,7 +905,11 @@ function save() {
   text-align: center;
 }
 
+/* Safari: a percentage height inside an aspect-ratio box is indefinite, so the
+ * image falls back to its intrinsic size and stretches. Pin it absolutely. */
 .asset-type-editor__image-preview img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;

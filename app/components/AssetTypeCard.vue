@@ -67,6 +67,7 @@ defineProps<{
 }
 
 .asset-type-card__image {
+  position: relative;
   aspect-ratio: 1;
   display: flex;
   align-items: center;
@@ -76,7 +77,13 @@ defineProps<{
   background: var(--ht-surface);
 }
 
+/* Safari: a percentage height inside an aspect-ratio box is indefinite, so the
+ * image falls back to its intrinsic size and stretches. Pin it absolutely. */
 .asset-type-card__image img {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: var(--ht-space-2);
   width: 100%;
   height: 100%;
   object-fit: contain;

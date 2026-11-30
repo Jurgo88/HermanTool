@@ -617,6 +617,7 @@ const hint = computed(() => {
 }
 
 .detail__image {
+  position: relative;
   aspect-ratio: 4 / 3;
   width: 100%;
   box-sizing: border-box;
@@ -629,7 +630,13 @@ const hint = computed(() => {
   box-shadow: var(--ht-shadow-card);
 }
 
+/* Safari: a percentage height inside an aspect-ratio box is indefinite, so the
+ * image falls back to its intrinsic size and stretches. Pin it absolutely. */
 .detail__image img {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: var(--ht-space-5);
   width: 100%;
   height: 100%;
   object-fit: contain;
@@ -766,6 +773,9 @@ const hint = computed(() => {
 }
 
 .detail__accessory-thumb img {
+  display: block;
+  min-width: 0;
+  min-height: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
