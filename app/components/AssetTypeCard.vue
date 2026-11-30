@@ -28,7 +28,7 @@ defineProps<{
         sk.publicCatalog.imagePlaceholder
       }}</span>
     </div>
-    <span class="asset-type-card__name">{{ name }}</span>
+    <span class="asset-type-card__name" :title="name">{{ name }}</span>
     <span class="asset-type-card__rate">
       <MoneyAmount :amount="dayRate" /> {{ sk.publicCatalog.perDaySuffix }}
     </span>
@@ -37,8 +37,12 @@ defineProps<{
 
 <style scoped>
 .asset-type-card {
-  /* Fills its grid cell, so every card in a row is the same height. */
-  height: 100%;
+  /* Fills its flex parent on both axes. Without flex/min-width the card shrinks
+   * to its text (the image is absolutely positioned, so it adds no width), and
+   * cards with shorter names came out narrower and, via aspect-ratio, shorter. */
+  flex: 1 1 auto;
+  min-width: 0;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: var(--ht-space-2);
@@ -96,8 +100,17 @@ defineProps<{
 }
 
 .asset-type-card__name {
-  /* Takes the spare height, so the price always sits on the bottom edge. */
+  /* Takes the spare height, so the price always sits on the bottom edge.
+   * Always two lines tall: shorter names reserve the space, longer ones are
+   * clamped, so every card has the same height. The full name is on S-02. */
   flex: 1 1 auto;
+  min-height: calc(2em * 1.3);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
   font-weight: 600;
   font-size: var(--ht-text-3);
   line-height: 1.3;
