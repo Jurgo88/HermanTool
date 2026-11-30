@@ -23,12 +23,15 @@ describe('privacy page (S-07, P7)', () => {
     expect(allText).not.toMatch(/\b7 dní\b/)
   })
 
-  // OQ #27: open retention periods are left visibly open, never invented.
-  it('leaves the undecided retention periods as placeholders', () => {
-    const openRetention = allText.match(/uchovávame \[doplniť: doba uchovávania/g) ?? []
-
-    // Reservation data, condition photos, Delivery address, marketing consent.
-    expect(openRetention).toHaveLength(4)
+  // D-69, D-70: every retention period is decided, none is left open, and
+  // the notice states exactly the decided values.
+  it('states the decided retention periods and leaves none open', () => {
+    expect(allText).not.toMatch(/\[doplniť: doba uchovávania/)
+    // Reservation data, condition photos and Delivery address (D-69).
+    expect(allText.match(/3 roky od vyúčtovania prenájmu/g)).toHaveLength(3)
+    // The marketing-consent record (D-69) and backups (D-70, OQ #3).
+    expect(allText).toContain('ešte 3 roky ako dôkaz')
+    expect(allText).toContain('Zálohy uchovávame 90 dní')
   })
 
   it('lists exactly the cookies the D-42 inventory found', () => {

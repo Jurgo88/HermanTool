@@ -30,6 +30,10 @@ NORMATIVE. Read it before implementing anything non-trivial.
   `docs/client-feedback/2026-11-15-poziadavky-klienta.md`
 - Part 4 §16.7 — pickup reminder the day before the start (D-68,
   answers OQ #7 for FR-41); D-17 stands for NoShow
+- Part 4 §16.8 — retention for the privacy notice: Customer records,
+  Delivery address, ConditionReport photos 3 years after Settlement,
+  marketing-consent record 3 years after withdrawal (D-69, OQ #27),
+  backups 90 days (D-70, OQ #3), EU data location (D-71)
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)
@@ -172,9 +176,12 @@ on 2026-10-03 — most items closed since the review; IR-02 closed on
 - Cancellation/refund policy (OQ #1) — leave cancel path unimplemented
 - ~~IdentityEvidence retention window value + legal basis (OQ #2)~~ — 
   resolved by D-61: 365 days, legitimate interest
-- Backup retention horizon value (OQ #3)
+- ~~Backup retention horizon value (OQ #3)~~ — resolved by D-70: 90 days;
+  the prune step in scripts/backup-and-record.mjs is not built yet
 - Controller–processor agreement (OQ #4)
-- Customer-record retention period + basis (OQ #27, IR-07)
+- ~~Customer-record retention period + basis (OQ #27)~~ — resolved by
+  D-69: 3 years after Settlement, legitimate interest; the erasure itself
+  (IR-07) is still unbuilt
 - Pilot day rates and deposits — imported values are provisional
   tiers (OQ #29, D-60); never treat them as the Tenant's price list
 - Online-payment discount percentage (OQ #31, D-65) — the setting stays
