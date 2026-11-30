@@ -150,6 +150,8 @@ function clearSelection() {
   padding: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Every row as tall as the tallest, so all cards share one size. */
+  grid-auto-rows: 1fr;
   gap: var(--ht-space-3);
 }
 
