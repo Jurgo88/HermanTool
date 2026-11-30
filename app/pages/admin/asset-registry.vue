@@ -885,6 +885,9 @@ await load()
 }
 
 .registry__thumb img {
+  display: block;
+  min-width: 0;
+  min-height: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
