@@ -23,7 +23,15 @@ const draftUnits = computed(() => lines.value.reduce((sum, line) => sum + line.q
     <header class="public-header" :class="{ 'public-header--joined': joined }">
       <div class="public-header__inner">
         <NuxtLink to="/" class="public-header__brand" :aria-label="sk.publicHeader.homeLabel">
-          <span class="public-header__wordmark">{{ sk.publicHeader.brandName }}</span>
+          <!-- The Tenant's own logo (D-59), white on the header gradient. The link
+            carries the accessible name, so the image itself is decorative. -->
+          <img
+            class="public-header__logo"
+            src="/brand/rent-star-logo.svg"
+            alt=""
+            width="204"
+            height="100"
+          />
           <span class="public-header__tagline">{{ sk.publicHeader.tagline }}</span>
         </NuxtLink>
         <nav class="public-header__nav" :aria-label="sk.publicHeader.navLabel">
@@ -87,17 +95,16 @@ const draftUnits = computed(() => lines.value.reduce((sum, line) => sum + line.q
 .public-header__brand {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ht-space-1);
   text-decoration: none;
   color: inherit;
 }
 
-.public-header__wordmark {
-  font-family: var(--ht-font-condensed);
-  font-weight: 600;
-  font-size: var(--ht-text-6);
-  line-height: 1.1;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
+.public-header__logo {
+  display: block;
+  width: auto;
+  height: calc(var(--ht-space-7) + var(--ht-space-4));
 }
 
 .public-header__tagline {
@@ -106,6 +113,29 @@ const draftUnits = computed(() => lines.value.reduce((sum, line) => sum + line.q
   font-size: var(--ht-text-2);
   text-transform: uppercase;
   letter-spacing: 0.06em;
+}
+
+/* Wide screens: the tagline sits beside the logo, behind a thin rule.
+ * On a phone it stays under the logo, where there is room for it. */
+@media (min-width: 720px) {
+  .public-header__inner {
+    align-items: center;
+  }
+
+  .public-header__brand {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--ht-space-4);
+  }
+
+  .public-header__logo {
+    height: calc(var(--ht-space-7) * 2);
+  }
+
+  .public-header__tagline {
+    padding: var(--ht-space-3) 0 var(--ht-space-3) var(--ht-space-4);
+    border-left: var(--ht-line-width) solid color-mix(in srgb, var(--ht-on-brand) 55%, transparent);
+  }
 }
 
 .public-header__nav {
