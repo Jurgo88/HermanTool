@@ -163,6 +163,34 @@ Prevádzkovateľ poslal pripomienky k podmienkam. Nová verzia návrhu je
 Všetky otvorené otázky (aj pre prevádzkovateľa) sú v
 `docs/client-feedback/2026-11-27-otazky-k-podmienkam.md`.
 
+## 7. Doplnenie — 30. 11. 2026: rozhodnuté lehoty a otázky k zásadám
+
+Prevádzkovateľ: StarCompany s. r. o., Cintorínska 12, 811 08 Bratislava,
+IČO 52467694. Kontakt pre osobné údaje: greenstar@greenstar.sk.
+
+Rozhodli sme tieto lehoty (D-69, D-70) a prosíme o potvrdenie:
+
+| Údaje | Doba | Základ |
+|---|---|---|
+| Meno, e-mail, telefón, adresa pri dovoze | 3 roky od vyúčtovania | zmluva, potom oprávnený záujem (premlčanie, § 101 OZ) |
+| Fotografie stavu náradia | 3 roky od vyúčtovania | oprávnený záujem |
+| Záznam o marketingovom súhlase | 3 roky od odvolania | oprávnený záujem (dôkaz súhlasu) |
+| Zálohy databázy | 90 dní | — |
+| Doklad totožnosti (D-61) | 365 dní od vyúčtovania | oprávnený záujem |
+
+**Otázky**
+
+1. Stačí pri kópii dokladu totožnosti oprávnený záujem, alebo podľa
+   § 78 ods. 6 zákona č. 18/2018 Z. z. potrebujeme písomný súhlas?
+2. Treba pri firemných zákazníkoch 4 roky (§ 397 Obchodného zákonníka)?
+3. Je Stripe náš sprostredkovateľ, alebo samostatný prevádzkovateľ?
+4. Stačí pri prenose do USA (Netlify, Resend, Stripe, Anthropic) všeobecný
+   odkaz na rámec EÚ – USA a štandardné zmluvné doložky?
+5. Zmluva podľa čl. 28 GDPR medzi prevádzkovateľom a vývojárom (OQ #4):
+   potrebná, a s akým obsahom?
+
+Návrh zásad je v aplikácii na stránke `/sukromie` (verzia 2026-11-navrh-2).
+
 ## Čo potrebujeme od vás na výstupe
 
 1. Odpoveď k odstúpeniu (bod 1) a schválené alebo upravené znenie čl. 9 a 10.

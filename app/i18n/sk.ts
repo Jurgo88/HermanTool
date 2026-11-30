@@ -46,16 +46,16 @@ export const sk = {
     // A string is a paragraph, an array of strings a list, and
     // `{ emphasis }` a paragraph the owner wants to stand out (#248).
     terms: {
-      version: '2026-11-navrh-2',
-      dateLabel: 'Návrh zo dňa 27. 11. 2026',
+      version: '2026-11-navrh-3',
+      dateLabel: 'Návrh zo dňa 30. 11. 2026',
       contentsHeading: 'Obsah',
       sections: [
         {
           heading: '1. Kto vám náradie prenajíma',
           body: [
-            'Prenajímateľom je [doplniť: obchodné meno] s. r. o., so sídlom [doplniť: adresa sídla], IČO: [doplniť], DIČ: [doplniť], IČ DPH: [doplniť], zapísaná v obchodnom registri Okresného súdu [doplniť], oddiel Sro, vložka č. [doplniť], ktorá podniká pod označením Rent Star (ďalej „prenajímateľ“ alebo „my“).',
+            'Prenajímateľom je StarCompany s. r. o., so sídlom Cintorínska 12, 811 08 Bratislava – Staré Mesto, IČO: 52467694, DIČ: 2121065793, IČ DPH: SK2121065793, zapísaná v obchodnom registri [doplniť: súd, oddiel Sro, vložka č.], ktorá podniká pod označením Rent Star (ďalej „prenajímateľ“ alebo „my“).',
             'Prevádzka, kde náradie preberáte a vraciate: [doplniť: adresa prevádzky]. Otváracie hodiny: [doplniť].',
-            'Kontakt: e-mail [doplniť], telefón [doplniť].',
+            'Kontakt: e-mail greenstar@greenstar.sk, telefón [doplniť].',
             'Tieto podmienky upravujú krátkodobý nájom náradia, ktoré si rezervujete na webovej stránke Rent Star. Nájomcom je fyzická osoba – spotrebiteľ, ktorá si náradie rezervuje (ďalej „vy“ alebo „nájomca“).',
           ],
         },
@@ -167,7 +167,7 @@ export const sk = {
           heading: '11. Odstúpenie od zmluvy uzavretej na diaľku',
           body: [
             '[Znenie tohto článku závisí od posúdenia, či sa na krátkodobý nájom náradia vzťahuje právo spotrebiteľa odstúpiť od zmluvy uzavretej na diaľku do 14 dní, alebo niektorá zo zákonných výnimiek. Doplní sa po právnom posúdení.]',
-            'Ak právo na odstúpenie máte, môžete od zmluvy odstúpiť bez uvedenia dôvodu do 14 dní odo dňa jej uzavretia, a to oznámením na e-mail [doplniť] alebo poštou na adresu sídla. Môžete použiť vzorový formulár v prílohe. Zaplatenú cenu vám vrátime do 14 dní od doručenia oznámenia.',
+            'Ak právo na odstúpenie máte, môžete od zmluvy odstúpiť bez uvedenia dôvodu do 14 dní odo dňa jej uzavretia, a to oznámením na e-mail greenstar@greenstar.sk alebo poštou na adresu sídla. Môžete použiť vzorový formulár v prílohe. Zaplatenú cenu vám vrátime do 14 dní od doručenia oznámenia.',
           ],
         },
         {
@@ -219,23 +219,24 @@ export const sk = {
     privacyPageBody:
       'Toto je návrh zásad ochrany súkromia. Kým ho neschváli právnik, nie je konečný a údaje v hranatých zátvorkách sa ešte doplnia.',
     // #247: the full privacy notice (GDPR Art. 13), drafted for counsel.
-    // Every retention period that is still open stays `[doplniť]` — never
-    // invent one: Customer records (OQ #27, IR-07), ConditionReport photos,
-    // Delivery address (D-66), marketing consent (#216). IdentityEvidence
+    // Retention periods are the decided ones: Customer records, Delivery
+    // address and ConditionReport photos 3 years after Settlement, the
+    // marketing-consent record 3 years after withdrawal (D-69), backups
+    // 90 days (D-70, OQ #3), storage regions D-71. IdentityEvidence
     // states D-61 as decided; the client's "7 days" request is #246 and
     // must not appear here until it supersedes D-61. Processors are OQ #4;
     // the cookie list is D-42's inventory. Change `version` with the text.
     // A string is a paragraph, an array of strings a list.
     privacy: {
-      version: '2026-11-navrh-1',
-      dateLabel: 'Návrh zo dňa 27. 11. 2026',
+      version: '2026-11-navrh-2',
+      dateLabel: 'Návrh zo dňa 30. 11. 2026',
       contentsHeading: 'Obsah',
       sections: [
         {
           heading: '1. Kto spracúva vaše údaje',
           body: [
-            'Prevádzkovateľom vašich osobných údajov je [doplniť: obchodné meno] s. r. o., so sídlom [doplniť: adresa sídla], IČO: [doplniť], ktorá podniká pod označením Rent Star (ďalej „my“).',
-            'S otázkami o vašich údajoch nám píšte na e-mail [doplniť] alebo nás kontaktujte na adrese sídla. [doplniť: či je určená zodpovedná osoba; ak áno, jej kontakt]',
+            'Prevádzkovateľom vašich osobných údajov je StarCompany s. r. o., so sídlom Cintorínska 12, 811 08 Bratislava – Staré Mesto, IČO: 52467694, ktorá podniká pod označením Rent Star (ďalej „my“).',
+            'S otázkami o vašich údajoch nám píšte na e-mail greenstar@greenstar.sk alebo nás kontaktujte na adrese sídla. Zodpovednú osobu sme neurčili, pretože nám to zákon neukladá.',
           ],
         },
         {
@@ -243,7 +244,8 @@ export const sk = {
           body: [
             'Pri rezervácii od vás potrebujeme meno a priezvisko, e-mail a telefónne číslo. K nim si zaznamenáme rezervované náradie, termín prenájmu, zaplatené sumy, zálohu, verziu podmienok, s ktorými ste súhlasili, a čas súhlasu.',
             'Tieto údaje potrebujeme na uzavretie a plnenie zmluvy o nájme (čl. 6 ods. 1 písm. b) GDPR): aby sme vám náradie mohli rezervovať, vydať, prijať späť a poslať vám potvrdenie a pripomienky e-mailom. Bez nich rezerváciu nemôžeme prijať.',
-            'Účtovné doklady uchovávame tak dlho, ako nám to ukladá zákon o účtovníctve (čl. 6 ods. 1 písm. c) GDPR), [overiť: 10 rokov]. Ostatné údaje o rezervácii uchovávame [doplniť: doba uchovávania a jej dôvod].',
+            'Ostatné údaje o rezervácii uchovávame 3 roky od vyúčtovania prenájmu. Toľko trvá všeobecná premlčacia doba, počas ktorej môžete vy alebo my uplatniť nároky z nájmu, napríklad za nevrátené alebo poškodené náradie. Po skončení prenájmu ich preto uchovávame na základe nášho oprávneného záujmu brániť sa pri takých nárokoch (čl. 6 ods. 1 písm. f) GDPR).',
+            'Účtovné doklady uchovávame 10 rokov, ako nám to ukladá zákon o účtovníctve (čl. 6 ods. 1 písm. c) GDPR).',
           ],
         },
         {
@@ -259,7 +261,7 @@ export const sk = {
           heading: '4. Fotografie stavu náradia',
           body: [
             'Pri vydaní a pri vrátení náradie odfotíme. Fotografie sú záznamom o stave náradia a podkladom na posúdenie prípadného poškodenia (čl. 6 ods. 1 písm. b) a f) GDPR). Fotíme náradie, nie vás.',
-            'Fotografie uchovávame [doplniť: doba uchovávania a jej dôvod].',
+            'Fotografie uchovávame 3 roky od vyúčtovania prenájmu, rovnako dlho ako údaje o rezervácii, pretože sú dôkazom pri spore o stav náradia.',
           ],
         },
         {
@@ -273,7 +275,7 @@ export const sk = {
           heading: '6. Adresa pri dovoze a odvoze',
           body: [
             'Ak si objednáte dovoz alebo odvoz, adresu použijeme len na doručenie a vyzdvihnutie náradia (čl. 6 ods. 1 písm. b) GDPR). Neposielame ju žiadnej mapovej ani inej službe tretej strany.',
-            'Adresu uchovávame [doplniť: doba uchovávania a jej dôvod].',
+            'Adresu uchovávame spolu s údajmi o rezervácii, teda 3 roky od vyúčtovania prenájmu.',
           ],
         },
         {
@@ -281,7 +283,7 @@ export const sk = {
           body: [
             'Ak v rezervácii zaškrtnete súhlas, budeme vám posielať ponuky a zľavy na váš e-mail (čl. 6 ods. 1 písm. a) GDPR). Súhlas je dobrovoľný a rezervácia od neho nezávisí. Zaznamenáme si jeho čas a znenie textu, ktorému ste ho dali.',
             'Súhlas môžete kedykoľvek odvolať odkazom v každom takom e-maile. Odvolanie nemá vplyv na zákonnosť spracúvania pred ním.',
-            'Záznam o súhlase uchovávame [doplniť: doba uchovávania a jej dôvod].',
+            'Ponuky vám posielame, kým súhlas neodvoláte. Záznam o súhlase a jeho odvolaní potom uchovávame ešte 3 roky ako dôkaz, že sme vám e-maily posielali oprávnene (oprávnený záujem, čl. 6 ods. 1 písm. f) GDPR); na nič iné váš e-mail už nepoužijeme.',
           ],
         },
         {
@@ -297,7 +299,8 @@ export const sk = {
           heading: '9. Prevádzka a bezpečnosť stránky',
           body: [
             'Pri návšteve stránky náš poskytovateľ hostingu zaznamenáva technické údaje, napríklad IP adresu a čas požiadavky, na zabezpečenie a prevádzku stránky (oprávnený záujem, čl. 6 ods. 1 písm. f) GDPR).',
-            'Chyby aplikácie posielame službe na sledovanie chýb. Osobné údaje z nich pred odoslaním odstránime. Záznamy o chybách sa mažú po 30 dňoch.',
+            'Chyby aplikácie posielame službe na sledovanie chýb, ktorá ich ukladá v EÚ. Osobné údaje z nich pred odoslaním odstránime. Záznamy o chybách sa mažú po 30 dňoch.',
+            'Databázu každú noc zálohujeme, aby sme ju vedeli obnoviť po poruche. Zálohy uchovávame 90 dní, takže údaje, ktoré vymažeme, zaniknú najneskôr do 90 dní aj v zálohách. Zálohy nepoužívame na nič iné ako na obnovu. Fotografie dokladov totožnosti sa nezálohujú vôbec.',
           ],
         },
         {
@@ -308,6 +311,7 @@ export const sk = {
               'ht_checkout_group: prepája kroky jednej rezervácie (výber, súhlas s podmienkami, platba) vo vašom prehliadači,',
               'ht_operator_at a ht_operator_rt: prihlásenie našich pracovníkov; zákazníkov sa netýkajú.',
             ],
+            'Rozpracovanú rezerváciu si pamätá váš prehliadač (úložisko localStorage), aby ste o ňu neprišli, keď stránku zatvoríte. Tento záznam zostáva len vo vašom zariadení, neposiela sa nám a zmažete ho vyprázdnením rezervácie.',
             'Nepoužívame analytické ani reklamné cookies a na stránke nie sú vložené prvky tretích strán, ktoré by cookies nastavovali.',
           ],
         },
@@ -317,15 +321,15 @@ export const sk = {
             'Vaše údaje nepredávame. Spracúvajú ich za nás títo sprostredkovatelia, každý len v rozsahu svojej služby:',
             [
               'Supabase: databáza a prihlásenie pracovníkov, dáta uložené v EÚ (Frankfurt),',
-              'Cloudflare: úložisko fotografií dokladov a stavu náradia, [doplniť: jurisdikcia úložiska EÚ],',
+              'Cloudflare: úložisko fotografií dokladov a stavu náradia a záloh databázy, dáta uložené v EÚ,',
               'Stripe: spracovanie platieb kartou,',
               'Resend: odosielanie e-mailov,',
               'Netlify: hosting webovej stránky,',
-              'Sentry: sledovanie chýb aplikácie, bez osobných údajov,',
+              'Sentry: sledovanie chýb aplikácie, bez osobných údajov, dáta uložené v EÚ,',
               'Anthropic: odporúčanie náradia podľa článku 8.',
             ],
             'Ak nám to ukladá zákon, poskytneme údaje orgánom verejnej moci, napríklad polícii pri trestnom oznámení o nevrátenom náradí.',
-            'Niektorí sprostredkovatelia majú sídlo v USA. Prenos údajov mimo EÚ je zabezpečený [doplniť: pri každom sprostredkovateľovi rámec EÚ – USA na ochranu údajov alebo štandardné zmluvné doložky].',
+            'Netlify, Resend, Stripe a Anthropic majú sídlo v USA, takže sa k nim vaše údaje môžu dostať mimo EÚ. Prenos je zabezpečený rámcom EÚ – USA na ochranu údajov, ak je sprostredkovateľ v ňom certifikovaný, inak štandardnými zmluvnými doložkami Európskej komisie.',
           ],
         },
         {
@@ -341,8 +345,8 @@ export const sk = {
               'namietať proti spracúvaniu na základe oprávneného záujmu,',
               'kedykoľvek odvolať súhlas.',
             ],
-            'Žiadosť nám pošlite na e-mail podľa článku 1. Odpovieme bez zbytočného odkladu, najneskôr do jedného mesiaca.',
-            'Ak sa domnievate, že s vašimi údajmi zaobchádzame nezákonne, môžete podať návrh na začatie konania Úradu na ochranu osobných údajov Slovenskej republiky (www.dataprotection.gov.sk).',
+            'Žiadosť nám pošlite na e-mail greenstar@greenstar.sk. Odpovieme bez zbytočného odkladu, najneskôr do jedného mesiaca.',
+            'Ak sa domnievate, že s vašimi údajmi zaobchádzame nezákonne, môžete podať návrh na začatie konania Úradu na ochranu osobných údajov Slovenskej republiky, Hraničná 12, 820 07 Bratislava (www.dataprotection.gov.sk).',
           ],
         },
         {
@@ -354,7 +358,7 @@ export const sk = {
       ],
     },
     // D-64 (#214): the Tenant's contact for "we will advise you in person".
-    recommendationContact: 'Kontakt: e-mail [doplniť], telefón [doplniť].',
+    recommendationContact: 'Kontakt: e-mail greenstar@greenstar.sk.',
   },
   // D-50, UIF-03: domain errors carry a stable `code` (the throwing
   // class's own name, attached server-side by every translate*Error
