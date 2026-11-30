@@ -95,6 +95,8 @@ const draftUnits = computed(() => lines.value.reduce((sum, line) => sum + line.q
 .public-header__brand {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ht-space-1);
   text-decoration: none;
   color: inherit;
 }
@@ -102,14 +104,7 @@ const draftUnits = computed(() => lines.value.reduce((sum, line) => sum + line.q
 .public-header__logo {
   display: block;
   width: auto;
-  height: var(--ht-space-7);
-  margin-bottom: var(--ht-space-1);
-}
-
-@media (min-width: 720px) {
-  .public-header__logo {
-    height: calc(var(--ht-space-7) + var(--ht-space-4));
-  }
+  height: calc(var(--ht-space-7) + var(--ht-space-4));
 }
 
 .public-header__tagline {
@@ -118,6 +113,29 @@ const draftUnits = computed(() => lines.value.reduce((sum, line) => sum + line.q
   font-size: var(--ht-text-2);
   text-transform: uppercase;
   letter-spacing: 0.06em;
+}
+
+/* Wide screens: the tagline sits beside the logo, behind a thin rule.
+ * On a phone it stays under the logo, where there is room for it. */
+@media (min-width: 720px) {
+  .public-header__inner {
+    align-items: center;
+  }
+
+  .public-header__brand {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--ht-space-4);
+  }
+
+  .public-header__logo {
+    height: calc(var(--ht-space-7) * 2);
+  }
+
+  .public-header__tagline {
+    padding: var(--ht-space-3) 0 var(--ht-space-3) var(--ht-space-4);
+    border-left: var(--ht-line-width) solid color-mix(in srgb, var(--ht-on-brand) 55%, transparent);
+  }
 }
 
 .public-header__nav {
