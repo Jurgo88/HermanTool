@@ -772,7 +772,6 @@ export const sk = {
   // D-59: the Tenant's own identity on the public surface. The name is
   // copy, not configuration — per-Tenant branding stays [Future].
   publicHeader: {
-    brandName: 'Rent Star',
     tagline: 'Vyberte · Rezervujte · Požičajte',
     homeLabel: 'Rent Star — na úvod',
     navLabel: 'Hlavná navigácia',

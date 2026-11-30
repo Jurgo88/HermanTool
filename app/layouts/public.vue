@@ -23,7 +23,15 @@ const draftUnits = computed(() => lines.value.reduce((sum, line) => sum + line.q
     <header class="public-header" :class="{ 'public-header--joined': joined }">
       <div class="public-header__inner">
         <NuxtLink to="/" class="public-header__brand" :aria-label="sk.publicHeader.homeLabel">
-          <span class="public-header__wordmark">{{ sk.publicHeader.brandName }}</span>
+          <!-- The Tenant's own logo (D-59), white on the header gradient. The link
+            carries the accessible name, so the image itself is decorative. -->
+          <img
+            class="public-header__logo"
+            src="/brand/rent-star-logo.svg"
+            alt=""
+            width="204"
+            height="100"
+          />
           <span class="public-header__tagline">{{ sk.publicHeader.tagline }}</span>
         </NuxtLink>
         <nav class="public-header__nav" :aria-label="sk.publicHeader.navLabel">
@@ -91,13 +99,17 @@ const draftUnits = computed(() => lines.value.reduce((sum, line) => sum + line.q
   color: inherit;
 }
 
-.public-header__wordmark {
-  font-family: var(--ht-font-condensed);
-  font-weight: 600;
-  font-size: var(--ht-text-6);
-  line-height: 1.1;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
+.public-header__logo {
+  display: block;
+  width: auto;
+  height: var(--ht-space-7);
+  margin-bottom: var(--ht-space-1);
+}
+
+@media (min-width: 720px) {
+  .public-header__logo {
+    height: calc(var(--ht-space-7) + var(--ht-space-4));
+  }
 }
 
 .public-header__tagline {
