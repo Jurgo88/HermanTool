@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { TenantId } from '../../../../server/contexts/_shared'
 import { createCustomer } from '../../../../server/contexts/customer-identity-compliance/customer'
 import {
+  computeCustomerRetentionDeadline,
+  eraseExpiredCustomers,
   eraseExpiredIdentityEvidence,
   reanchorRetentionDeadlineForCustomer,
 } from '../../../../server/contexts/customer-identity-compliance/retention'
@@ -135,5 +137,163 @@ describe('eraseExpiredIdentityEvidence (FR-16, W10)', () => {
 
     expect(erased).toHaveLength(0)
     expect(gateway.deletedObjectKeys).toHaveLength(0)
+  })
+})
+
+// P7, D-69, IR-07 (#75): the Customer record's own clock.
+describe('Customer RetentionDeadline (D-69)', () => {
+  let repo: FakeCustomerIdentityComplianceRepository
+
+  beforeEach(() => {
+    repo = createFakeCustomerIdentityComplianceRepository()
+  })
+
+  const createJana = (now: Date, reservationGroupId = 1) =>
+    createCustomer(repo, {
+      tenantId: tenantA,
+      reservationGroupId,
+      name: 'Jana Nováková',
+      email: 'jana@example.sk',
+      phone: '+421900000000',
+      now,
+    })
+
+  it('is three calendar years on, in UTC — 29 February rolls to 1 March', () => {
+    expect(computeCustomerRetentionDeadline(new Date('2026-12-03T10:15:00.000Z'))).toEqual(
+      new Date('2029-12-03T10:15:00.000Z'),
+    )
+    expect(computeCustomerRetentionDeadline(new Date('2028-02-29T12:00:00.000Z'))).toEqual(
+      new Date('2031-03-01T12:00:00.000Z'),
+    )
+  })
+
+  it('is set provisionally when the Customer is created, so no record exists without a clock (P7)', async () => {
+    const customer = await createJana(new Date('2026-12-03T10:00:00.000Z'))
+
+    expect(customer.retentionDeadline).toEqual(new Date('2029-12-03T10:00:00.000Z'))
+    expect(customer.erasedAt).toBeNull()
+  })
+
+  it('is re-anchored to three years after Settlement (D-69, as D-36)', async () => {
+    const customer = await createJana(new Date('2026-12-03T10:00:00.000Z'))
+
+    await reanchorRetentionDeadlineForCustomer(repo, {
+      tenantId: tenantA,
+      customerId: customer.id,
+      settledAt: new Date('2026-12-10T16:00:00.000Z'),
+    })
+
+    expect(repo.allCustomers()[0]!.retentionDeadline).toEqual(new Date('2029-12-10T16:00:00.000Z'))
+  })
+
+  it('is never moved earlier by a later re-anchor with an earlier Settlement time', async () => {
+    const customer = await createJana(new Date('2026-12-03T10:00:00.000Z'))
+    const reanchor = (settledAt: string) =>
+      reanchorRetentionDeadlineForCustomer(repo, {
+        tenantId: tenantA,
+        customerId: customer.id,
+        settledAt: new Date(settledAt),
+      })
+
+    await reanchor('2026-12-20T16:00:00.000Z')
+    await reanchor('2026-12-10T16:00:00.000Z')
+
+    expect(repo.allCustomers()[0]!.retentionDeadline).toEqual(new Date('2029-12-20T16:00:00.000Z'))
+  })
+})
+
+describe('eraseExpiredCustomers (P7, D-69, IR-07)', () => {
+  let repo: FakeCustomerIdentityComplianceRepository
+  let notificationErasures: number[]
+  const now = new Date('2030-01-01T03:15:00.000Z')
+
+  beforeEach(() => {
+    repo = createFakeCustomerIdentityComplianceRepository()
+    notificationErasures = []
+  })
+
+  const createCustomerAt = (createdAt: string, reservationGroupId: number, tenantId = tenantA) =>
+    createCustomer(repo, {
+      tenantId,
+      reservationGroupId,
+      name: 'Jana Nováková',
+      email: 'jana@example.sk',
+      phone: '+421900000000',
+      now: new Date(createdAt),
+    })
+
+  const run = (options: { tenantId?: TenantId; holding?: number[] } = {}) =>
+    eraseExpiredCustomers(repo, {
+      tenantId: options.tenantId ?? tenantA,
+      now,
+      hasUnresolvedPossession: async (customerId) => (options.holding ?? []).includes(customerId),
+      eraseNotificationRecipients: async (customerId) => {
+        notificationErasures.push(customerId)
+      },
+    })
+
+  it('anonymises a Customer whose deadline has passed, and records when', async () => {
+    const customer = await createCustomerAt('2026-12-01T10:00:00.000Z', 1)
+
+    const { erased, heldCustomerIds } = await run()
+
+    expect(erased.map((c) => c.id)).toEqual([customer.id])
+    expect(heldCustomerIds).toEqual([])
+    expect(repo.allCustomers()[0]).toMatchObject({ name: '', email: '', phone: '', erasedAt: now })
+  })
+
+  it('blanks the Notification addresses and revokes the self-service link of the erased Customer', async () => {
+    const customer = await createCustomerAt('2026-12-01T10:00:00.000Z', 1)
+    await repo.insertCustomerAccessLink(tenantA, {
+      customerId: customer.id,
+      tokenHash: 'hash',
+      expiresAt: new Date('2027-01-01T00:00:00.000Z'),
+    })
+
+    await run()
+
+    expect(notificationErasures).toEqual([customer.id])
+    expect(repo.allCustomerAccessLinks()[0]!.revokedAt).toEqual(now)
+  })
+
+  it('keeps a Customer whose deadline has not arrived', async () => {
+    await createCustomerAt('2027-06-01T10:00:00.000Z', 1)
+
+    const { erased } = await run()
+
+    expect(erased).toEqual([])
+    expect(repo.allCustomers()[0]!.erasedAt).toBeNull()
+    expect(notificationErasures).toEqual([])
+  })
+
+  it('keeps a Customer who still holds an Asset, whatever the provisional deadline says', async () => {
+    const customer = await createCustomerAt('2026-12-01T10:00:00.000Z', 1)
+
+    const { erased, heldCustomerIds } = await run({ holding: [customer.id] })
+
+    expect(erased).toEqual([])
+    expect(heldCustomerIds).toEqual([customer.id])
+    expect(repo.allCustomers()[0]!.email).toBe('jana@example.sk')
+    expect(notificationErasures).toEqual([])
+  })
+
+  it('is idempotent — a second run erases nothing more', async () => {
+    await createCustomerAt('2026-12-01T10:00:00.000Z', 1)
+
+    await run()
+    const second = await run()
+
+    expect(second.erased).toEqual([])
+    expect(notificationErasures).toHaveLength(1)
+  })
+
+  it('never erases across Tenants (FR-33)', async () => {
+    const otherTenant = '22222222-2222-2222-2222-222222222222' as TenantId
+    await createCustomerAt('2026-12-01T10:00:00.000Z', 1, otherTenant)
+
+    const { erased } = await run({ tenantId: tenantA })
+
+    expect(erased).toEqual([])
+    expect(repo.allCustomers()[0]!.erasedAt).toBeNull()
   })
 })

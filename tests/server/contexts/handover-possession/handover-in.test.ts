@@ -347,6 +347,32 @@ describe('performHandoverIn / completeSettlement / markAssetReturnedToPool', () 
       )
     })
 
+    it('re-anchors the Customer record deadline to three years after Settlement (D-69, IR-07)', async () => {
+      const { rentalAgreement } = await handIn()
+
+      const result = await completeSettlement({ repo: handoverRepo, identityRepo }, {
+        tenantId: tenantA,
+        rentalAgreementId: rentalAgreement.id,
+        operatorId,
+        returnedAmount: depositAmount,
+      })
+
+      const settledAt = result.rentalAgreement.settlementCompletedAt!
+      const expected = new Date(settledAt.getTime())
+      expected.setUTCFullYear(expected.getUTCFullYear() + 3)
+      expect(identityRepo.allCustomers()[0]!.retentionDeadline).toEqual(expected)
+    })
+
+    it('keeps the Customer while the Asset is out, and releases the hold once it is handed in (D-69)', async () => {
+      // beforeEach has already handed the Asset out.
+      const customerId = identityRepo.allCustomers()[0]!.id
+      expect(await handoverRepo.hasUnresolvedPossessionForCustomer(tenantA, customerId)).toBe(true)
+
+      await handIn()
+
+      expect(await handoverRepo.hasUnresolvedPossessionForCustomer(tenantA, customerId)).toBe(false)
+    })
+
     it('refuses a deduction when a ConditionReport is missing (FR-20, P1 corollary)', async () => {
       // Constructs the missing-evidence scenario directly against the
       // repository, bypassing performHandoverOut/performHandoverIn (which

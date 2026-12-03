@@ -26,6 +26,7 @@ type JobName =
   | 'database_backup'
   | 'unconfirmed_identity_evidence_sweep'
   | 'unconfirmed_condition_report_sweep'
+  | 'customer_erasure'
 
 interface JobRunView {
   startedAt: string

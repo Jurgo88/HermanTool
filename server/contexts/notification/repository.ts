@@ -23,6 +23,12 @@ export interface NotificationRepository {
   // migration's own unique index besides (belt and braces against a
   // race between two concurrent callers).
   hasBeenDispatched(tenantId: TenantId, kind: NotificationKind, referenceId: number): Promise<boolean>
+
+  // D-69 (IR-07): blanks the address of every dispatch to this Customer
+  // once Customer Identity & Compliance erases the Customer. The rest of
+  // the row (kind, reference, when) stays — it is FR-32's at-most-once
+  // record and carries no personal data. Idempotent; returns the count.
+  eraseRecipientAddressesForCustomer(tenantId: TenantId, customerId: number, at: Date): Promise<number>
 }
 
 interface NotificationDispatchRow {
@@ -72,6 +78,16 @@ export function createPostgresNotificationRepository(sql: postgres.Sql): Notific
         limit 1
       `
       return rows.length > 0
+    },
+
+    async eraseRecipientAddressesForCustomer(tenantId, customerId, at) {
+      const rows = await sql<{ id: number }[]>`
+        update notification_dispatches
+        set to_address = '', recipient_erased_at = ${at}
+        where tenant_id = ${tenantId} and customer_id = ${customerId} and recipient_erased_at is null
+        returning id
+      `
+      return rows.length
     },
   }
 }

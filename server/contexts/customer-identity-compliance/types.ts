@@ -13,10 +13,18 @@ export interface Customer {
   id: number
   tenantId: TenantId
   reservationGroupId: number
+  // '' once erasedAt is set (D-69, IR-07): the row is anonymised, never
+  // deleted, because rental and accounting records still reference it.
   name: string
   email: string
   phone: string
   createdAt: Date
+  // P7, D-69: provisional at creation (3 years after createdAt),
+  // re-anchored to 3 years after Settlement, never moved earlier. NOT NULL
+  // at the type level, as FR-12 does for IdentityEvidence.
+  retentionDeadline: Date
+  // Set once by eraseExpiredCustomers (./retention.ts).
+  erasedAt: Date | null
 }
 
 // D-06: deliberately its own aggregate, separate from Customer — the

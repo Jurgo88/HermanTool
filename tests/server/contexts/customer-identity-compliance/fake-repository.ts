@@ -71,7 +71,10 @@ export function createFakeCustomerIdentityComplianceRepository(): FakeCustomerId
       return state.customerAccessLinks.map((l) => ({ ...l }))
     },
 
-    async insertCustomer(tenantId: TenantId, { reservationGroupId, name, email, phone }: NewCustomer) {
+    async insertCustomer(
+      tenantId: TenantId,
+      { reservationGroupId, name, email, phone, retentionDeadline }: NewCustomer,
+    ) {
       const customer: Customer = {
         id: state.nextCustomerId++,
         tenantId,
@@ -80,6 +83,8 @@ export function createFakeCustomerIdentityComplianceRepository(): FakeCustomerId
         email,
         phone,
         createdAt: new Date(),
+        retentionDeadline,
+        erasedAt: null,
       }
       state.customers.push(customer)
       return { ...customer }
@@ -222,6 +227,30 @@ export function createFakeCustomerIdentityComplianceRepository(): FakeCustomerId
           link.revokedAt = at
         }
       }
+    },
+
+    async extendCustomerRetentionDeadline(tenantId, customerId, deadline) {
+      const customer = state.customers.find(
+        (c) => c.tenantId === tenantId && c.id === customerId && c.erasedAt === null,
+      )
+      if (!customer) return null
+      if (deadline > customer.retentionDeadline) customer.retentionDeadline = deadline
+      return { ...customer }
+    },
+
+    async listCustomersWithExpiredRetention(tenantId, now) {
+      return state.customers
+        .filter((c) => c.tenantId === tenantId && c.erasedAt === null && c.retentionDeadline <= now)
+        .map((c) => ({ ...c }))
+    },
+
+    async markCustomerErased(tenantId, customerId, at) {
+      const customer = state.customers.find(
+        (c) => c.tenantId === tenantId && c.id === customerId && c.erasedAt === null,
+      )
+      if (!customer) return null
+      Object.assign(customer, { name: '', email: '', phone: '', erasedAt: at })
+      return { ...customer }
     },
   }
 }

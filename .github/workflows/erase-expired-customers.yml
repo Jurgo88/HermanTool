@@ -1,0 +1,30 @@
+# Scheduled Customer-record erasure (P7, D-69, IR-07; issue #75).
+# Same mechanism and configuration as erase-expired-identity-evidence.yml:
+# GitHub Actions calls an authenticated Nitro endpoint, no new secret.
+#   - vars.SWEEP_SITE_URL      — the deployed site origin
+#   - secrets.SWEEP_JOB_SECRET — must match NUXT_INTERNAL_JOB_SECRET (D-31)
+#
+# 03:15 UTC: after the 03:00 evidence erasure, before the 04:00 backup,
+# so the night's dump never contains a record that was due for erasure.
+name: Erase expired Customer records
+
+on:
+  schedule:
+    - cron: '15 3 * * *' # daily, 03:15 UTC
+  workflow_dispatch: {}
+
+jobs:
+  erase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the erase-expired-customers endpoint
+        run: |
+          http_status=$(curl -sS -o /tmp/erase-response.json -w "%{http_code}" \
+            -X POST "${{ vars.SWEEP_SITE_URL }}/api/internal/customer-identity-compliance/erase-expired-customers" \
+            -H "Authorization: Bearer ${{ secrets.SWEEP_JOB_SECRET }}")
+          echo "HTTP status: $http_status"
+          cat /tmp/erase-response.json
+          if [ "$http_status" -ge 400 ]; then
+            echo "::error::Customer erasure endpoint returned HTTP $http_status"
+            exit 1
+          fi

@@ -19,6 +19,7 @@ export interface NewCustomer {
   name: string
   email: string
   phone: string
+  retentionDeadline: Date
 }
 
 export interface NewIdentityEvidence {
@@ -108,6 +109,19 @@ export interface CustomerIdentityComplianceRepository {
   // still-active link for this Customer — in practice at most one (issued
   // once, per ./customer-access-link.ts), but this is not assumed.
   revokeCustomerAccessLinksForCustomer(tenantId: TenantId, customerId: number, at: Date): Promise<void>
+
+  // D-69 (IR-07): moves the Customer's RetentionDeadline to `deadline`
+  // only if that is later — a second Settlement never shortens the clock
+  // a first one set. Returns null for an unknown or already-erased row.
+  extendCustomerRetentionDeadline(tenantId: TenantId, customerId: number, deadline: Date): Promise<Customer | null>
+
+  // Live (not yet erased) Customers whose RetentionDeadline has passed.
+  listCustomersWithExpiredRetention(tenantId: TenantId, now: Date): Promise<Customer[]>
+
+  // Anonymises the row: name/email/phone become '' and erasedAt is set
+  // (the migration's check constraint ties the two). Null if the row was
+  // already erased — so a retried run is a no-op.
+  markCustomerErased(tenantId: TenantId, customerId: number, at: Date): Promise<Customer | null>
 }
 
 interface CustomerRow {
@@ -118,9 +132,15 @@ interface CustomerRow {
   email: string
   phone: string
   created_at: Date
+  retention_deadline: Date | null
+  erased_at: Date | null
 }
 
 function mapCustomer(row: CustomerRow): Customer {
+  // Null only for a row inserted by code older than migration
+  // 20261203090000 between its backfill and this deploy (D-30 expand
+  // window). Refusing beats inventing a deadline for it.
+  if (!row.retention_deadline) throw new Error(`Customer ${row.id} has no retention_deadline`)
   return {
     id: row.id,
     tenantId: row.tenant_id as TenantId,
@@ -129,6 +149,8 @@ function mapCustomer(row: CustomerRow): Customer {
     email: row.email,
     phone: row.phone,
     createdAt: row.created_at,
+    retentionDeadline: row.retention_deadline,
+    erasedAt: row.erased_at,
   }
 }
 
@@ -228,13 +250,42 @@ export function createPostgresCustomerIdentityComplianceRepository(
   sql: postgres.Sql | postgres.TransactionSql,
 ): CustomerIdentityComplianceRepository {
   return {
-    async insertCustomer(tenantId, { reservationGroupId, name, email, phone }) {
+    async insertCustomer(tenantId, { reservationGroupId, name, email, phone, retentionDeadline }) {
       const rows = await sql<CustomerRow[]>`
-        insert into customers (tenant_id, reservation_group_id, name, email, phone)
-        values (${tenantId}, ${reservationGroupId}, ${name}, ${email}, ${phone})
+        insert into customers (tenant_id, reservation_group_id, name, email, phone, retention_deadline)
+        values (${tenantId}, ${reservationGroupId}, ${name}, ${email}, ${phone}, ${retentionDeadline})
         returning *
       `
       return mapCustomer(rows[0]!)
+    },
+
+    async extendCustomerRetentionDeadline(tenantId, customerId, deadline) {
+      const rows = await sql<CustomerRow[]>`
+        update customers
+        set retention_deadline = greatest(retention_deadline, ${deadline})
+        where tenant_id = ${tenantId} and id = ${customerId} and erased_at is null
+        returning *
+      `
+      return rows[0] ? mapCustomer(rows[0]) : null
+    },
+
+    async listCustomersWithExpiredRetention(tenantId, now) {
+      const rows = await sql<CustomerRow[]>`
+        select * from customers
+        where tenant_id = ${tenantId} and erased_at is null and retention_deadline <= ${now}
+        order by id
+      `
+      return rows.map(mapCustomer)
+    },
+
+    async markCustomerErased(tenantId, customerId, at) {
+      const rows = await sql<CustomerRow[]>`
+        update customers
+        set name = '', email = '', phone = '', erased_at = ${at}
+        where tenant_id = ${tenantId} and id = ${customerId} and erased_at is null
+        returning *
+      `
+      return rows[0] ? mapCustomer(rows[0]) : null
     },
 
     async getCustomer(tenantId, id) {

@@ -79,6 +79,12 @@ export interface HandoverPossessionRepository {
   // practice — an Asset holds at most one open Agreement at a time.
   getOpenRentalAgreementForAsset(tenantId: TenantId, assetId: number): Promise<RentalAgreement | null>
 
+  // D-69 (IR-07): does this Customer still hold an Asset — a
+  // RentalAgreement handed out, not handed in and not declared lost?
+  // Customer Identity & Compliance's erasure keeps the record while it
+  // does (composed at the route layer, D-02).
+  hasUnresolvedPossessionForCustomer(tenantId: TenantId, customerId: number): Promise<boolean>
+
   // FR-42: server/utils/operator-counter-views.ts's cross-reference —
   // "has this Reservation already been handed out / handed back?" A
   // Reservation produces at most one RentalAgreement ever (FR-22's
@@ -339,6 +345,16 @@ export function createPostgresHandoverPossessionRepository(
         limit 1
       `
       return rows[0] ? mapRentalAgreement(rows[0]) : null
+    },
+
+    async hasUnresolvedPossessionForCustomer(tenantId, customerId) {
+      const rows = await sql<{ id: number }[]>`
+        select id from rental_agreements
+        where tenant_id = ${tenantId} and customer_id = ${customerId}
+          and handover_in_at is null and declared_lost_at is null
+        limit 1
+      `
+      return rows.length > 0
     },
 
     async getRentalAgreementByReservation(tenantId, reservationId) {

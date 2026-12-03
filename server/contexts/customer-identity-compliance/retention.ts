@@ -22,17 +22,36 @@
 //
 // Both halves use the window D-61 set. Were it ever unset again, both
 // refuse (RetentionWindowNotConfiguredError) rather than guess.
+//
+// The Customer record itself (D-69, IR-07) has its own clock on the same
+// shape: 3 years, provisional from creation (./customer.ts), extended at
+// Settlement below, erased by eraseExpiredCustomers.
 import type { TenantId } from '../_shared'
 import { computeRetentionDeadline } from './identity-evidence'
 import type { IdentityEvidenceStorageGateway } from './r2-gateway'
 import type { CustomerIdentityComplianceRepository } from './repository'
-import type { IdentityEvidence } from './types'
+import type { Customer, IdentityEvidence } from './types'
+
+// D-69: the general limitation period (§ 101 Občiansky zákonník).
+export const CUSTOMER_RETENTION_YEARS = 3
+
+// Calendar years in UTC, so the deadline is the same day and time three
+// years on (29 February rolls to 1 March).
+export function computeCustomerRetentionDeadline(from: Date): Date {
+  const deadline = new Date(from.getTime())
+  deadline.setUTCFullYear(deadline.getUTCFullYear() + CUSTOMER_RETENTION_YEARS)
+  return deadline
+}
 
 export async function reanchorRetentionDeadlineForCustomer(
   repo: CustomerIdentityComplianceRepository,
   params: { tenantId: TenantId; customerId: number; settledAt: Date },
 ): Promise<IdentityEvidence[]> {
   const { tenantId, customerId, settledAt } = params
+
+  // D-69 first: the Customer's own clock does not depend on D-61's window,
+  // so an unset evidence window (which throws below) must not skip it.
+  await repo.extendCustomerRetentionDeadline(tenantId, customerId, computeCustomerRetentionDeadline(settledAt))
 
   // Computed before touching the repository, same ordering as
   // requestIdentityEvidenceUpload's own guard: an unconfigured window
@@ -69,4 +88,53 @@ export async function eraseExpiredIdentityEvidence(
     if (updated) erased.push(updated)
   }
   return erased
+}
+
+export interface EraseExpiredCustomersParams {
+  tenantId: TenantId
+  now?: Date
+  // Supplied by the route from Handover & Possession's published
+  // interface (this context never imports it, D-02): true while the
+  // Customer still holds an Asset — handed out, not handed in, not
+  // declared lost. The contract is still running, so its basis
+  // (Art. 6(1)(b)) has not ended and the record is kept, whatever the
+  // provisional deadline says.
+  hasUnresolvedPossession: (customerId: number) => Promise<boolean>
+  // Supplied by the route from Notification's published interface: blanks
+  // the address each dispatch to this Customer went to.
+  eraseNotificationRecipients: (customerId: number) => Promise<void>
+}
+
+export interface EraseExpiredCustomersResult {
+  erased: Customer[]
+  heldCustomerIds: number[]
+}
+
+// P7, D-69, IR-07: the daily erasure of Customer records whose
+// RetentionDeadline has passed. Anonymises, never deletes. Called on a
+// schedule by server/api/internal/customer-identity-compliance/erase-expired-customers.post.ts;
+// never attributed to an Operator, as eraseExpiredIdentityEvidence.
+export async function eraseExpiredCustomers(
+  repo: CustomerIdentityComplianceRepository,
+  params: EraseExpiredCustomersParams,
+): Promise<EraseExpiredCustomersResult> {
+  const { tenantId, now = new Date(), hasUnresolvedPossession, eraseNotificationRecipients } = params
+
+  const expired = await repo.listCustomersWithExpiredRetention(tenantId, now)
+  const erased: Customer[] = []
+  const heldCustomerIds: number[] = []
+  for (const customer of expired) {
+    if (await hasUnresolvedPossession(customer.id)) {
+      heldCustomerIds.push(customer.id)
+      continue
+    }
+    // Dependent records first, the Customer row last: if anything below
+    // fails, the row is still unerased and the next run retries it. Each
+    // step is idempotent.
+    await eraseNotificationRecipients(customer.id)
+    await repo.revokeCustomerAccessLinksForCustomer(tenantId, customer.id, now)
+    const updated = await repo.markCustomerErased(tenantId, customer.id, now)
+    if (updated) erased.push(updated)
+  }
+  return { erased, heldCustomerIds }
 }
