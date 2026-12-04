@@ -326,6 +326,15 @@ describe.skipIf(!databaseUrl)('Customer Identity & Compliance migration (integra
       )
     })
 
+    it('refuses a Customer without a retention deadline at the database level (D-30 contract step, #261)', async () => {
+      const repo = createPostgresCustomerIdentityComplianceRepository(sql)
+      const customer = await insertJana(repo, new Date('2029-12-03T00:00:00.000Z'))
+
+      await expect(
+        sql`update customers set retention_deadline = null where id = ${customer.id}`,
+      ).rejects.toThrow(/retention_deadline/)
+    })
+
     it('extends the deadline only forward, and never on an erased row', async () => {
       const repo = createPostgresCustomerIdentityComplianceRepository(sql)
       const customer = await insertJana(repo, new Date('2029-12-03T00:00:00.000Z'))
