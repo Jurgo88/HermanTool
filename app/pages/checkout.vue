@@ -19,8 +19,9 @@ import { orderForDisplay, toCheckoutLines, toQuoteLines } from '~/utils/reservat
 import { getErrorCode } from '~/utils/error-code'
 import { MARKETING_CONSENT_TEXT_VERSION } from '#shared/marketing-consent'
 import type {
+  DeliveryOfferView,
+  DeliveryQuoteView,
   DeliveryRequestView,
-  DeliveryZoneView,
 } from '~/components/DeliveryCollectionChoice.vue'
 
 definePageMeta({ layout: 'public', hero: true })
@@ -61,6 +62,8 @@ interface ReservationQuote {
   depositTotal: Money
   // D-66: in-zone Delivery/Collection fees and the totals with them.
   deliveryFeeTotal?: Money
+  // D-74: the service's road km, the matched address, or why it has no price.
+  delivery?: DeliveryQuoteView
   onlineTotal?: Money
   onSiteTotal?: Money
 }
@@ -71,23 +74,36 @@ interface ReservationQuote {
 const quote = ref<ReservationQuote | null>(null)
 const quoteStatus = ref<'idle' | 'loading' | 'loaded' | 'error'>('idle')
 
-// D-66: Delivery and Collection. Offered only when the server says so;
-// only complete legs go to the quote, which prices them.
-const deliveryZone = ref<DeliveryZoneView>({ offered: false, flatFee: null, municipalities: [] })
+// D-66, D-74: Delivery and Collection, one service. Offered only when the
+// server says so; once the address is in, the quote prices it.
+const deliveryOffer = ref<DeliveryOfferView>({
+  offered: false,
+  mapPricing: false,
+  perKmRate: null,
+  flatFee: null,
+  maxDistanceKm: null,
+  originAddress: null,
+})
 const deliveryRequests = ref<DeliveryRequestView[]>([])
 const completeDeliveryRequests = computed(() =>
-  deliveryRequests.value.filter(
-    (r) => r.address.trim() !== '' && (r.outsideZone || r.municipalityId !== null),
-  ),
+  deliveryRequests.value.filter((r) => r.address.trim() !== ''),
 )
 const deliveryIncomplete = computed(
   () => completeDeliveryRequests.value.length !== deliveryRequests.value.length,
+)
+// D-74: an address the map could not price must be changed, or turned
+// into a call-me request, before the reservation can be sent.
+const deliveryUnpriced = computed(
+  () =>
+    completeDeliveryRequests.value.length > 0 &&
+    !completeDeliveryRequests.value[0]!.outsideZone &&
+    !!quote.value?.delivery?.problem,
 )
 const anyOutsideZone = computed(() => deliveryRequests.value.some((r) => r.outsideZone))
 
 onMounted(async () => {
   try {
-    deliveryZone.value = await $fetch<DeliveryZoneView>('/api/public/delivery-zone')
+    deliveryOffer.value = await $fetch<DeliveryOfferView>('/api/public/delivery-zone')
   } catch {
     // Not offered when the zone cannot be read; a pickup still works.
   }
@@ -235,6 +251,10 @@ async function pay() {
   }
   if (deliveryIncomplete.value) {
     error.value = sk.deliveryChoice.incompleteError
+    return
+  }
+  if (deliveryUnpriced.value) {
+    error.value = sk.deliveryChoice.unpricedError
     return
   }
 
@@ -463,7 +483,8 @@ async function pay() {
           deposit is cash at the counter and is as prominent as the card sum. -->
         <DeliveryCollectionChoice
           v-model="deliveryRequests"
-          :zone="deliveryZone"
+          :offer="deliveryOffer"
+          :quoted="quote?.delivery ?? null"
           :disabled="paying"
           :show-errors="attempted"
         />

@@ -1,27 +1,36 @@
+// Logistics & Delivery (D-66, D-74; #217, #268). Delivery and Collection
+// are one service, priced from the road distance; a call-me service is
+// priced once by the Operator after the phone call.
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createMonetaryAmount, type TenantId } from '../../../../server/contexts/_shared'
 import {
   attestDeliveryFeePayment,
   currentDeliveryFeePayment,
   inZoneFeeTotal,
-  priceOutsideZone,
+  isDeliveryOffered,
+  priceDeliveryService,
   priceOutsideZoneDelivery,
   quoteDeliveryRequests,
   recordDeliveries,
 } from '../../../../server/contexts/logistics-delivery/delivery'
 import type { LogisticsDeliveryRepository } from '../../../../server/contexts/logistics-delivery/repository'
 import {
+  DeliveryAddressNotFoundError,
   DeliveryAddressRequiredError,
+  DeliveryBeyondMaxDistanceError,
+  DeliveryDistanceUnavailableError,
   DeliveryFeeAlreadyAttestedError,
   DeliveryFeeCorrectionError,
   DeliveryNotFoundError,
   DeliveryNotOfferedError,
+  DeliveryServiceIncompleteError,
   DuplicateDeliveryLegError,
-  MunicipalityNotInZoneError,
   OutsideZonePricingError,
   type Delivery,
+  type DeliveryDistanceGateway,
   type DeliveryFeePayment,
   type DeliveryRequest,
+  type DeliverySettings,
   type DeliveryZoneMunicipality,
 } from '../../../../server/contexts/logistics-delivery/types'
 
@@ -29,7 +38,31 @@ const tenantA = '11111111-1111-1111-1111-111111111111' as TenantId
 const tenantB = '22222222-2222-2222-2222-222222222222' as TenantId
 const operatorId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
 
-const settings = { flatFee: createMonetaryAmount(1500), perKmRate: createMonetaryAmount(80) }
+// The owner's values of 4 December 2026: 1,50 €/km from the shop, no flat fee.
+const settings: DeliverySettings = {
+  flatFee: null,
+  perKmRate: createMonetaryAmount(150),
+  originAddress: 'Májová 103, 956 21 Jacovce',
+  maxDistanceKm: null,
+}
+
+// A stand-in for Mapy.com: a fixed road distance per destination.
+function fakeGateway(distances: Record<string, number | 'down'>): DeliveryDistanceGateway & {
+  calls: { origin: string; destination: string }[]
+} {
+  const calls: { origin: string; destination: string }[] = []
+  return {
+    calls,
+    async roadDistance(origin, destination) {
+      calls.push({ origin, destination })
+      const km = distances[destination]
+      if (km === 'down') throw new Error('Mapy.com timed out')
+      return km === undefined ? null : { distanceKm: km, destinationLabel: `${destination}, Slovensko` }
+    },
+  }
+}
+
+const gateway = fakeGateway({ 'Hlavná 1, Topoľčany': 12, 'Nová 5, Bratislava': 140, Výpadok: 'down' })
 
 function fakeRepo(): LogisticsDeliveryRepository {
   const zone: DeliveryZoneMunicipality[] = []
@@ -59,7 +92,7 @@ function fakeRepo(): LogisticsDeliveryRepository {
         id: deliveries.length + 1,
         tenantId,
         ...p,
-        distanceKm: null,
+        distanceKm: p.distanceKm ?? null,
         pricedByOperatorId: null,
         pricedAt: null,
       }
@@ -98,157 +131,203 @@ function fakeRepo(): LogisticsDeliveryRepository {
 }
 
 let repo: LogisticsDeliveryRepository
-let bratislava: DeliveryZoneMunicipality
-let foreign: DeliveryZoneMunicipality
 
-const request = (patch: Partial<DeliveryRequest> = {}): DeliveryRequest => ({
-  leg: 'delivery',
-  timeWindow: 'morning',
-  outsideZone: false,
-  municipalityId: bratislava.id,
-  address: 'Hlavná 1',
-  ...patch,
-})
+// D-74: the service is both legs, to one address.
+const service = (patch: Partial<DeliveryRequest> = {}): DeliveryRequest[] =>
+  (['delivery', 'collection'] as const).map((leg) => ({
+    leg,
+    timeWindow: 'morning',
+    outsideZone: false,
+    municipalityId: null,
+    address: 'Hlavná 1, Topoľčany',
+    ...patch,
+  }))
 
-beforeEach(async () => {
+beforeEach(() => {
   repo = fakeRepo()
-  bratislava = await repo.insertZoneMunicipality(tenantA, { name: 'Bratislava', operatorId })
-  foreign = await repo.insertZoneMunicipality(tenantB, { name: 'Košice', operatorId })
 })
 
-describe('quoteDeliveryRequests (D-66)', () => {
-  it('prices an in-zone leg at the flat fee and leaves an outside-zone leg unpriced', async () => {
-    const quoted = await quoteDeliveryRequests(repo, {
-      tenantId: tenantA,
-      settings,
-      requests: [
-        request(),
-        request({
-          leg: 'collection',
-          outsideZone: true,
-          municipalityId: null,
-          address: 'Senec, Nová 5',
-        }),
-      ],
-    })
-    expect(quoted.map((q) => q.fee)).toEqual([createMonetaryAmount(1500), null])
+describe('isDeliveryOffered and priceDeliveryService (D-74, D-21)', () => {
+  it('is offered once the per-km rate and the origin are set; the flat fee is optional', () => {
+    expect(isDeliveryOffered(settings)).toBe(true)
+    expect(isDeliveryOffered({ ...settings, perKmRate: null })).toBe(false)
+    expect(isDeliveryOffered({ ...settings, originAddress: '  ' })).toBe(false)
   })
 
-  it('is not offered while the flat fee is unset or the zone is empty (OQ #32)', async () => {
-    await expect(
-      quoteDeliveryRequests(repo, {
-        tenantId: tenantA,
-        settings: { flatFee: null, perKmRate: null },
-        requests: [request()],
-      }),
-    ).rejects.toThrow(DeliveryNotOfferedError)
-    await expect(
-      quoteDeliveryRequests(fakeRepo(), { tenantId: tenantA, settings, requests: [request()] }),
-    ).rejects.toThrow(DeliveryNotOfferedError)
-  })
-
-  it("never gives the flat fee to a municipality outside the zone — another Tenant's included (FR-33)", async () => {
-    await expect(
-      quoteDeliveryRequests(repo, {
-        tenantId: tenantA,
-        settings,
-        requests: [request({ municipalityId: foreign.id })],
-      }),
-    ).rejects.toThrow(MunicipalityNotInZoneError)
-    await expect(
-      quoteDeliveryRequests(repo, {
-        tenantId: tenantA,
-        settings,
-        requests: [request({ municipalityId: null })],
-      }),
-    ).rejects.toThrow(MunicipalityNotInZoneError)
-  })
-
-  it('refuses a missing address and a second leg of the same kind', async () => {
-    await expect(
-      quoteDeliveryRequests(repo, {
-        tenantId: tenantA,
-        settings,
-        requests: [request({ address: '  ' })],
-      }),
-    ).rejects.toThrow(DeliveryAddressRequiredError)
-    await expect(
-      quoteDeliveryRequests(repo, {
-        tenantId: tenantA,
-        settings,
-        requests: [request(), request()],
-      }),
-    ).rejects.toThrow(DuplicateDeliveryLegError)
-  })
-
-  it('requires nothing when no leg is asked for — a pickup stays a pickup', async () => {
-    expect(
-      await quoteDeliveryRequests(repo, {
-        tenantId: tenantA,
-        settings: { flatFee: null, perKmRate: null },
-        requests: [],
-      }),
-    ).toEqual([])
-  })
-})
-
-describe('outside-zone pricing and the driver fee (D-66, D-21, FR-34)', () => {
-  async function outsideLeg() {
-    const quoted = await quoteDeliveryRequests(repo, {
-      tenantId: tenantA,
-      settings,
-      requests: [request({ outsideZone: true, municipalityId: null, address: 'Senec' })],
-    })
-    const [delivery] = await recordDeliveries(repo, {
-      tenantId: tenantA,
-      reservationGroupId: 9,
-      quoted,
-    })
-    return delivery!
-  }
-
-  it('is flat fee + km × rate, computed on the server', () => {
-    expect(priceOutsideZone(settings, 12)).toEqual(createMonetaryAmount(1500 + 12 * 80))
-    expect(() => priceOutsideZone({ ...settings, perKmRate: null }, 12)).toThrow(
-      OutsideZonePricingError,
+  it('is km × rate, plus the flat fee when set', () => {
+    expect(priceDeliveryService(settings, 12)).toEqual(createMonetaryAmount(1800))
+    expect(priceDeliveryService({ ...settings, flatFee: createMonetaryAmount(500) }, 12)).toEqual(
+      createMonetaryAmount(2300),
     )
-    expect(() => priceOutsideZone(settings, 2.5)).toThrow(OutsideZonePricingError)
+    expect(() => priceDeliveryService({ ...settings, perKmRate: null }, 12)).toThrow(DeliveryNotOfferedError)
+    expect(() => priceDeliveryService(settings, 2.5)).toThrow(OutsideZonePricingError)
+    expect(() => priceDeliveryService(settings, 1001)).toThrow(OutsideZonePricingError)
+  })
+})
+
+describe('quoteDeliveryRequests (D-74)', () => {
+  it('prices the service from the road distance: the whole price on Delivery, Collection included', async () => {
+    const quote = await quoteDeliveryRequests({ settings, requests: service(), gateway })
+
+    expect(quote.fee).toEqual(createMonetaryAmount(1800))
+    expect(quote.distanceKm).toBe(12)
+    expect(quote.destinationLabel).toBe('Hlavná 1, Topoľčany, Slovensko')
+    expect(quote.quoted.map((q) => [q.request.leg, q.fee, q.distanceKm])).toEqual([
+      ['delivery', createMonetaryAmount(1800), 12],
+      ['collection', createMonetaryAmount(0), 12],
+    ])
+    expect(gateway.calls.at(-1)).toEqual({ origin: 'Májová 103, 956 21 Jacovce', destination: 'Hlavná 1, Topoľčany' })
   })
 
-  it('records who priced it and refuses re-pricing once the fee is attested', async () => {
-    const leg = await outsideLeg()
+  it('refuses an address beyond the maximum distance, with the km', async () => {
+    const err = await quoteDeliveryRequests({
+      settings: { ...settings, maxDistanceKm: 50 },
+      requests: service({ address: 'Nová 5, Bratislava' }),
+      gateway,
+    }).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(DeliveryBeyondMaxDistanceError)
+    expect(err).toMatchObject({ distanceKm: 140, maxDistanceKm: 50 })
+    // Exactly at the limit is still delivered.
+    await expect(
+      quoteDeliveryRequests({ settings: { ...settings, maxDistanceKm: 12 }, requests: service(), gateway }),
+    ).resolves.toMatchObject({ distanceKm: 12 })
+  })
+
+  it('says the address was not found, or that the map is unavailable, without inventing a price', async () => {
+    await expect(
+      quoteDeliveryRequests({ settings, requests: service({ address: 'Neexistujúca 99' }), gateway }),
+    ).rejects.toThrow(DeliveryAddressNotFoundError)
+    await expect(
+      quoteDeliveryRequests({ settings, requests: service({ address: 'Výpadok' }), gateway }),
+    ).rejects.toThrow(DeliveryDistanceUnavailableError)
+    await expect(quoteDeliveryRequests({ settings, requests: service(), gateway: null })).rejects.toThrow(
+      DeliveryDistanceUnavailableError,
+    )
+  })
+
+  it('accepts a call-me service unpriced, and never asks the map for it', async () => {
+    const quiet = fakeGateway({})
+    const quote = await quoteDeliveryRequests({
+      settings,
+      requests: service({ outsideZone: true, address: 'Senec, Nová 5' }),
+      gateway: quiet,
+    })
+    expect(quote.fee).toBeNull()
+    expect(quote.quoted.map((q) => q.fee)).toEqual([null, null])
+    expect(quiet.calls).toEqual([])
+    // Without a maps key, a call is the only way, and it still works.
+    await expect(
+      quoteDeliveryRequests({ settings, requests: service({ outsideZone: true }), gateway: null }),
+    ).resolves.toMatchObject({ fee: null })
+  })
+
+  it('is one service: both legs, one address, one choice of call-me', async () => {
+    await expect(
+      quoteDeliveryRequests({ settings, requests: service().slice(0, 1), gateway }),
+    ).rejects.toThrow(DeliveryServiceIncompleteError)
+    const [delivery, collection] = service()
+    await expect(
+      quoteDeliveryRequests({ settings, requests: [delivery!, { ...collection!, address: 'Iná 2' }], gateway }),
+    ).rejects.toThrow(DeliveryServiceIncompleteError)
+    await expect(
+      quoteDeliveryRequests({ settings, requests: [delivery!, { ...collection!, outsideZone: true }], gateway }),
+    ).rejects.toThrow(DeliveryServiceIncompleteError)
+    await expect(
+      quoteDeliveryRequests({ settings, requests: [delivery!, delivery!], gateway }),
+    ).rejects.toThrow(DuplicateDeliveryLegError)
+    await expect(
+      quoteDeliveryRequests({ settings, requests: service({ address: '  ' }), gateway }),
+    ).rejects.toThrow(DeliveryAddressRequiredError)
+  })
+
+  it('is not offered without the rate or the origin; a pickup needs nothing', async () => {
+    await expect(
+      quoteDeliveryRequests({ settings: { ...settings, perKmRate: null }, requests: service(), gateway }),
+    ).rejects.toThrow(DeliveryNotOfferedError)
+    expect(
+      await quoteDeliveryRequests({ settings: { ...settings, perKmRate: null }, requests: [], gateway }),
+    ).toMatchObject({ quoted: [], fee: null })
+  })
+})
+
+describe('recording and the fee paid with the rental (D-74, D-65)', () => {
+  it('records both legs with the road km; the fee joins the rental total once', async () => {
+    const { quoted } = await quoteDeliveryRequests({ settings, requests: service(), gateway })
+    const recorded = await recordDeliveries(repo, { tenantId: tenantA, reservationGroupId: 3, quoted })
+
+    expect(recorded.map((d) => [d.leg, d.distanceKm, d.fee, d.outsideZone])).toEqual([
+      ['delivery', 12, createMonetaryAmount(1800), false],
+      ['collection', 12, createMonetaryAmount(0), false],
+    ])
+    expect(inZoneFeeTotal(recorded, 'EUR')).toEqual(createMonetaryAmount(1800))
+  })
+
+  it('leaves a call-me service out of the rental total: it is paid to the driver', async () => {
+    const { quoted } = await quoteDeliveryRequests({
+      settings,
+      requests: service({ outsideZone: true }),
+      gateway,
+    })
+    const recorded = await recordDeliveries(repo, { tenantId: tenantA, reservationGroupId: 3, quoted })
+    expect(inZoneFeeTotal(recorded, 'EUR')).toEqual(createMonetaryAmount(0))
+  })
+})
+
+// A call-me service recorded for a group, both legs.
+async function callMeService(reservationGroupId = 9): Promise<Delivery[]> {
+  const { quoted } = await quoteDeliveryRequests({
+    settings,
+    requests: service({ outsideZone: true, address: 'Senec, Nová 5' }),
+    gateway,
+  })
+  return recordDeliveries(repo, { tenantId: tenantA, reservationGroupId, quoted })
+}
+
+describe('pricing a call-me service after the phone call (D-66, D-74, FR-34)', () => {
+  it('prices the service once: the Delivery leg carries the price, the Collection leg 0', async () => {
+    const [delivery, collection] = await callMeService()
+    // Priced from either leg; the result is the same.
     const priced = await priceOutsideZoneDelivery(repo, {
       tenantId: tenantA,
-      deliveryId: leg.id,
+      deliveryId: collection!.id,
       distanceKm: 20,
       settings,
       operatorId,
     })
-    expect(priced).toMatchObject({
+    expect(priced).toMatchObject({ leg: 'collection', distanceKm: 20, fee: createMonetaryAmount(0) })
+    expect(await repo.getDelivery(tenantA, delivery!.id)).toMatchObject({
       distanceKm: 20,
-      fee: createMonetaryAmount(3100),
+      fee: createMonetaryAmount(3000),
       pricedByOperatorId: operatorId,
     })
+  })
 
+  it('takes the driver fee on the Delivery leg only, and refuses re-pricing once it is attested', async () => {
+    const [delivery, collection] = await callMeService()
+    await priceOutsideZoneDelivery(repo, {
+      tenantId: tenantA,
+      deliveryId: delivery!.id,
+      distanceKm: 20,
+      settings,
+      operatorId,
+    })
     const paid = await attestDeliveryFeePayment(repo, {
       tenantId: tenantA,
-      deliveryId: leg.id,
+      deliveryId: delivery!.id,
       method: 'cash',
       operatorId,
     })
-    expect(paid).toMatchObject({ amount: createMonetaryAmount(3100), method: 'cash', operatorId })
+    expect(paid).toMatchObject({ amount: createMonetaryAmount(3000), method: 'cash', operatorId })
     await expect(
-      attestDeliveryFeePayment(repo, {
-        tenantId: tenantA,
-        deliveryId: leg.id,
-        method: 'qr',
-        operatorId,
-      }),
+      attestDeliveryFeePayment(repo, { tenantId: tenantA, deliveryId: collection!.id, method: 'cash', operatorId }),
+    ).rejects.toThrow(OutsideZonePricingError)
+    await expect(
+      attestDeliveryFeePayment(repo, { tenantId: tenantA, deliveryId: delivery!.id, method: 'qr', operatorId }),
     ).rejects.toThrow(DeliveryFeeAlreadyAttestedError)
     await expect(
       priceOutsideZoneDelivery(repo, {
         tenantId: tenantA,
-        deliveryId: leg.id,
+        deliveryId: collection!.id,
         distanceKm: 5,
         settings,
         operatorId,
@@ -256,49 +335,44 @@ describe('outside-zone pricing and the driver fee (D-66, D-21, FR-34)', () => {
     ).rejects.toThrow(DeliveryFeeAlreadyAttestedError)
   })
 
-  it('refuses to price an in-zone leg or to take a fee before pricing', async () => {
-    const quoted = await quoteDeliveryRequests(repo, {
-      tenantId: tenantA,
-      settings,
-      requests: [request()],
-    })
-    const [inZone] = await recordDeliveries(repo, {
-      tenantId: tenantA,
-      reservationGroupId: 9,
-      quoted,
-    })
+  it('refuses to price a map-priced leg, or to take a fee before pricing', async () => {
+    const { quoted } = await quoteDeliveryRequests({ settings, requests: service(), gateway })
+    const [mapPriced] = await recordDeliveries(repo, { tenantId: tenantA, reservationGroupId: 4, quoted })
     await expect(
       priceOutsideZoneDelivery(repo, {
         tenantId: tenantA,
-        deliveryId: inZone!.id,
+        deliveryId: mapPriced!.id,
         distanceKm: 3,
         settings,
         operatorId,
       }),
     ).rejects.toThrow(OutsideZonePricingError)
 
-    const outside = await outsideLeg()
+    const [unpriced] = await callMeService()
     await expect(
-      attestDeliveryFeePayment(repo, {
-        tenantId: tenantA,
-        deliveryId: outside.id,
-        method: 'cash',
+      attestDeliveryFeePayment(repo, { tenantId: tenantA, deliveryId: unpriced!.id, method: 'cash', operatorId }),
+    ).rejects.toThrow(OutsideZonePricingError)
+  })
+
+  it("cannot price another Tenant's service (FR-33)", async () => {
+    const [delivery] = await callMeService()
+    await expect(
+      priceOutsideZoneDelivery(repo, {
+        tenantId: tenantB,
+        deliveryId: delivery!.id,
+        distanceKm: 3,
+        settings,
         operatorId,
       }),
-    ).rejects.toThrow(OutsideZonePricingError)
+    ).rejects.toThrow(DeliveryNotFoundError)
   })
 })
 
 describe('correcting the driver fee attestation (#237, P1, D-10, FR-33)', () => {
   const otherOperator = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
 
-  async function attestedLeg() {
-    const quoted = await quoteDeliveryRequests(repo, {
-      tenantId: tenantA,
-      settings,
-      requests: [request({ outsideZone: true, municipalityId: null, address: 'Senec' })],
-    })
-    const [leg] = await recordDeliveries(repo, { tenantId: tenantA, reservationGroupId: 9, quoted })
+  async function attestedLeg(reservationGroupId = 9) {
+    const [leg] = await callMeService(reservationGroupId)
     await priceOutsideZoneDelivery(repo, {
       tenantId: tenantA,
       deliveryId: leg!.id,
@@ -326,7 +400,7 @@ describe('correcting the driver fee attestation (#237, P1, D-10, FR-33)', () => 
     })
     expect(corrected).toMatchObject({
       method: 'qr',
-      amount: createMonetaryAmount(3100),
+      amount: createMonetaryAmount(3000),
       operatorId: otherOperator,
       supersedesId: original.id,
       correctionReason: 'Zákazník platil QR kódom',
@@ -348,15 +422,12 @@ describe('correcting the driver fee attestation (#237, P1, D-10, FR-33)', () => 
       correction: { supersedesId: original.id, reason: 'Zlé km', distanceKm: 10 },
       settings,
     })
-    expect(corrected.amount).toEqual(createMonetaryAmount(1500 + 10 * 80))
+    expect(corrected.amount).toEqual(createMonetaryAmount(1500))
     expect(await repo.getDelivery(tenantA, leg.id)).toMatchObject({
       distanceKm: 10,
-      fee: createMonetaryAmount(2300),
+      fee: createMonetaryAmount(1500),
     })
-    // The original attestation still records what was taken then.
-    expect((await repo.listFeePayments(tenantA, leg.id))[0]!.amount).toEqual(
-      createMonetaryAmount(3100),
-    )
+    expect((await repo.listFeePayments(tenantA, leg.id))[0]!.amount).toEqual(createMonetaryAmount(3000))
   })
 
   it('keeps the price when the km is unchanged and needs no settings for it', async () => {
@@ -368,7 +439,7 @@ describe('correcting the driver fee attestation (#237, P1, D-10, FR-33)', () => 
       operatorId,
       correction: { supersedesId: original.id, reason: 'Terminál', distanceKm: 20 },
     })
-    expect(corrected.amount).toEqual(createMonetaryAmount(3100))
+    expect(corrected.amount).toEqual(createMonetaryAmount(3000))
   })
 
   it('refuses a correction without a reason, of a superseded row, or a second original', async () => {
@@ -400,12 +471,7 @@ describe('correcting the driver fee attestation (#237, P1, D-10, FR-33)', () => 
       }),
     ).rejects.toThrow(DeliveryFeeCorrectionError)
     await expect(
-      attestDeliveryFeePayment(repo, {
-        tenantId: tenantA,
-        deliveryId: leg.id,
-        method: 'cash',
-        operatorId,
-      }),
+      attestDeliveryFeePayment(repo, { tenantId: tenantA, deliveryId: leg.id, method: 'cash', operatorId }),
     ).rejects.toThrow(DeliveryFeeAlreadyAttestedError)
   })
 
@@ -421,18 +487,7 @@ describe('correcting the driver fee attestation (#237, P1, D-10, FR-33)', () => 
       }),
     ).rejects.toThrow(DeliveryFeeCorrectionError)
 
-    const quoted = await quoteDeliveryRequests(repo, {
-      tenantId: tenantA,
-      settings,
-      requests: [
-        request({ leg: 'collection', outsideZone: true, municipalityId: null, address: 'Pezinok' }),
-      ],
-    })
-    const [unpaid] = await recordDeliveries(repo, {
-      tenantId: tenantA,
-      reservationGroupId: 9,
-      quoted,
-    })
+    const [unpaid] = await callMeService(10)
     await priceOutsideZoneDelivery(repo, {
       tenantId: tenantA,
       deliveryId: unpaid!.id,
@@ -469,24 +524,5 @@ describe('correcting the driver fee attestation (#237, P1, D-10, FR-33)', () => 
 describe('currentDeliveryFeePayment', () => {
   it('is null with no attestation', () => {
     expect(currentDeliveryFeePayment([])).toBeNull()
-  })
-})
-
-describe('inZoneFeeTotal (paid with the rental fee, never discounted)', () => {
-  it('sums in-zone legs and leaves outside-zone legs to the driver', async () => {
-    const quoted = await quoteDeliveryRequests(repo, {
-      tenantId: tenantA,
-      settings,
-      requests: [
-        request(),
-        request({ leg: 'collection', outsideZone: true, municipalityId: null, address: 'Senec' }),
-      ],
-    })
-    const recorded = await recordDeliveries(repo, {
-      tenantId: tenantA,
-      reservationGroupId: 3,
-      quoted,
-    })
-    expect(inZoneFeeTotal(recorded, 'EUR')).toEqual(createMonetaryAmount(1500))
   })
 })

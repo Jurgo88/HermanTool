@@ -1,0 +1,85 @@
+// The anti-corruption layer to Mapy.com (Seznam.cz, a.s.; D-74). The one
+// file permitted to call it. Endpoints and fields follow the provider's
+// published OpenAPI specs:
+//   GET /v1/geocode?query&lang&limit&type&preferNear -> { items: [{ name, location, type, position: { lon, lat } }] }
+//   GET /v1/routing/route?start=lon,lat&end=lon,lat&routeType=car_fast -> { length (m), duration (s) }
+// The key travels in the X-Mapy-Api-Key header, never in a URL that could
+// end up in a log.
+//
+// The provider's terms forbid storing or caching API results (§4.6.2), so
+// nothing here is cached: every quote asks afresh. Error messages never
+// carry the address (Sentry scrubbing is a second line, D-29).
+import type { DeliveryDistanceGateway, RoadDistance } from './types'
+
+const BASE_URL = 'https://api.mapy.com'
+const DEFAULT_TIMEOUT_MS = 8000
+
+interface GeocodeItem {
+  name?: string
+  location?: string
+  type?: string
+  position?: { lon?: number; lat?: number }
+}
+
+interface Point {
+  lon: number
+  lat: number
+  label: string
+}
+
+export function createMapyDistanceGateway(params: {
+  apiKey: string
+  fetch?: typeof fetch
+  timeoutMs?: number
+}): DeliveryDistanceGateway {
+  const doFetch = params.fetch ?? fetch
+  const timeoutMs = params.timeoutMs ?? DEFAULT_TIMEOUT_MS
+
+  async function getJson(path: string, query: URLSearchParams): Promise<unknown> {
+    const response = await doFetch(`${BASE_URL}${path}?${query.toString()}`, {
+      headers: { 'X-Mapy-Api-Key': params.apiKey, Accept: 'application/json' },
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+    if (!response.ok) throw new Error(`Mapy.com ${path} answered ${response.status}`)
+    return response.json()
+  }
+
+  // The first result that is a full address (street or house number), or
+  // null: a municipality or street alone is too vague to price.
+  async function geocodeAddress(text: string, near?: Point): Promise<Point | null> {
+    const query = new URLSearchParams({ query: text.slice(0, 150), lang: 'sk', limit: '1' })
+    query.append('type', 'regional.address')
+    if (near) {
+      query.append('preferNear', String(near.lon))
+      query.append('preferNear', String(near.lat))
+    }
+    const body = (await getJson('/v1/geocode', query)) as { items?: GeocodeItem[] }
+    const item = body.items?.[0]
+    const lon = item?.position?.lon
+    const lat = item?.position?.lat
+    if (!item || typeof lon !== 'number' || typeof lat !== 'number') return null
+    const label = [item.name, item.location].filter(Boolean).join(', ')
+    return { lon, lat, label }
+  }
+
+  return {
+    async roadDistance(origin: string, destination: string): Promise<RoadDistance | null> {
+      const from = await geocodeAddress(origin)
+      // The Tenant's own address must resolve; if it does not, the setting
+      // is wrong and no Customer address can be priced.
+      if (!from) throw new Error('Mapy.com did not find the origin address')
+      const to = await geocodeAddress(destination, from)
+      if (!to) return null
+
+      const query = new URLSearchParams({
+        start: `${from.lon},${from.lat}`,
+        end: `${to.lon},${to.lat}`,
+        routeType: 'car_fast',
+      })
+      const body = (await getJson('/v1/routing/route', query)) as { length?: unknown }
+      // A routing error comes back as { detail: [...] } with no length: no road route.
+      if (typeof body.length !== 'number' || body.length < 0) return null
+      return { distanceKm: Math.ceil(body.length / 1000), destinationLabel: to.label }
+    },
+  }
+}

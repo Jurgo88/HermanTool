@@ -148,6 +148,12 @@ export default defineNuxtConfig({
     // claude-haiku-5-5 is the proposal, to be validated on the sample
     // questions (scripts/evaluate-tool-recommendation.ts) before launch.
     anthropicApiKey: '',
+
+    // D-74 (#268): Mapy.com (Seznam.cz, EU) — road distance for the
+    // Delivery price. Used only by
+    // server/contexts/logistics-delivery/mapy-gateway.ts. Empty key = no
+    // map pricing; the checkout offers only "call me".
+    mapyApiKey: '',
     toolRecommendationModel: 'claude-haiku-5-5',
 
     public: {

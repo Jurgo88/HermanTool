@@ -1,9 +1,10 @@
 <script setup lang="ts">
-// S-29 Dovoz a odvoz (D-66, FR-34, D-48; issue #217). The DeliveryZone,
-// the fee settings (empty until the owner sets them — OQ #32), and the
-// list of upcoming Deliveries and Collections per day. Outside-zone legs
-// are priced here after the phone call (km only; the server computes the
-// fee) and their fee attested when the driver is paid — both PIN-gated.
+// S-29 Dovoz a odvoz (D-66, D-74, FR-34, D-48; issues #217, #268). The
+// Delivery settings (origin address, per-km rate, optional flat fee,
+// maximum distance) and the list of upcoming Deliveries and Collections per
+// day. Map-priced services arrive priced; a call-me service is priced here
+// after the phone call (km only, once for the service; the server computes
+// the fee) and its fee attested when the driver is paid — both PIN-gated.
 // Days, fees and totals all come from the server.
 import { sk } from '~/i18n/sk'
 import { formatDateTime, formatDay, formatMoney, type MonetaryAmountView } from '~/utils/format'
@@ -13,9 +14,11 @@ import { phoneHref } from '~/utils/phone'
 definePageMeta({ layout: 'admin' })
 
 interface ZoneView {
-  municipalities: { id: number; name: string }[]
   flatFee: MonetaryAmountView | null
   perKmRate: MonetaryAmountView | null
+  originAddress: string | null
+  maxDistanceKm: number | null
+  mapPricing: boolean
 }
 
 type PaymentMethod = 'cash' | 'card_terminal' | 'qr'
@@ -57,7 +60,8 @@ const toCents = (euros: string) =>
 
 const flatFeeEuros = ref('')
 const perKmEuros = ref('')
-const newMunicipality = ref('')
+const originAddress = ref('')
+const maxDistanceInput = ref('')
 
 async function load() {
   loadError.value = false
@@ -70,6 +74,8 @@ async function load() {
     legs.value = schedule.legs
     flatFeeEuros.value = toEuros(loadedZone.flatFee)
     perKmEuros.value = toEuros(loadedZone.perKmRate)
+    originAddress.value = loadedZone.originAddress ?? ''
+    maxDistanceInput.value = loadedZone.maxDistanceKm === null ? '' : String(loadedZone.maxDistanceKm)
   } catch (err) {
     if ((err as { statusCode?: number })?.statusCode === 401) {
       await nuxtApp.runWithContext(() => navigateTo('/login?redirect=/admin/delivery'))
@@ -104,35 +110,37 @@ async function run(key: string, action: () => Promise<unknown>) {
   }
 }
 
-const feesValid = computed(() =>
-  [flatFeeEuros.value, perKmEuros.value].every((v) => {
-    if (v.trim() === '') return true
-    const n = Number(v.replace(',', '.'))
-    return Number.isFinite(n) && n >= 0 && Number.isInteger(Math.round(n * 100))
-  }),
+const maxDistanceKm = computed(() =>
+  maxDistanceInput.value.trim() === '' ? null : Number(maxDistanceInput.value.trim()),
+)
+
+const feesValid = computed(
+  () =>
+    [flatFeeEuros.value, perKmEuros.value].every((v) => {
+      if (v.trim() === '') return true
+      const n = Number(v.replace(',', '.'))
+      return Number.isFinite(n) && n >= 0 && Number.isInteger(Math.round(n * 100))
+    }) &&
+    (maxDistanceKm.value === null ||
+      (Number.isInteger(maxDistanceKm.value) && maxDistanceKm.value >= 1 && maxDistanceKm.value <= 1000)),
 )
 
 const saveFees = () =>
   run('fees', () =>
     $fetch<unknown, string>('/api/admin/delivery/fees', {
       method: 'PUT',
-      body: { flatFeeCents: toCents(flatFeeEuros.value), perKmCents: toCents(perKmEuros.value) },
+      body: {
+        flatFeeCents: toCents(flatFeeEuros.value),
+        perKmCents: toCents(perKmEuros.value),
+        originAddress: originAddress.value.trim() || null,
+        maxDistanceKm: maxDistanceKm.value,
+      },
     }),
   )
 
-const addMunicipality = () =>
-  run('add', async () => {
-    await $fetch<unknown, string>('/api/admin/delivery/zone', {
-      method: 'POST',
-      body: { name: newMunicipality.value },
-    })
-    newMunicipality.value = ''
-  })
-
-const removeMunicipality = (id: number) =>
-  run(`remove-${id}`, () =>
-    $fetch<unknown, string>(`/api/admin/delivery/zone/${id}`, { method: 'DELETE' }),
-  )
+// D-74: offered once the rate and the origin are set (the server decides
+// the same; this only words the note).
+const offered = computed(() => !!zone.value?.perKmRate && !!zone.value?.originAddress)
 
 // Outside-zone pricing, fee attestation and its correction share one PIN prompt.
 const kmInput = ref<Record<number, string>>({})
@@ -200,12 +208,21 @@ const correctionValid = (id: number) => kmValid(id) && correctionReason.value.tr
     <section v-if="zone" class="delivery-admin__card" aria-labelledby="delivery-fees-heading">
       <h2 id="delivery-fees-heading">{{ sk.adminDelivery.feesHeading }}</h2>
       <p class="delivery-admin__note">
-        {{ zone.flatFee ? sk.adminDelivery.offeredNote : sk.adminDelivery.notOfferedNote }}
+        {{ offered ? sk.adminDelivery.offeredNote : sk.adminDelivery.notOfferedNote }}
+      </p>
+      <p v-if="offered && !zone.mapPricing" class="delivery-admin__note">
+        {{ sk.adminDelivery.mapPricingOffNote }}
       </p>
       <form class="delivery-admin__row" @submit.prevent="saveFees">
-        <AppField :label="sk.adminDelivery.flatFeeLabel">
+        <AppField :label="sk.adminDelivery.originLabel" :hint="sk.adminDelivery.originHint">
           <template #default="slotProps">
-            <input :id="slotProps.id" v-model="flatFeeEuros" type="text" inputmode="decimal" />
+            <input
+              :id="slotProps.id"
+              v-model="originAddress"
+              type="text"
+              maxlength="300"
+              :aria-describedby="slotProps.ariaDescribedby"
+            />
           </template>
         </AppField>
         <AppField :label="sk.adminDelivery.perKmLabel">
@@ -213,37 +230,30 @@ const correctionValid = (id: number) => kmValid(id) && correctionReason.value.tr
             <input :id="slotProps.id" v-model="perKmEuros" type="text" inputmode="decimal" />
           </template>
         </AppField>
-        <AppButton type="submit" :pending="pending === 'fees'" :disabled="!feesValid">
-          {{ sk.adminDelivery.saveAction }}
-        </AppButton>
-      </form>
-    </section>
-
-    <section v-if="zone" class="delivery-admin__card" aria-labelledby="delivery-zone-heading">
-      <h2 id="delivery-zone-heading">{{ sk.adminDelivery.zoneHeading }}</h2>
-      <p v-if="zone.municipalities.length === 0" class="delivery-admin__note">
-        {{ sk.adminDelivery.zoneEmpty }}
-      </p>
-      <ul v-else class="delivery-admin__list">
-        <li v-for="m in zone.municipalities" :key="m.id" class="delivery-admin__row">
-          <span>{{ m.name }}</span>
-          <AppButton
-            variant="quiet"
-            :pending="pending === `remove-${m.id}`"
-            @click="removeMunicipality(m.id)"
-          >
-            {{ sk.adminDelivery.removeAction }}
-          </AppButton>
-        </li>
-      </ul>
-      <form class="delivery-admin__row" @submit.prevent="addMunicipality">
-        <AppField :label="sk.adminDelivery.municipalityLabel">
+        <AppField :label="sk.adminDelivery.maxDistanceLabel" :hint="sk.adminDelivery.maxDistanceHint">
           <template #default="slotProps">
-            <input :id="slotProps.id" v-model="newMunicipality" type="text" maxlength="120" />
+            <input
+              :id="slotProps.id"
+              v-model="maxDistanceInput"
+              type="text"
+              inputmode="numeric"
+              :aria-describedby="slotProps.ariaDescribedby"
+            />
           </template>
         </AppField>
-        <AppButton type="submit" :pending="pending === 'add'" :disabled="!newMunicipality.trim()">
-          {{ sk.adminDelivery.addAction }}
+        <AppField :label="sk.adminDelivery.flatFeeLabel" :hint="sk.adminDelivery.flatFeeHint">
+          <template #default="slotProps">
+            <input
+              :id="slotProps.id"
+              v-model="flatFeeEuros"
+              type="text"
+              inputmode="decimal"
+              :aria-describedby="slotProps.ariaDescribedby"
+            />
+          </template>
+        </AppField>
+        <AppButton type="submit" :pending="pending === 'fees'" :disabled="!feesValid">
+          {{ sk.adminDelivery.saveAction }}
         </AppButton>
       </form>
     </section>
@@ -269,17 +279,27 @@ const correctionValid = (id: number) => kmValid(id) && correctionReason.value.tr
             }}</a>
           </p>
           <p v-if="!leg.outsideZone && leg.fee" class="delivery-admin__note">
-            {{ sk.adminDelivery.inZoneFee.replace('{amount}', formatMoney(leg.fee)) }}
+            {{
+              leg.fee.amount === 0
+                ? sk.adminDelivery.includedInService
+                : leg.distanceKm !== null
+                  ? sk.adminDelivery.mapPricedFee
+                      .replace('{km}', String(leg.distanceKm))
+                      .replace('{amount}', formatMoney(leg.fee))
+                  : sk.adminDelivery.inZoneFee.replace('{amount}', formatMoney(leg.fee))
+            }}
           </p>
 
           <template v-if="leg.outsideZone">
             <p class="delivery-admin__note">
               {{
-                leg.fee
-                  ? sk.adminDelivery.outsidePriced
-                      .replace('{km}', String(leg.distanceKm))
-                      .replace('{amount}', formatMoney(leg.fee))
-                  : sk.adminDelivery.outsideUnpriced
+                leg.fee && leg.fee.amount === 0
+                  ? sk.adminDelivery.includedInService
+                  : leg.fee
+                    ? sk.adminDelivery.outsidePriced
+                        .replace('{km}', String(leg.distanceKm))
+                        .replace('{amount}', formatMoney(leg.fee))
+                    : sk.adminDelivery.outsideUnpriced
               }}
             </p>
             <template v-if="leg.feePayment">
@@ -380,7 +400,7 @@ const correctionValid = (id: number) => kmValid(id) && correctionReason.value.tr
                 </AppButton>
               </form>
               <form
-                v-if="leg.fee"
+                v-if="leg.fee && leg.fee.amount > 0"
                 class="delivery-admin__row"
                 @submit.prevent="pinFor = { kind: 'fee', deliveryId: leg.deliveryId }"
               >

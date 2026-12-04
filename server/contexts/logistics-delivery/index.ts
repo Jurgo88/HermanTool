@@ -8,6 +8,7 @@
 // group, the Customer and the e-mails.
 export type {
   Delivery,
+  DeliveryDistanceGateway,
   DeliveryFeeCorrection,
   DeliveryFeePayment,
   DeliveryFeePaymentMethod,
@@ -15,10 +16,15 @@ export type {
   DeliveryRequest,
   DeliverySettings,
   DeliveryZoneMunicipality,
+  RoadDistance,
   TimeWindow,
 } from './types'
 export {
+  DeliveryAddressNotFoundError,
   DeliveryAddressRequiredError,
+  DeliveryBeyondMaxDistanceError,
+  DeliveryDistanceUnavailableError,
+  DeliveryServiceIncompleteError,
   DeliveryFeeAlreadyAttestedError,
   DeliveryFeeCorrectionError,
   DeliveryNotFoundError,
@@ -32,6 +38,8 @@ export {
 } from './types'
 export type { LogisticsDeliveryRepository, NewDelivery } from './repository'
 export { createPostgresLogisticsDeliveryRepository } from './repository'
+export { createMapyDistanceGateway } from './mapy-gateway'
+export type { DeliveryQuote, QuotedDelivery } from './delivery'
 export {
   MAX_DISTANCE_KM,
   addZoneMunicipality,
@@ -39,7 +47,7 @@ export {
   currentDeliveryFeePayment,
   inZoneFeeTotal,
   isDeliveryOffered,
-  priceOutsideZone,
+  priceDeliveryService,
   priceOutsideZoneDelivery,
   quoteDeliveryRequests,
   recordDeliveries,
