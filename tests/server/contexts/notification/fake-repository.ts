@@ -46,5 +46,16 @@ export function createFakeNotificationRepository(): FakeNotificationRepository {
     async hasBeenDispatched(tenantId, kind, referenceId) {
       return state.dispatches.some((d) => d.tenantId === tenantId && d.kind === kind && d.referenceId === referenceId)
     },
+
+    async eraseRecipientAddressesForCustomer(tenantId, customerId) {
+      let count = 0
+      for (const dispatch of state.dispatches) {
+        if (dispatch.tenantId === tenantId && dispatch.customerId === customerId && dispatch.to !== '') {
+          dispatch.to = ''
+          count++
+        }
+      }
+      return count
+    },
   }
 }

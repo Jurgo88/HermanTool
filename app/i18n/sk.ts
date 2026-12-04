@@ -1400,6 +1400,7 @@ export const sk = {
       database_backup: 'Záloha databázy',
       unconfirmed_identity_evidence_sweep: 'Kontrola nepotvrdených identifikačných dokladov',
       unconfirmed_condition_report_sweep: 'Kontrola nepotvrdených fotodokumentácií',
+      customer_erasure: 'Výmaz údajov zákazníkov',
     },
   },
 } as const

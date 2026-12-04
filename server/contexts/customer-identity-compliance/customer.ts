@@ -6,6 +6,7 @@
 // server/api/reservations/checkout.post.ts.
 import type { TenantId } from '../_shared'
 import type { CustomerIdentityComplianceRepository } from './repository'
+import { computeCustomerRetentionDeadline } from './retention'
 import { CustomerAlreadyExistsForGroupError, InvalidCustomerDetailsError, type Customer } from './types'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -14,9 +15,9 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 // never deduplicated — a repeat visitor gets a new row, not a merge.
 export async function createCustomer(
   repo: CustomerIdentityComplianceRepository,
-  params: { tenantId: TenantId; reservationGroupId: number; name: string; email: string; phone: string },
+  params: { tenantId: TenantId; reservationGroupId: number; name: string; email: string; phone: string; now?: Date },
 ): Promise<Customer> {
-  const { tenantId, reservationGroupId, name, email, phone } = params
+  const { tenantId, reservationGroupId, name, email, phone, now = new Date() } = params
 
   if (!name.trim()) throw new InvalidCustomerDetailsError('name must not be empty')
   if (!EMAIL_PATTERN.test(email)) throw new InvalidCustomerDetailsError('email must be a valid address')
@@ -25,5 +26,8 @@ export async function createCustomer(
   const existing = await repo.getCustomerByReservationGroup(tenantId, reservationGroupId)
   if (existing) throw new CustomerAlreadyExistsForGroupError(reservationGroupId)
 
-  return repo.insertCustomer(tenantId, { reservationGroupId, name, email, phone })
+  // P7, D-69: created with its clock — provisional until Settlement
+  // re-anchors it (./retention.ts).
+  const retentionDeadline = computeCustomerRetentionDeadline(now)
+  return repo.insertCustomer(tenantId, { reservationGroupId, name, email, phone, retentionDeadline })
 }

@@ -139,6 +139,13 @@ export function createFakeHandoverPossessionRepository(
         return agreement ? { ...agreement } : null
       },
 
+      async hasUnresolvedPossessionForCustomer(tenantId, customerId) {
+        return state.rentalAgreements.some(
+          (a) =>
+            a.tenantId === tenantId && a.customerId === customerId && a.handoverInAt === null && a.declaredLostAt === null,
+        )
+      },
+
       async getRentalAgreementByReservation(tenantId, reservationId) {
         const agreement = state.rentalAgreements.find(
           (a) => a.tenantId === tenantId && a.reservationId === reservationId,

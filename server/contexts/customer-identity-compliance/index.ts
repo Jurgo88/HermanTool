@@ -92,4 +92,11 @@ export {
   resolveCustomerAccessLink,
   revokeCustomerAccessLinksForCustomer,
 } from './customer-access-link'
-export { eraseExpiredIdentityEvidence, reanchorRetentionDeadlineForCustomer } from './retention'
+export type { EraseExpiredCustomersParams, EraseExpiredCustomersResult } from './retention'
+export {
+  CUSTOMER_RETENTION_YEARS,
+  computeCustomerRetentionDeadline,
+  eraseExpiredCustomers,
+  eraseExpiredIdentityEvidence,
+  reanchorRetentionDeadlineForCustomer,
+} from './retention'

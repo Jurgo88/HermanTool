@@ -42,6 +42,7 @@ describe.skipIf(!databaseUrl)('Notification migration (integration)', () => {
       name: 'Jana Nováková',
       email: 'jana@example.sk',
       phone: '+421900000000',
+      retentionDeadline: new Date('2099-01-01T00:00:00.000Z'),
     })
     customerId = customer.id
   })

@@ -16,9 +16,11 @@ import {
 } from '../../../../server/contexts/customer-identity-compliance/customer-access-link'
 import { createPostgresCustomerIdentityComplianceRepository } from '../../../../server/contexts/customer-identity-compliance/repository'
 import {
+  eraseExpiredCustomers,
   eraseExpiredIdentityEvidence,
   reanchorRetentionDeadlineForCustomer,
 } from '../../../../server/contexts/customer-identity-compliance/retention'
+import { createPostgresNotificationRepository } from '../../../../server/contexts/notification/repository'
 import { createFakeIdentityEvidenceStorageGateway } from './fake-gateway'
 
 const databaseUrl = process.env.NUXT_DATABASE_URL ?? ''
@@ -79,6 +81,7 @@ describe.skipIf(!databaseUrl)('Customer Identity & Compliance migration (integra
       name: 'Jana Nováková',
       email: 'jana@example.sk',
       phone: '+421900000000',
+      retentionDeadline: new Date('2099-01-01T00:00:00.000Z'),
     })
 
     await expect(
@@ -87,6 +90,7 @@ describe.skipIf(!databaseUrl)('Customer Identity & Compliance migration (integra
         name: 'Iné Meno',
         email: 'ine@example.sk',
         phone: '+421900000001',
+        retentionDeadline: new Date('2099-01-01T00:00:00.000Z'),
       }),
     ).rejects.toThrow()
   })
@@ -98,6 +102,7 @@ describe.skipIf(!databaseUrl)('Customer Identity & Compliance migration (integra
       name: 'Jana Nováková',
       email: 'jana@example.sk',
       phone: '+421900000000',
+      retentionDeadline: new Date('2099-01-01T00:00:00.000Z'),
     })
 
     await expect(
@@ -112,6 +117,7 @@ describe.skipIf(!databaseUrl)('Customer Identity & Compliance migration (integra
       name: 'Jana Nováková',
       email: 'jana@example.sk',
       phone: '+421900000000',
+      retentionDeadline: new Date('2099-01-01T00:00:00.000Z'),
     })
     const evidence = await repo.insertIdentityEvidence(tenantId, {
       customerId: customer.id,
@@ -134,6 +140,7 @@ describe.skipIf(!databaseUrl)('Customer Identity & Compliance migration (integra
       name: 'Jana Nováková',
       email: 'jana@example.sk',
       phone: '+421900000000',
+      retentionDeadline: new Date('2099-01-01T00:00:00.000Z'),
     })
     const evidence = await repo.insertIdentityEvidence(tenantId, {
       customerId: customer.id,
@@ -168,6 +175,7 @@ describe.skipIf(!databaseUrl)('Customer Identity & Compliance migration (integra
       name: 'Jana Nováková',
       email: 'jana@example.sk',
       phone: '+421900000000',
+      retentionDeadline: new Date('2099-01-01T00:00:00.000Z'),
     })
     const evidence = await repo.insertIdentityEvidence(tenantId, {
       customerId: customer.id,
@@ -216,6 +224,7 @@ describe.skipIf(!databaseUrl)('Customer Identity & Compliance migration (integra
       name: 'Jana Nováková',
       email: 'jana@example.sk',
       phone: '+421900000000',
+      retentionDeadline: new Date('2099-01-01T00:00:00.000Z'),
     })
     const expiresAt = new Date(Date.now() + 86_400_000)
     await repo.insertCustomerAccessLink(tenantId, { customerId: customer.id, tokenHash: 'same-hash', expiresAt })
@@ -232,6 +241,7 @@ describe.skipIf(!databaseUrl)('Customer Identity & Compliance migration (integra
       name: 'Jana Nováková',
       email: 'jana@example.sk',
       phone: '+421900000000',
+      retentionDeadline: new Date('2099-01-01T00:00:00.000Z'),
     })
 
     const { token } = await issueCustomerAccessLink(repo, { tenantId, customerId: customer.id })
@@ -250,6 +260,7 @@ describe.skipIf(!databaseUrl)('Customer Identity & Compliance migration (integra
       name: 'Jana Nováková',
       email: 'jana@example.sk',
       phone: '+421900000000',
+      retentionDeadline: new Date('2099-01-01T00:00:00.000Z'),
     })
     await repo.insertIdentityEvidence(tenantId, {
       customerId: customer.id,
@@ -275,6 +286,7 @@ describe.skipIf(!databaseUrl)('Customer Identity & Compliance migration (integra
       name: 'Jana Nováková',
       email: 'jana@example.sk',
       phone: '+421900000000',
+      retentionDeadline: new Date('2099-01-01T00:00:00.000Z'),
     })
     await repo.insertIdentityEvidence(tenantId, {
       customerId: customer.id,
@@ -290,5 +302,97 @@ describe.skipIf(!databaseUrl)('Customer Identity & Compliance migration (integra
     })
 
     expect(reanchored!.retentionDeadline).toEqual(new Date(settledAt.getTime() + 365 * 86_400_000))
+  })
+  // P7, D-69, IR-07 (#75): migration 20261203090000.
+  describe('Customer retention (D-69)', () => {
+    const insertJana = (repo: ReturnType<typeof createPostgresCustomerIdentityComplianceRepository>, deadline: Date) =>
+      repo.insertCustomer(tenantId, {
+        reservationGroupId,
+        name: 'Jana Nováková',
+        email: 'jana@example.sk',
+        phone: '+421900000000',
+        retentionDeadline: deadline,
+      })
+
+    it('ties the erased state to blank personal data at the database level', async () => {
+      const repo = createPostgresCustomerIdentityComplianceRepository(sql)
+      const customer = await insertJana(repo, new Date('2029-12-03T00:00:00.000Z'))
+
+      await expect(sql`update customers set erased_at = now() where id = ${customer.id}`).rejects.toThrow(
+        /customers_erasure_state_check/,
+      )
+      await expect(sql`update customers set email = '' where id = ${customer.id}`).rejects.toThrow(
+        /customers_erasure_state_check/,
+      )
+    })
+
+    it('extends the deadline only forward, and never on an erased row', async () => {
+      const repo = createPostgresCustomerIdentityComplianceRepository(sql)
+      const customer = await insertJana(repo, new Date('2029-12-03T00:00:00.000Z'))
+
+      const later = await repo.extendCustomerRetentionDeadline(tenantId, customer.id, new Date('2029-12-10T00:00:00.000Z'))
+      expect(later!.retentionDeadline).toEqual(new Date('2029-12-10T00:00:00.000Z'))
+
+      const earlier = await repo.extendCustomerRetentionDeadline(tenantId, customer.id, new Date('2029-01-01T00:00:00.000Z'))
+      expect(earlier!.retentionDeadline).toEqual(new Date('2029-12-10T00:00:00.000Z'))
+
+      await repo.markCustomerErased(tenantId, customer.id, new Date('2030-01-01T00:00:00.000Z'))
+      expect(
+        await repo.extendCustomerRetentionDeadline(tenantId, customer.id, new Date('2031-01-01T00:00:00.000Z')),
+      ).toBeNull()
+    })
+
+    it('erases end-to-end: anonymises the row, blanks dispatch addresses, revokes the link, and runs only once', async () => {
+      const repo = createPostgresCustomerIdentityComplianceRepository(sql)
+      const notificationRepo = createPostgresNotificationRepository(sql)
+      const customer = await insertJana(repo, new Date('2029-12-03T00:00:00.000Z'))
+      await notificationRepo.insertNotificationDispatch(tenantId, {
+        customerId: customer.id,
+        kind: 'confirmation',
+        referenceId: reservationGroupId,
+        to: 'jana@example.sk',
+        subject: 'Potvrdenie',
+        providerMessageId: 'msg-1',
+      })
+      await issueCustomerAccessLink(repo, { tenantId, customerId: customer.id })
+      const now = new Date('2030-01-01T03:15:00.000Z')
+      const run = () =>
+        eraseExpiredCustomers(repo, {
+          tenantId,
+          now,
+          hasUnresolvedPossession: async () => false,
+          eraseNotificationRecipients: async (customerId) => {
+            await notificationRepo.eraseRecipientAddressesForCustomer(tenantId, customerId, now)
+          },
+        })
+
+      const first = await run()
+
+      expect(first.erased.map((c) => c.id)).toEqual([customer.id])
+      const [row] = await sql<{ name: string; email: string; phone: string; erased_at: Date }[]>`
+        select name, email, phone, erased_at from customers where id = ${customer.id}
+      `
+      expect(row).toEqual({ name: '', email: '', phone: '', erased_at: now })
+      const dispatches = await sql<{ to_address: string; recipient_erased_at: Date }[]>`
+        select to_address, recipient_erased_at from notification_dispatches where customer_id = ${customer.id}
+      `
+      expect(dispatches).toEqual([{ to_address: '', recipient_erased_at: now }])
+      const links = await sql<{ revoked_at: Date | null }[]>`
+        select revoked_at from customer_access_links where customer_id = ${customer.id}
+      `
+      expect(links.every((link) => link.revoked_at !== null)).toBe(true)
+
+      const second = await run()
+      expect(second.erased).toEqual([])
+    })
+
+    it('never lists another Tenant\'s expired Customers (FR-33)', async () => {
+      const repo = createPostgresCustomerIdentityComplianceRepository(sql)
+      await insertJana(repo, new Date('2029-12-03T00:00:00.000Z'))
+      const otherTenant = '22222222-2222-2222-2222-222222222222' as TenantId
+
+      expect(await repo.listCustomersWithExpiredRetention(otherTenant, new Date('2030-01-01T00:00:00.000Z'))).toEqual([])
+      expect(await repo.listCustomersWithExpiredRetention(tenantId, new Date('2030-01-01T00:00:00.000Z'))).toHaveLength(1)
+    })
   })
 })

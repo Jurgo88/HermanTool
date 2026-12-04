@@ -111,10 +111,9 @@ rather than inventing a default.
   ReservationGroup carries terms version + timestamp, and HandoverOut 
   refuses a group with no recorded acceptance. Still open is the terms 
   CONTENT and the pre-contractual information catalogue — legal, OQ #1.
-- **F6 — Customer-record retention. NOW A LIVE GAP (IR-07).** Customer 
-  name/email/phone are persisted with no RetentionDeadline, violating 
-  P7 in production. Needs a period and a recorded basis — OQ #27, same 
-  lawyer conversation as OQ #2.
+- **F6 — Customer-record retention. RESOLVED (D-69, IR-07).** 3 years 
+  after Settlement, legitimate interest; erasure built for the Customer 
+  record. Counsel still to confirm the basis in writing.
 - **F8 — Shared counter phone. RESOLVED.** Per-Operator PIN 
   re-confirmation is built (server/utils/operator-pin.ts) and evidence 
   reads carry no-store. The PIN prompt UI shipped too (IR-12, 
@@ -130,7 +129,8 @@ Full reasoning in docs/reviews/implementation-review-2026-08-04.md.
 Each has a GitHub issue; cite the IR number alongside the governing 
 identifier in commits. Status below reconciled against the codebase 
 on 2026-10-03 — most items closed since the review; IR-02 closed on 
-2026-10-20 (D-61), so only IR-07 remains blocked, on a lawyer answer (OQ #27).
+2026-10-20 (D-61); IR-07 unblocked by D-69 (2026-11-30) and built for
+the Customer record on 2026-12-03 (#75).
 
 - **IR-01 (Critical) — RESOLVED** (`3886ed6`, #69). Pool count 
   (`getRentablePoolCount` in asset-registry/repository.ts) counts 
@@ -151,9 +151,11 @@ on 2026-10-03 — most items closed since the review; IR-02 closed on
 - **IR-06 (High) — RESOLVED** (`2dae2b1`, #74). Job-run ledger 
   (server/utils/job-run-ledger.ts, server/api/admin/job-runs.get.ts) 
   per D-41/FR-40.
-- **IR-07 (High) — STILL OPEN.** F6 above; Customer has no 
-  `retentionDeadline` field anywhere in customer-identity-compliance. 
-  Blocked on OQ #27.
+- **IR-07 (High) — RESOLVED for the Customer record** (#75, D-69). 
+  `customers.retention_deadline` (provisional at creation, re-anchored at 
+  Settlement), daily `customer_erasure` job anonymises expired rows. 
+  Still to build on the same clock: ConditionReport photos, Delivery 
+  address, marketing-consent record (D-69).
 - **IR-08 (Medium) — RESOLVED** (`4e6e0c0`, #76). Public availability 
   HTTP surface shipped (server/api/public/asset-types/[id]/availability.get.ts, 
   server/api/public/reservation-quote.post.ts). Note: UI-025 (#147) is 
@@ -180,8 +182,9 @@ on 2026-10-03 — most items closed since the review; IR-02 closed on
   the prune step in scripts/backup-and-record.mjs is not built yet
 - Controller–processor agreement (OQ #4)
 - ~~Customer-record retention period + basis (OQ #27)~~ — resolved by
-  D-69: 3 years after Settlement, legitimate interest; the erasure itself
-  (IR-07) is still unbuilt
+  D-69: 3 years after Settlement, legitimate interest; Customer-record
+  erasure built (IR-07, #75); ConditionReport photos, Delivery address and
+  marketing-consent record erasure still unbuilt
 - Pilot day rates and deposits — imported values are provisional
   tiers (OQ #29, D-60); never treat them as the Tenant's price list
 - Online-payment discount percentage (OQ #31, D-65) — the setting stays

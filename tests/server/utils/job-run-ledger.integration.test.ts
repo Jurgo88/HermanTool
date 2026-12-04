@@ -68,7 +68,9 @@ describe.skipIf(!databaseUrl)('job-run ledger (integration)', () => {
   it('getJobRunStatuses reports a job that has never run as null/null, not absent (FR-40)', async () => {
     const statuses = await getJobRunStatuses(sql, tenantId)
 
-    expect(statuses).toHaveLength(8)
+    // Eight jobs plus D-69's customer_erasure (IR-07).
+    expect(statuses).toHaveLength(9)
+    expect(statuses.map((s) => s.jobName)).toContain('customer_erasure')
     const backup = statuses.find((s) => s.jobName === 'database_backup')
     expect(backup?.latestRun).toBeNull()
     expect(backup?.latestSuccessfulRun).toBeNull()
