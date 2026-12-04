@@ -1,6 +1,5 @@
 import type { H3Event } from 'h3'
-import { createError } from 'h3'
-import { useRuntimeConfig } from '#imports'
+import { createError, useRuntimeConfig } from '#imports'
 
 // D-73 (4 December 2026): the pilot launches with Reservations paid on
 // site only (D-65). Online payment through Stripe stays built and is
