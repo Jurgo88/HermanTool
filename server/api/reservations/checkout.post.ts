@@ -28,6 +28,7 @@ import { deliverySettingsOf, getTenantSettings } from '../../utils/tenant-settin
 import { getSeededTenantId } from '../../utils/tenant'
 import { translateLogisticsDeliveryError } from '../../utils/logistics-delivery-deps'
 import { createCatalogDeps } from '../../utils/catalog-deps'
+import { assertOnlinePaymentEnabled } from '../../utils/online-payment'
 
 // W1, FR-06, D-14: entry point of the checkout flow — public, no
 // Operator/Customer session (D-14: Customer has no account). Issues the
@@ -50,6 +51,8 @@ import { createCatalogDeps } from '../../utils/catalog-deps'
 // NFR-04's scale).
 export default defineEventHandler(async (event) => {
   const body = await readValidatedBody(event, checkoutReservationGroupBodySchema.parse)
+  // D-73: while online payment is off, only on-site groups are created.
+  if (body.paymentMethod === 'online') assertOnlinePaymentEnabled(event)
   const availability = createAvailabilityReservationDeps(event)
   const customerIdentity = createCustomerIdentityComplianceDeps(event)
   const catalog = createCatalogDeps(event)

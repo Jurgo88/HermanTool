@@ -40,7 +40,10 @@ const termsAccepted = ref(false)
 // #216: unticked by default; sent with the version of the text shown.
 const marketingConsent = ref(false)
 // D-65: how the rental fee is paid.
-const paymentMethod = ref<'online' | 'on_site'>('online')
+// D-73: online payment is offered only while the switch is on; the
+// server refuses it otherwise.
+const onlinePaymentEnabled = useRuntimeConfig().public.onlinePaymentEnabled === true
+const paymentMethod = ref<'online' | 'on_site'>(onlinePaymentEnabled ? 'online' : 'on_site')
 const onSiteSent = ref(false)
 
 interface Money {
@@ -212,6 +215,7 @@ const dueNow = computed(() =>
 // anything else a status-based fallback; server text is never shown.
 function messageFor(err: unknown): string {
   const code = getErrorCode(err)
+  if (code === 'OnSitePaymentLimitReachedError' && !onlinePaymentEnabled) return sk.checkout.onSiteLimitContactUs
   const customerMessage = code ? (sk.errors.customer as Record<string, string>)[code] : undefined
   if (customerMessage) return customerMessage
   const statusCode = (err as { statusCode?: number })?.statusCode
@@ -292,7 +296,7 @@ async function pay() {
   <main class="checkout-page">
     <PublicHero>
       <h1>{{ sk.checkout.title }}</h1>
-      <p>{{ sk.checkout.lead }}</p>
+      <p>{{ onlinePaymentEnabled ? sk.checkout.lead : sk.checkout.leadOnSiteOnly }}</p>
     </PublicHero>
 
     <div class="checkout">
@@ -473,7 +477,7 @@ async function pay() {
         </p>
         <p v-if="anyOutsideZone" class="checkout__note">{{ sk.deliveryChoice.outsideZoneNote }}</p>
 
-        <fieldset v-if="quote" class="checkout__methods" :disabled="paying">
+        <fieldset v-if="quote && onlinePaymentEnabled" class="checkout__methods" :disabled="paying">
           <legend class="checkout__methods-legend">{{ sk.checkout.paymentMethodLegend }}</legend>
           <label class="checkout__method">
             <input v-model="paymentMethod" type="radio" value="online" />

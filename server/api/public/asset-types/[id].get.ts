@@ -11,6 +11,7 @@ import {
 import { applyOnlinePaymentDiscount } from '../../../contexts/payments'
 import { getSeededTenantId } from '../../../utils/tenant'
 import { getTenantSettings } from '../../../utils/tenant-settings'
+import { isOnlinePaymentEnabled } from '../../../utils/online-payment'
 
 // S-02 (D-58), FR-02: one published AssetType with its D-55 content and
 // its D-57 Accessories and D-62 CompatibleAssetTypes, for a Visitor — no session, nothing written, same
@@ -30,7 +31,8 @@ export default defineEventHandler(async (event) => {
     ])
     // D-65: "25 €/deň · pri platbe online 22,50 €" — computed here, never
     // in the browser. Null when the Tenant has set no discount (OQ #31).
-    const discount = settings.onlinePaymentDiscountBasisPoints
+    // D-73: no online price while online payment is switched off.
+    const discount = isOnlinePaymentEnabled(event) ? settings.onlinePaymentDiscountBasisPoints : null
     const onlineDayRate =
       discount === null ? null : applyOnlinePaymentDiscount(assetType.dayRate, discount).rentalFee
 

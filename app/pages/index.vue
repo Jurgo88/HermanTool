@@ -11,6 +11,9 @@ import type { MonetaryAmountView } from '~/utils/format'
 
 definePageMeta({ layout: 'public' })
 
+// D-73: online payment is switched off for the pilot.
+const onlinePaymentEnabled = useRuntimeConfig().public.onlinePaymentEnabled === true
+
 interface AssetTypeView {
   id: number
   name: string
@@ -55,7 +58,9 @@ function clearSelection() {
     <div class="catalog">
     <header class="catalog__intro">
       <h1 class="catalog__title">{{ sk.publicCatalog.title }}</h1>
-      <p class="catalog__lead">{{ sk.publicCatalog.lead }}</p>
+      <p class="catalog__lead">
+        {{ onlinePaymentEnabled ? sk.publicCatalog.lead : sk.publicCatalog.leadOnSiteOnly }}
+      </p>
     </header>
 
     <ToolRecommendation v-if="recommendationStatus?.available" />

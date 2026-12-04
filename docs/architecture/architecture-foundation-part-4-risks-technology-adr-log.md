@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -348,6 +348,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-70** | **Database backups are kept 90 days; a restore re-applies every erasure due since the dump.** | P4 §16.8 | accepted — resolves OQ #3; **prune step not yet built** |
 | **D-71** | **Data stays in the EU wherever the provider offers it: Supabase eu-central-1, R2 buckets with EU jurisdiction, Sentry EU (Frankfurt). US processors rely on the EU–US Data Privacy Framework or SCCs.** | P4 §16.8 | accepted — R2 and Sentry not yet provisioned in production |
 | **D-72** | **Declaring an Asset lost re-anchors its Customer's retention clock to 3 years after the declaration. ConditionReport photos and the Delivery address are erased with the Customer, on the Customer's deadline.** | P4 §16.8 | accepted — owner decision 4 Dec 2026; built (#262) |
+| **D-73** | **The pilot launches without online payment: every Reservation is paid on site (D-65). Stripe stays built behind a switch, `NUXT_PUBLIC_ONLINE_PAYMENT_ENABLED`, off by default and enforced by the server.** | P4 §16.9 | accepted — owner decision 4 Dec 2026 |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -960,6 +961,18 @@ Rules:
 ### D-71 — Data location
 
 Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, conditions, backups) are created with EU jurisdiction and Sentry in its EU region when they are provisioned; neither is configured in production yet. Netlify, Resend, Stripe and Anthropic are US companies; the notice names the EU–US Data Privacy Framework where the processor is certified and the Commission's standard contractual clauses otherwise. Counsel confirms the wording and whether Stripe is a processor or an independent controller (OQ #4).
+
+## 16.9 The pilot without online payment (4 December 2026)
+
+### D-73 — Reservations only, paid on site
+
+**Decided by the owner on 4 December 2026** (client notes: „Platobná brána vypustí sa zatiaľ").
+
+**Decision:** the pilot launches with D-65's on-site payment as the only way to pay. The Customer reserves, confirms the group through the e-mailed link (S-26), and pays the rental fee at pickup, attested as an OnSitePayment. Online payment through the Tenant's Stripe account (D-26) stays built and tested, but is off.
+- **Switch:** `NUXT_PUBLIC_ONLINE_PAYMENT_ENABLED` (runtime config `public.onlinePaymentEnabled`), `false` by default. Turning it on needs no code change, only the Tenant's live Stripe keys (#213).
+- **The server decides (D-25):** while it is off, `POST /api/reservations/checkout` refuses `paymentMethod: 'online'` and `POST /api/payments/checkout-session` refuses to start a session, both with `OnlinePaymentDisabledError`. The S-02 online price is not computed. The browser only hides the choice and words the copy for paying on site.
+- **Unchanged:** D-65's limit of one active on-site group per contact. Its message no longer says "pay online", it says "contact us". Whether the limit still fits a pilot where everyone pays on site is an open question for the owner.
+- **Follows from it:** OQ #31 (the online discount) and #213 (the live Stripe account) wait until online payment is wanted. The terms (`sk.draft.terms`, art. 2 and 4) and the privacy notice still describe card payment through Stripe and must be reworded before counsel signs them off.
 
 ## Appendix — Open Questions
 

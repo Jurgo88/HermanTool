@@ -14,6 +14,9 @@ import type { CompatibleAssetTypeView } from '~/components/CompatibleAssetTypes.
 
 definePageMeta({ layout: 'public' })
 
+// D-73: online payment is switched off for the pilot.
+const onlinePaymentEnabled = useRuntimeConfig().public.onlinePaymentEnabled === true
+
 interface AccessoryView {
   id: number
   name: string
@@ -471,7 +474,9 @@ const hint = computed(() => {
                 v-else-if="rangeStatus === 'error'"
                 :message="sk.assetTypeDetail.rangeError"
               />
-              <p v-else class="detail__note">{{ sk.assetTypeDetail.paymentNote }}</p>
+              <p v-else class="detail__note">
+                {{ onlinePaymentEnabled ? sk.assetTypeDetail.paymentNote : sk.assetTypeDetail.paymentNoteOnSiteOnly }}
+              </p>
             </template>
           </div>
 
