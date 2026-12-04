@@ -132,15 +132,12 @@ interface CustomerRow {
   email: string
   phone: string
   created_at: Date
-  retention_deadline: Date | null
+  // NOT NULL since 20261204090000 (D-30 contract step, #261).
+  retention_deadline: Date
   erased_at: Date | null
 }
 
 function mapCustomer(row: CustomerRow): Customer {
-  // Null only for a row inserted by code older than migration
-  // 20261203090000 between its backfill and this deploy (D-30 expand
-  // window). Refusing beats inventing a deadline for it.
-  if (!row.retention_deadline) throw new Error(`Customer ${row.id} has no retention_deadline`)
   return {
     id: row.id,
     tenantId: row.tenant_id as TenantId,
