@@ -65,6 +65,7 @@ export {
   MarketingConsentVersionMismatchError,
   countActiveMarketingConsents,
   createPostgresMarketingConsentRepository,
+  eraseWithdrawnMarketingConsents,
   isConsentActive,
   issueMarketingUnsubscribeToken,
   recordCheckoutMarketingConsent,
@@ -98,5 +99,6 @@ export {
   computeCustomerRetentionDeadline,
   eraseExpiredCustomers,
   eraseExpiredIdentityEvidence,
+  reanchorCustomerRetentionDeadlineAtLoss,
   reanchorRetentionDeadlineForCustomer,
 } from './retention'

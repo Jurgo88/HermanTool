@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-71`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -344,9 +344,10 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-66** | **Delivery and Collection: Operator-maintained DeliveryZone with a flat fee, outside it flat fee + Operator-entered km; no maps provider.** | P4 §16.6 | accepted — supersedes A-01; **fee values open (OQ #32)** |
 | **D-67** | **Hourly rental inside one day and opening hours, with a buffer, a day-rate cap and a 10-minute return tolerance.** | P4 §16.6 | accepted in principle — supersedes A-04, D-12 (and D-09 for hourly); build after pilot launch; rates open (OQ #33) |
 | **D-68** | **The pickup reminder is sent on the day before the RentalPeriod starts, for every ReservationGroup; the return and Overdue reminders are unchanged; D-17 stands (a NoShow releases nothing automatically).** | P4 §16.7 | accepted — answers OQ #7 for the pickup reminder |
-| **D-69** | **Customer records, Delivery address and ConditionReport photos are kept 3 years after Settlement; the marketing-consent record 3 years after withdrawal. Basis: the Tenant's legitimate interest in defending claims (limitation, § 101 OZ).** | P4 §16.8 | accepted — resolves OQ #27 pending counsel; Customer-record erasure built (IR-07, #75); ConditionReport photos and Delivery address erasure still to build |
+| **D-69** | **Customer records, Delivery address and ConditionReport photos are kept 3 years after Settlement; the marketing-consent record 3 years after withdrawal. Basis: the Tenant's legitimate interest in defending claims (limitation, § 101 OZ).** | P4 §16.8 | accepted — resolves OQ #27 pending counsel; erasure built: Customer record (IR-07, #75), ConditionReport photos, Delivery address and withdrawn marketing consent (#262) |
 | **D-70** | **Database backups are kept 90 days; a restore re-applies every erasure due since the dump.** | P4 §16.8 | accepted — resolves OQ #3; **prune step not yet built** |
 | **D-71** | **Data stays in the EU wherever the provider offers it: Supabase eu-central-1, R2 buckets with EU jurisdiction, Sentry EU (Frankfurt). US processors rely on the EU–US Data Privacy Framework or SCCs.** | P4 §16.8 | accepted — R2 and Sentry not yet provisioned in production |
+| **D-72** | **Declaring an Asset lost re-anchors its Customer's retention clock to 3 years after the declaration. ConditionReport photos and the Delivery address are erased with the Customer, on the Customer's deadline.** | P4 §16.8 | accepted — owner decision 4 Dec 2026; built (#262) |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -935,7 +936,18 @@ Rules:
 - **The marketing-consent record (#216):** sending stops on withdrawal; the record of the consent and its withdrawal is kept 3 years after withdrawal as proof the sends were lawful, and is used for nothing else.
 - **Unchanged:** accounting records, 10 years (Art. 6(1)(c), Act No. 431/2002 Coll.); IdentityEvidence, 365 days (D-61).
 - **Built (IR-07, #75, 3 December 2026):** every Customer carries a `retention_deadline`: provisional at creation (3 years after it), re-anchored at Settlement, never moved earlier, the same shape as D-36. The owner decided on 3 December 2026 that a Customer who never settles keeps the provisional deadline. A daily job (`customer_erasure`, 03:15 UTC) anonymises an expired Customer: name, e-mail and phone become empty and `erased_at` is set. The row stays, because rental and accounting records reference it. The job also blanks the address on that Customer's notification dispatches and revokes the self-service link. It skips a Customer who still holds an Asset (handed out, not handed in, not declared lost).
-- **Not built yet:** erasure of ConditionReport photographs and the Delivery address on the same clock, and the marketing-consent record's 3 years after withdrawal. The notice must not leave the draft slot before those exist too.
+- **Built (#262, 4 December 2026):** the same daily job, per expired Customer and before the row: deletes the photographs of every ConditionReport on the Customer's RentalAgreements from R2 (the row, keys and confirmation stay as history, D-10; `photos_erased_at` records when) and blanks the Delivery address of the Customer's ReservationGroup (`address_erased_at`). A Customer who still holds an Asset keeps all of it. Then, on its own clock, it deletes the events and unsubscribe tokens of every marketing contact whose latest event is a withdrawal at least 3 years old; a contact who consented again is active and kept. `customers.retention_deadline` is NOT NULL since #261.
+- **Still to do before the notice leaves the draft slot:** counsel's written confirmation (lawyer brief §7).
+
+### D-72 — A declared-lost Asset re-anchors the Customer's clock (4 December 2026)
+
+**Decided by the owner on 4 December 2026** (#262).
+
+**Context:** D-69 counts from Settlement. A RentalAgreement whose Asset is declared lost (D-17) never settles, so its Customer kept the provisional deadline (creation + 3 years), while the Tenant's claim for the Asset's value starts only at the declaration.
+
+**Decision:**
+- `declareAssetLost` moves the Customer's `retention_deadline` to 3 years after `declared_lost_at`, never earlier than it already is (the same `greatest()` as Settlement). IdentityEvidence is not re-anchored: D-36 ties it to Settlement only, so for a lost Asset it keeps its provisional 365 days.
+- A Customer belongs to exactly one ReservationGroup, so the Customer's deadline is also the deadline of that group's ConditionReport photographs and Delivery address. They are erased by the Customer's job, not by clocks of their own per RentalAgreement. The result is the same, with less machinery.
 
 ### D-70 — Backups: 90 days (resolves OQ #3)
 
@@ -961,7 +973,7 @@ The pre-build checklist. Everything still open across Parts 1–4, flattest form
 | 2 | ~~The IdentityEvidence retention window: the number **and** the lawful basis, in writing, recorded in the spec, set with card-scheme dispute timelines in scope.~~ — **resolved 2026-10-20 (D-61):** 365 days, legitimate interest; counsel to confirm the basis. | D-11 · P3 §12(e) · R-02 · R-15 |
 | 3 | ~~The backup retention horizon value. Sum with #2 is the actual promise made to customers.~~ — **resolved 2026-11-30 (D-70):** 90 days. | NFR-07 · D-32 |
 | 4 | Is there a written controller–processor agreement between the Tenant and the developer, naming sub-processors? | R-06 · R-13 |
-| 27 | ~~The Customer-record retention period **and** its basis (accounting/limitation statute), recorded the way D-11 requires.~~ — **resolved 2026-11-30 (D-69):** 3 years after Settlement, legitimate interest; counsel to confirm. Erasure still unbuilt (IR-07). | P7 · Part 5 Finding 6 · IR-07 |
+| 27 | ~~The Customer-record retention period **and** its basis (accounting/limitation statute), recorded the way D-11 requires.~~ — **resolved 2026-11-30 (D-69):** 3 years after Settlement, legitimate interest; counsel to confirm. Erasure built (IR-07, #75, #262). | P7 · Part 5 Finding 6 · IR-07 |
 | 29 | The pilot's day rates and deposits. Every one imported under D-60 is a provisional tier value set at the Tenant's instruction, not the Tenant's price list, and must be confirmed or corrected in `S-19` before the first real Customer sees it. | D-60 · FR-01 · FR-37 |
 
 ### Decisions with values still unset

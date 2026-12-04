@@ -139,6 +139,24 @@ export function createFakeHandoverPossessionRepository(
         return agreement ? { ...agreement } : null
       },
 
+      async listConditionReportsWithStoredPhotosForCustomer(tenantId, customerId) {
+        const agreementIds = new Set(
+          state.rentalAgreements
+            .filter((a) => a.tenantId === tenantId && a.customerId === customerId)
+            .map((a) => a.id),
+        )
+        return state.conditionReports
+          .filter((r) => r.tenantId === tenantId && agreementIds.has(r.rentalAgreementId) && r.photosErasedAt === null)
+          .map((r) => ({ ...r, photoObjectKeys: [...r.photoObjectKeys] }))
+      },
+
+      async markConditionReportPhotosErased(tenantId, id, at) {
+        const report = state.conditionReports.find((r) => r.tenantId === tenantId && r.id === id)
+        if (!report || report.photosErasedAt !== null) return null
+        report.photosErasedAt = at
+        return { ...report }
+      },
+
       async hasUnresolvedPossessionForCustomer(tenantId, customerId) {
         return state.rentalAgreements.some(
           (a) =>
@@ -222,6 +240,7 @@ export function createFakeHandoverPossessionRepository(
           capturedAt,
           recordedAt,
           confirmedAt: null,
+          photosErasedAt: null,
         }
         state.conditionReports.push(report)
         return { ...report }

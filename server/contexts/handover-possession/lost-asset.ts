@@ -8,6 +8,10 @@
 // retireAsset domain function, for the same "no nested transactions"
 // reason ./handover-in.ts's markAssetReturnedToPool documents.
 import type { AssetRegistryRepository } from '../asset-registry'
+import {
+  reanchorCustomerRetentionDeadlineAtLoss,
+  type CustomerIdentityComplianceRepository,
+} from '../customer-identity-compliance'
 import { AssetNotFoundError, AssetRetiredError } from '../asset-registry'
 import type { TenantId } from '../_shared'
 import type { HandoverPossessionRepository } from './repository'
@@ -21,6 +25,8 @@ import {
 
 export interface DeclareAssetLostDeps {
   repo: HandoverPossessionRepository
+  // D-72 (#262): the Customer's retention clock moves to the declaration.
+  identityRepo: CustomerIdentityComplianceRepository
 }
 
 export interface DeclareAssetLostParams {
@@ -41,13 +47,13 @@ export async function declareAssetLost(
   deps: DeclareAssetLostDeps,
   params: DeclareAssetLostParams,
 ): Promise<RentalAgreement> {
-  const { repo } = deps
+  const { repo, identityRepo } = deps
   const { tenantId, rentalAgreementId, operatorId, reason } = params
 
   const trimmedReason = reason.trim()
   if (!trimmedReason) throw new LostAssetReasonRequiredError()
 
-  return repo.transaction(async (trx, assetRegistryRepo: AssetRegistryRepository) => {
+  const declared = await repo.transaction(async (trx, assetRegistryRepo: AssetRegistryRepository) => {
     const agreement = await trx.getRentalAgreement(tenantId, rentalAgreementId)
     if (!agreement) throw new RentalAgreementNotFoundError(rentalAgreementId)
     if (agreement.handoverInAt) throw new RentalAgreementAlreadyHandedInError(rentalAgreementId)
@@ -84,4 +90,17 @@ export async function declareAssetLost(
 
     return updated
   })
+
+  // D-72: a lost Asset never settles, and the claim for its value starts
+  // at the declaration, so the Customer's clock (D-69) runs from here: 3
+  // years on, never earlier than it already was. After the commit, the
+  // same placement as completeSettlement's D-36 re-anchor: the deadline
+  // only ever extends, so a retry after a failure here is harmless.
+  await reanchorCustomerRetentionDeadlineAtLoss(identityRepo, {
+    tenantId,
+    customerId: declared.customerId,
+    declaredLostAt: declared.declaredLostAt!,
+  })
+
+  return declared
 }

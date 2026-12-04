@@ -142,6 +142,9 @@ export interface ConditionReport {
   // is false. completeSettlement's FR-20 paired-evidence check reads
   // this field, not mere row existence.
   confirmedAt: Date | null
+  // D-69, #262: set when the photographs were deleted from R2 on the
+  // Customer's retention clock. The row stays as history (D-10).
+  photosErasedAt: Date | null
 }
 
 // D-07/FR-21: an attestation that cash changed hands. The platform moves

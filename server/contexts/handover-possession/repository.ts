@@ -132,6 +132,12 @@ export interface HandoverPossessionRepository {
   // ./r2-gateway.ts).
   listUnconfirmedConditionReportsOlderThan(tenantId: TenantId, cutoff: Date): Promise<ConditionReport[]>
 
+  // D-69, #262: every report on this Customer's RentalAgreements whose
+  // photographs are still stored, and the guarded mark once they are gone
+  // (idempotent: null when already marked).
+  listConditionReportsWithStoredPhotosForCustomer(tenantId: TenantId, customerId: number): Promise<ConditionReport[]>
+  markConditionReportPhotosErased(tenantId: TenantId, id: number, at: Date): Promise<ConditionReport | null>
+
   insertDepositTaken(tenantId: TenantId, params: NewDepositTaken): Promise<DepositTaken>
   getDepositTakenForAgreement(tenantId: TenantId, rentalAgreementId: number): Promise<DepositTaken | null>
 
@@ -236,6 +242,7 @@ interface ConditionReportRow {
   captured_at: Date
   recorded_at: Date
   confirmed_at: Date | null
+  photos_erased_at: Date | null
 }
 
 function mapConditionReport(row: ConditionReportRow): ConditionReport {
@@ -249,6 +256,7 @@ function mapConditionReport(row: ConditionReportRow): ConditionReport {
     capturedAt: row.captured_at,
     recordedAt: row.recorded_at,
     confirmedAt: row.confirmed_at,
+    photosErasedAt: row.photos_erased_at,
   }
 }
 
@@ -345,6 +353,26 @@ export function createPostgresHandoverPossessionRepository(
         limit 1
       `
       return rows[0] ? mapRentalAgreement(rows[0]) : null
+    },
+
+    async listConditionReportsWithStoredPhotosForCustomer(tenantId, customerId) {
+      const rows = await sql<ConditionReportRow[]>`
+        select cr.* from condition_reports cr
+        join rental_agreements ra on ra.tenant_id = cr.tenant_id and ra.id = cr.rental_agreement_id
+        where cr.tenant_id = ${tenantId} and ra.customer_id = ${customerId} and cr.photos_erased_at is null
+        order by cr.id
+      `
+      return rows.map(mapConditionReport)
+    },
+
+    async markConditionReportPhotosErased(tenantId, id, at) {
+      const rows = await sql<ConditionReportRow[]>`
+        update condition_reports
+        set photos_erased_at = ${at}
+        where tenant_id = ${tenantId} and id = ${id} and photos_erased_at is null
+        returning *
+      `
+      return rows[0] ? mapConditionReport(rows[0]) : null
     },
 
     async hasUnresolvedPossessionForCustomer(tenantId, customerId) {

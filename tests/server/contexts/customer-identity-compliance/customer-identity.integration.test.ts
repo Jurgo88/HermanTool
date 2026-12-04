@@ -20,6 +20,14 @@ import {
   eraseExpiredIdentityEvidence,
   reanchorRetentionDeadlineForCustomer,
 } from '../../../../server/contexts/customer-identity-compliance/retention'
+import {
+  createPostgresMarketingConsentRepository,
+  eraseWithdrawnMarketingConsents,
+  issueMarketingUnsubscribeToken,
+  recordCheckoutMarketingConsent,
+  withdrawMarketingConsent,
+} from '../../../../server/contexts/customer-identity-compliance/marketing-consent'
+import { createPostgresLogisticsDeliveryRepository } from '../../../../server/contexts/logistics-delivery/repository'
 import { createPostgresNotificationRepository } from '../../../../server/contexts/notification/repository'
 import { createFakeIdentityEvidenceStorageGateway } from './fake-gateway'
 
@@ -355,12 +363,26 @@ describe.skipIf(!databaseUrl)('Customer Identity & Compliance migration (integra
         providerMessageId: 'msg-1',
       })
       await issueCustomerAccessLink(repo, { tenantId, customerId: customer.id })
+      const deliveryRepo = createPostgresLogisticsDeliveryRepository(sql)
+      await deliveryRepo.insertDelivery(tenantId, {
+        reservationGroupId,
+        leg: 'delivery',
+        timeWindow: 'morning',
+        outsideZone: true,
+        municipalityId: null,
+        address: 'Hlavná 1, Senec',
+        fee: null,
+      })
       const now = new Date('2030-01-01T03:15:00.000Z')
       const run = () =>
         eraseExpiredCustomers(repo, {
           tenantId,
           now,
           hasUnresolvedPossession: async () => false,
+          eraseConditionReportPhotos: async () => {},
+          eraseDeliveryAddresses: async (groupId) => {
+            await deliveryRepo.eraseAddressesForGroup(tenantId, groupId, now)
+          },
           eraseNotificationRecipients: async (customerId) => {
             await notificationRepo.eraseRecipientAddressesForCustomer(tenantId, customerId, now)
           },
@@ -377,6 +399,14 @@ describe.skipIf(!databaseUrl)('Customer Identity & Compliance migration (integra
         select to_address, recipient_erased_at from notification_dispatches where customer_id = ${customer.id}
       `
       expect(dispatches).toEqual([{ to_address: '', recipient_erased_at: now }])
+      const deliveries = await sql<{ address: string; address_erased_at: Date }[]>`
+        select address, address_erased_at from deliveries where reservation_group_id = ${reservationGroupId}
+      `
+      expect(deliveries).toEqual([{ address: '', address_erased_at: now }])
+      expect(await deliveryRepo.eraseAddressesForGroup(tenantId, reservationGroupId, now)).toBe(0)
+      await expect(
+        sql`update deliveries set address = 'Back again' where reservation_group_id = ${reservationGroupId}`,
+      ).rejects.toThrow(/deliveries_address_erasure_check/)
       const links = await sql<{ revoked_at: Date | null }[]>`
         select revoked_at from customer_access_links where customer_id = ${customer.id}
       `
@@ -384,6 +414,74 @@ describe.skipIf(!databaseUrl)('Customer Identity & Compliance migration (integra
 
       const second = await run()
       expect(second.erased).toEqual([])
+    })
+
+    it('deletes a withdrawn marketing contact 3 years after withdrawal, never an active one (#262)', async () => {
+      const repo = createPostgresCustomerIdentityComplianceRepository(sql)
+      const marketingRepo = createPostgresMarketingConsentRepository(sql)
+      await sql`truncate table marketing_unsubscribe_tokens restart identity`
+      const customer = await insertJana(repo, new Date('2029-12-03T00:00:00.000Z'))
+      const consentFor = (email: string) =>
+        recordCheckoutMarketingConsent(marketingRepo, {
+          tenantId,
+          customerId: customer.id,
+          email,
+          consent: true,
+          shownVersion: 'v1',
+          currentVersion: 'v1',
+        })
+      await consentFor('jana@example.sk')
+      await consentFor('peter@example.sk')
+      const token = await issueMarketingUnsubscribeToken(marketingRepo, { tenantId, email: 'jana@example.sk' })
+      await withdrawMarketingConsent(marketingRepo, { tenantId, token })
+      await sql`update marketing_consent_events set recorded_at = '2027-01-10T08:00:00Z' where tenant_id = ${tenantId}`
+
+      const otherTenant = '22222222-2222-2222-2222-222222222222' as TenantId
+      expect(
+        await eraseWithdrawnMarketingConsents(marketingRepo, { tenantId: otherTenant, now: new Date('2031-01-01T00:00:00Z') }),
+      ).toBe(0)
+      expect(await eraseWithdrawnMarketingConsents(marketingRepo, { tenantId, now: new Date('2030-01-10T07:00:00Z') })).toBe(0)
+      expect(await eraseWithdrawnMarketingConsents(marketingRepo, { tenantId, now: new Date('2030-01-10T08:00:00Z') })).toBe(1)
+
+      const left = await sql<{ email_normalised: string }[]>`
+        select email_normalised from marketing_consent_events where tenant_id = ${tenantId}
+      `
+      expect(left).toEqual([{ email_normalised: 'peter@example.sk' }])
+      const [tokens] = await sql<{ count: number }[]>`
+        select count(*)::int as count from marketing_unsubscribe_tokens where email_normalised = 'jana@example.sk'
+      `
+      expect(tokens!.count).toBe(0)
+    })
+
+    it('keeps a contact who consented again after the erasure listed it (no lost update)', async () => {
+      const repo = createPostgresCustomerIdentityComplianceRepository(sql)
+      const marketingRepo = createPostgresMarketingConsentRepository(sql)
+      const customer = await insertJana(repo, new Date('2029-12-03T00:00:00.000Z'))
+      const withdrawal = await marketingRepo.insertEvent(tenantId, {
+        emailNormalised: 'jana@example.sk',
+        customerId: null,
+        granted: false,
+        consentTextVersion: null,
+        source: 'unsubscribe',
+      })
+      await marketingRepo.insertEvent(tenantId, {
+        emailNormalised: 'jana@example.sk',
+        customerId: customer.id,
+        granted: true,
+        consentTextVersion: 'v2',
+        source: 'checkout',
+      })
+
+      expect(
+        await marketingRepo.deleteWithdrawnContact(tenantId, {
+          emailNormalised: 'jana@example.sk',
+          throughEventId: withdrawal.id,
+        }),
+      ).toBe(false)
+      const [events] = await sql<{ count: number }[]>`
+        select count(*)::int as count from marketing_consent_events where email_normalised = 'jana@example.sk'
+      `
+      expect(events!.count).toBe(2)
     })
 
     it('never lists another Tenant\'s expired Customers (FR-33)', async () => {

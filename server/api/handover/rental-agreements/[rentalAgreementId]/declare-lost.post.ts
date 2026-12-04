@@ -6,6 +6,7 @@ import {
   translateHandoverPossessionError,
 } from '../../../../utils/handover-possession-deps'
 import { InvalidPinError, verifyOperatorPin } from '../../../../utils/operator-pin'
+import { createCustomerIdentityComplianceDeps } from '../../../../utils/customer-identity-compliance-deps'
 import { createOperatorsDeps } from '../../../../utils/operators-deps'
 import { requireOperator } from '../../../../utils/operator-session'
 
@@ -28,12 +29,13 @@ export default defineEventHandler(async (event) => {
   const body = await readValidatedBody(event, bodySchema.parse)
   const { repo, close } = createHandoverPossessionDeps(event)
   const operators = createOperatorsDeps(event)
+  const customerIdentity = createCustomerIdentityComplianceDeps(event)
 
   try {
     const attestingOperator = await verifyOperatorPin(operators.repo, operator.tenantId, body.pin)
 
     return await declareAssetLost(
-      { repo },
+      { repo, identityRepo: customerIdentity.repo },
       {
         tenantId: operator.tenantId,
         rentalAgreementId,
@@ -47,6 +49,6 @@ export default defineEventHandler(async (event) => {
     }
     translateHandoverPossessionError(err)
   } finally {
-    await Promise.all([close(), operators.close()])
+    await Promise.all([close(), operators.close(), customerIdentity.close()])
   }
 })
