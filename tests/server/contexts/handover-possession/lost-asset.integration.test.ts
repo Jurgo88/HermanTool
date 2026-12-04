@@ -19,6 +19,8 @@ import { createPostgresAvailabilityReservationRepository } from '../../../../ser
 import { createCustomer } from '../../../../server/contexts/customer-identity-compliance/customer'
 import { createPostgresCustomerIdentityComplianceRepository } from '../../../../server/contexts/customer-identity-compliance/repository'
 import { performHandoverOut } from '../../../../server/contexts/handover-possession/handover-out'
+import { computeCustomerRetentionDeadline } from '../../../../server/contexts/customer-identity-compliance/retention'
+import { eraseConditionReportPhotosForCustomer } from '../../../../server/contexts/handover-possession/condition-report-erasure'
 import { declareAssetLost } from '../../../../server/contexts/handover-possession/lost-asset'
 import { createPostgresHandoverPossessionRepository } from '../../../../server/contexts/handover-possession/repository'
 import { RentalAgreementAlreadyDeclaredLostError } from '../../../../server/contexts/handover-possession/types'
@@ -114,7 +116,7 @@ describe.skipIf(!databaseUrl)('LostAsset declaration migration (integration)', (
     )
 
     const declared = await declareAssetLost(
-      { repo: handoverRepo },
+      { repo: handoverRepo, identityRepo },
       { tenantId, rentalAgreementId: rentalAgreement.id, operatorId, reason: 'Customer unreachable after Overdue' },
     )
     expect(declared.declaredLostAt).not.toBeNull()
@@ -126,9 +128,32 @@ describe.skipIf(!databaseUrl)('LostAsset declaration migration (integration)', (
 
     await expect(
       declareAssetLost(
-        { repo: handoverRepo },
+        { repo: handoverRepo, identityRepo },
         { tenantId, rentalAgreementId: rentalAgreement.id, operatorId, reason: 'Second attempt' },
       ),
     ).rejects.toThrow(RentalAgreementAlreadyDeclaredLostError)
+
+    // D-72 (#262): the Customer's clock now runs from the declaration.
+    const [customerRow] = await sql<{ retention_deadline: Date }[]>`
+      select retention_deadline from customers where id = ${customer.id}
+    `
+    expect(customerRow!.retention_deadline).toEqual(computeCustomerRetentionDeadline(declared.declaredLostAt!))
+
+    // D-69 (#262): the HandoverOut photographs are found through the
+    // Customer, never another Tenant's, and erased exactly once.
+    const otherTenant = '22222222-2222-2222-2222-222222222222' as TenantId
+    expect(await handoverRepo.listConditionReportsWithStoredPhotosForCustomer(otherTenant, customer.id)).toEqual([])
+    const stored = await handoverRepo.listConditionReportsWithStoredPhotosForCustomer(tenantId, customer.id)
+    expect(stored).toHaveLength(1)
+
+    const erasedAt = new Date('2030-01-01T03:15:00.000Z')
+    const erased = await eraseConditionReportPhotosForCustomer(
+      { repo: handoverRepo, gateway },
+      { tenantId, customerId: customer.id, now: erasedAt },
+    )
+    expect(erased.map((r) => r.photosErasedAt)).toEqual([erasedAt])
+    expect(gateway.deletedObjectKeys).toEqual(stored[0]!.photoObjectKeys)
+    expect(await handoverRepo.listConditionReportsWithStoredPhotosForCustomer(tenantId, customer.id)).toEqual([])
+    expect(await handoverRepo.markConditionReportPhotosErased(tenantId, stored[0]!.id, erasedAt)).toBeNull()
   })
 })

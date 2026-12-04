@@ -5,7 +5,7 @@ import {
   confirmReservationGroup,
   recordTermsAcceptance,
 } from '../../../../server/contexts/availability-reservation'
-import { createCustomer } from '../../../../server/contexts/customer-identity-compliance'
+import { computeCustomerRetentionDeadline, createCustomer } from '../../../../server/contexts/customer-identity-compliance'
 import { performHandoverOut } from '../../../../server/contexts/handover-possession/handover-out'
 import { performHandoverIn } from '../../../../server/contexts/handover-possession/handover-in'
 import { declareAssetLost } from '../../../../server/contexts/handover-possession/lost-asset'
@@ -64,6 +64,7 @@ describe('declareAssetLost (D-17, FR-31, FR-36, W6)', () => {
       name: 'Jana Nováková',
       email: 'jana@example.sk',
       phone: '+421900000000',
+      now: new Date('2026-01-15T09:00:00.000Z'),
     })
     const evidence = await identityRepo.insertIdentityEvidence(tenantA, {
       customerId: customer.id,
@@ -101,7 +102,7 @@ describe('declareAssetLost (D-17, FR-31, FR-36, W6)', () => {
     const openAgreement = await handoverRepo.getOpenRentalAgreementForAsset(tenantA, assetId)
 
     const result = await declareAssetLost(
-      { repo: handoverRepo },
+      { repo: handoverRepo, identityRepo },
       { tenantId: tenantA, rentalAgreementId: openAgreement!.id, operatorId, reason: 'Customer unreachable, Asset not returned' },
     )
 
@@ -114,11 +115,34 @@ describe('declareAssetLost (D-17, FR-31, FR-36, W6)', () => {
     expect(asset?.statusChangeReason).toBe('Customer unreachable, Asset not returned')
   })
 
+  it("moves the Customer's retention clock to 3 years after the declaration (D-72, D-69)", async () => {
+    const openAgreement = await handoverRepo.getOpenRentalAgreementForAsset(tenantA, assetId)
+    const before = identityRepo.allCustomers()[0]!.retentionDeadline
+    expect(before).toEqual(new Date('2029-01-15T09:00:00.000Z'))
+
+    const result = await declareAssetLost(
+      { repo: handoverRepo, identityRepo },
+      { tenantId: tenantA, rentalAgreementId: openAgreement!.id, operatorId, reason: 'Lost' },
+    )
+
+    expect(identityRepo.allCustomers()[0]!.retentionDeadline).toEqual(
+      computeCustomerRetentionDeadline(result.declaredLostAt!),
+    )
+  })
+
+  it("leaves the Customer's clock alone when the declaration is refused", async () => {
+    await expect(
+      declareAssetLost({ repo: handoverRepo, identityRepo }, { tenantId: tenantA, rentalAgreementId: 999_999, operatorId, reason: 'Lost' }),
+    ).rejects.toThrow(RentalAgreementNotFoundError)
+
+    expect(identityRepo.allCustomers()[0]!.retentionDeadline).toEqual(new Date('2029-01-15T09:00:00.000Z'))
+  })
+
   it('refuses a declaration with no reason (FR-31)', async () => {
     const openAgreement = await handoverRepo.getOpenRentalAgreementForAsset(tenantA, assetId)
 
     await expect(
-      declareAssetLost({ repo: handoverRepo }, { tenantId: tenantA, rentalAgreementId: openAgreement!.id, operatorId, reason: '   ' }),
+      declareAssetLost({ repo: handoverRepo, identityRepo }, { tenantId: tenantA, rentalAgreementId: openAgreement!.id, operatorId, reason: '   ' }),
     ).rejects.toThrow(LostAssetReasonRequiredError)
 
     const asset = await assetRegistry.getAsset(tenantA, assetId)
@@ -127,7 +151,7 @@ describe('declareAssetLost (D-17, FR-31, FR-36, W6)', () => {
 
   it('refuses when the RentalAgreement does not exist', async () => {
     await expect(
-      declareAssetLost({ repo: handoverRepo }, { tenantId: tenantA, rentalAgreementId: 999_999, operatorId, reason: 'Lost' }),
+      declareAssetLost({ repo: handoverRepo, identityRepo }, { tenantId: tenantA, rentalAgreementId: 999_999, operatorId, reason: 'Lost' }),
     ).rejects.toThrow(RentalAgreementNotFoundError)
   })
 
@@ -138,20 +162,20 @@ describe('declareAssetLost (D-17, FR-31, FR-36, W6)', () => {
     )
 
     await expect(
-      declareAssetLost({ repo: handoverRepo }, { tenantId: tenantA, rentalAgreementId: rentalAgreement.id, operatorId, reason: 'Lost' }),
+      declareAssetLost({ repo: handoverRepo, identityRepo }, { tenantId: tenantA, rentalAgreementId: rentalAgreement.id, operatorId, reason: 'Lost' }),
     ).rejects.toThrow(RentalAgreementAlreadyHandedInError)
   })
 
   it('refuses declaring the same RentalAgreement lost twice (idempotency)', async () => {
     const openAgreement = await handoverRepo.getOpenRentalAgreementForAsset(tenantA, assetId)
     await declareAssetLost(
-      { repo: handoverRepo },
+      { repo: handoverRepo, identityRepo },
       { tenantId: tenantA, rentalAgreementId: openAgreement!.id, operatorId, reason: 'Lost' },
     )
 
     await expect(
       declareAssetLost(
-        { repo: handoverRepo },
+        { repo: handoverRepo, identityRepo },
         { tenantId: tenantA, rentalAgreementId: openAgreement!.id, operatorId, reason: 'Lost again' },
       ),
     ).rejects.toThrow(RentalAgreementAlreadyDeclaredLostError)
@@ -160,7 +184,7 @@ describe('declareAssetLost (D-17, FR-31, FR-36, W6)', () => {
   it('never surfaces a declared-Lost Agreement as Overdue again (D-17: the view has nothing left to show)', async () => {
     const openAgreement = await handoverRepo.getOpenRentalAgreementForAsset(tenantA, assetId)
     await declareAssetLost(
-      { repo: handoverRepo },
+      { repo: handoverRepo, identityRepo },
       { tenantId: tenantA, rentalAgreementId: openAgreement!.id, operatorId, reason: 'Lost' },
     )
 

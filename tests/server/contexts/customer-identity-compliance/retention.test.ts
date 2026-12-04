@@ -205,11 +205,13 @@ describe('Customer RetentionDeadline (D-69)', () => {
 describe('eraseExpiredCustomers (P7, D-69, IR-07)', () => {
   let repo: FakeCustomerIdentityComplianceRepository
   let notificationErasures: number[]
+  let steps: string[]
   const now = new Date('2030-01-01T03:15:00.000Z')
 
   beforeEach(() => {
     repo = createFakeCustomerIdentityComplianceRepository()
     notificationErasures = []
+    steps = []
   })
 
   const createCustomerAt = (createdAt: string, reservationGroupId: number, tenantId = tenantA) =>
@@ -227,8 +229,15 @@ describe('eraseExpiredCustomers (P7, D-69, IR-07)', () => {
       tenantId: options.tenantId ?? tenantA,
       now,
       hasUnresolvedPossession: async (customerId) => (options.holding ?? []).includes(customerId),
+      eraseConditionReportPhotos: async (customerId) => {
+        steps.push(`photos:${customerId}`)
+      },
+      eraseDeliveryAddresses: async (reservationGroupId) => {
+        steps.push(`delivery:${reservationGroupId}`)
+      },
       eraseNotificationRecipients: async (customerId) => {
         notificationErasures.push(customerId)
+        steps.push(`notifications:${customerId}`)
       },
     })
 
@@ -254,6 +263,41 @@ describe('eraseExpiredCustomers (P7, D-69, IR-07)', () => {
 
     expect(notificationErasures).toEqual([customer.id])
     expect(repo.allCustomerAccessLinks()[0]!.revokedAt).toEqual(now)
+  })
+
+  it('erases the ConditionReport photographs and the Delivery address on the same clock, before the row (D-69, #262)', async () => {
+    const customer = await createCustomerAt('2026-12-01T10:00:00.000Z', 7)
+
+    await run()
+
+    expect(steps).toEqual([`photos:${customer.id}`, 'delivery:7', `notifications:${customer.id}`])
+  })
+
+  it('keeps the photographs and the Delivery address of a Customer who still holds an Asset', async () => {
+    const customer = await createCustomerAt('2026-12-01T10:00:00.000Z', 7)
+
+    await run({ holding: [customer.id] })
+
+    expect(steps).toEqual([])
+  })
+
+  it('leaves the Customer row unerased when a dependent step fails, so the next run retries it', async () => {
+    await createCustomerAt('2026-12-01T10:00:00.000Z', 7)
+
+    await expect(
+      eraseExpiredCustomers(repo, {
+        tenantId: tenantA,
+        now,
+        hasUnresolvedPossession: async () => false,
+        eraseConditionReportPhotos: async () => {
+          throw new Error('R2 unreachable')
+        },
+        eraseDeliveryAddresses: async () => {},
+        eraseNotificationRecipients: async () => {},
+      }),
+    ).rejects.toThrow('R2 unreachable')
+
+    expect(repo.allCustomers()[0]!.erasedAt).toBeNull()
   })
 
   it('keeps a Customer whose deadline has not arrived', async () => {

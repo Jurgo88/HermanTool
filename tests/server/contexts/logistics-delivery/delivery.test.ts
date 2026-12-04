@@ -73,6 +73,13 @@ function fakeRepo(): LogisticsDeliveryRepository {
     async listDeliveriesForGroup(tenantId, groupId) {
       return deliveries.filter((d) => d.tenantId === tenantId && d.reservationGroupId === groupId)
     },
+    async eraseAddressesForGroup(tenantId, groupId) {
+      const legs = deliveries.filter(
+        (d) => d.tenantId === tenantId && d.reservationGroupId === groupId && d.address !== '',
+      )
+      for (const d of legs) d.address = ''
+      return legs.length
+    },
     async setOutsideZonePrice(tenantId, id, { distanceKm, fee, operatorId: by }) {
       const d = deliveries.find((x) => x.tenantId === tenantId && x.id === id)!
       Object.assign(d, { distanceKm, fee, pricedByOperatorId: by, pricedAt: new Date() })

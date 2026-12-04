@@ -35,6 +35,10 @@ export interface LogisticsDeliveryRepository {
   insertDelivery(tenantId: TenantId, params: NewDelivery): Promise<Delivery>
   getDelivery(tenantId: TenantId, id: number): Promise<Delivery | null>
   listDeliveriesForGroup(tenantId: TenantId, reservationGroupId: number): Promise<Delivery[]>
+  // D-69, #262: blanks the address of every leg of this group, once (a leg
+  // already erased is skipped). The fee and payment trail stays. Returns
+  // how many legs were erased now.
+  eraseAddressesForGroup(tenantId: TenantId, reservationGroupId: number, at: Date): Promise<number>
   setOutsideZonePrice(
     tenantId: TenantId,
     id: number,
@@ -179,6 +183,15 @@ export function createPostgresLogisticsDeliveryRepository(
         order by leg
       `
       return rows.map(mapDelivery)
+    },
+    async eraseAddressesForGroup(tenantId, reservationGroupId, at) {
+      const result = await sql`
+        update deliveries
+        set address = '', address_erased_at = ${at}
+        where tenant_id = ${tenantId} and reservation_group_id = ${reservationGroupId}
+          and address_erased_at is null
+      `
+      return result.count
     },
     async setOutsideZonePrice(tenantId, id, { distanceKm, fee, operatorId }) {
       const rows = await sql<DeliveryRow[]>`

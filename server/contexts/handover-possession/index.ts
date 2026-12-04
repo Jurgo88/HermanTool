@@ -91,6 +91,9 @@ export { resolveScanEvent } from './scan-resolution'
 export type { ConfirmConditionReportUploadOutcome } from './condition-report-confirmation'
 export { confirmConditionReportUpload, sweepUnconfirmedConditionReports } from './condition-report-confirmation'
 
+export type { EraseConditionReportPhotosDeps } from './condition-report-erasure'
+export { eraseConditionReportPhotosForCustomer } from './condition-report-erasure'
+
 export type {
   NewOnSitePayment,
   OnSitePayment,

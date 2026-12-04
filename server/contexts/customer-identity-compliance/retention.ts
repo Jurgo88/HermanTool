@@ -43,6 +43,18 @@ export function computeCustomerRetentionDeadline(from: Date): Date {
   return deadline
 }
 
+// D-72 (#262): declaring an Asset lost (D-17) ends the rental without a
+// Settlement, and the claim for the Asset's value starts then. The
+// Customer's clock moves to 3 years after the declaration, never earlier.
+// IdentityEvidence is not touched: D-36 re-anchors it at Settlement only.
+export async function reanchorCustomerRetentionDeadlineAtLoss(
+  repo: CustomerIdentityComplianceRepository,
+  params: { tenantId: TenantId; customerId: number; declaredLostAt: Date },
+): Promise<Customer | null> {
+  const { tenantId, customerId, declaredLostAt } = params
+  return repo.extendCustomerRetentionDeadline(tenantId, customerId, computeCustomerRetentionDeadline(declaredLostAt))
+}
+
 export async function reanchorRetentionDeadlineForCustomer(
   repo: CustomerIdentityComplianceRepository,
   params: { tenantId: TenantId; customerId: number; settledAt: Date },
@@ -103,6 +115,11 @@ export interface EraseExpiredCustomersParams {
   // Supplied by the route from Notification's published interface: blanks
   // the address each dispatch to this Customer went to.
   eraseNotificationRecipients: (customerId: number) => Promise<void>
+  // D-69, #262: the same clock covers the ConditionReport photographs on
+  // this Customer's RentalAgreements (Handover & Possession) and the
+  // Delivery address of their ReservationGroup (Logistics & Delivery).
+  eraseConditionReportPhotos: (customerId: number) => Promise<void>
+  eraseDeliveryAddresses: (reservationGroupId: number) => Promise<void>
 }
 
 export interface EraseExpiredCustomersResult {
@@ -118,7 +135,14 @@ export async function eraseExpiredCustomers(
   repo: CustomerIdentityComplianceRepository,
   params: EraseExpiredCustomersParams,
 ): Promise<EraseExpiredCustomersResult> {
-  const { tenantId, now = new Date(), hasUnresolvedPossession, eraseNotificationRecipients } = params
+  const {
+    tenantId,
+    now = new Date(),
+    hasUnresolvedPossession,
+    eraseNotificationRecipients,
+    eraseConditionReportPhotos,
+    eraseDeliveryAddresses,
+  } = params
 
   const expired = await repo.listCustomersWithExpiredRetention(tenantId, now)
   const erased: Customer[] = []
@@ -130,7 +154,10 @@ export async function eraseExpiredCustomers(
     }
     // Dependent records first, the Customer row last: if anything below
     // fails, the row is still unerased and the next run retries it. Each
-    // step is idempotent.
+    // step is idempotent. The photographs go first: they are the only
+    // step outside the database.
+    await eraseConditionReportPhotos(customer.id)
+    await eraseDeliveryAddresses(customer.reservationGroupId)
     await eraseNotificationRecipients(customer.id)
     await repo.revokeCustomerAccessLinksForCustomer(tenantId, customer.id, now)
     const updated = await repo.markCustomerErased(tenantId, customer.id, now)

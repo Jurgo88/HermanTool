@@ -16,6 +16,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import type postgres from 'postgres'
 import type { TenantId } from '../_shared'
 import { normaliseEmail } from './contact'
+import { computeCustomerRetentionDeadline } from './retention'
 import { CustomerIdentityComplianceError } from './types'
 
 export interface MarketingConsentEvent {
@@ -47,6 +48,14 @@ export interface MarketingConsentRepository {
     tenantId: TenantId,
     tokenHash: string,
   ): Promise<{ emailNormalised: string } | null>
+  // D-69, #262: deletes the contact's events up to and including
+  // `throughEventId`, and its unsubscribe tokens, but only if no later
+  // event exists: a consent given again after the list was read keeps
+  // everything. Returns whether anything was deleted.
+  deleteWithdrawnContact(
+    tenantId: TenantId,
+    params: { emailNormalised: string; throughEventId: number },
+  ): Promise<boolean>
 }
 
 export class MarketingConsentVersionMismatchError extends CustomerIdentityComplianceError {
@@ -138,6 +147,32 @@ export async function countActiveMarketingConsents(
   return [...byContact.values()].filter(isConsentActive).length
 }
 
+// D-69, #262: the record of a consent and its withdrawal is kept 3 years
+// after the withdrawal, as proof the sends were lawful, then erased. A
+// contact whose latest event is a consent is active: it has its own basis
+// (Art. 6(1)(a)) and the Customer's clock never erases it. The records are
+// deleted rather than blanked: nothing references them, and a blank
+// contact would still count as one. Run by the daily customer_erasure job.
+export async function eraseWithdrawnMarketingConsents(
+  repo: MarketingConsentRepository,
+  params: { tenantId: TenantId; now: Date },
+): Promise<number> {
+  const byContact = new Map<string, MarketingConsentEvent[]>()
+  for (const event of await repo.listAllEvents(params.tenantId)) {
+    const list = byContact.get(event.emailNormalised) ?? []
+    list.push(event)
+    byContact.set(event.emailNormalised, list)
+  }
+  let erased = 0
+  for (const [emailNormalised, events] of byContact) {
+    const latest = [...events].sort((a, b) => b.id - a.id)[0]!
+    if (latest.granted) continue
+    if (computeCustomerRetentionDeadline(latest.recordedAt) > params.now) continue
+    if (await repo.deleteWithdrawnContact(params.tenantId, { emailNormalised, throughEventId: latest.id })) erased++
+  }
+  return erased
+}
+
 interface EventRow {
   id: number
   tenant_id: string
@@ -200,6 +235,25 @@ export function createPostgresMarketingConsentRepository(
         where tenant_id = ${tenantId} and token_hash = ${tokenHash}
       `
       return rows[0] ? { emailNormalised: rows[0].email_normalised } : null
+    },
+    async deleteWithdrawnContact(tenantId, { emailNormalised, throughEventId }) {
+      return sql.begin(async (trx) => {
+        const deleted = await trx`
+          delete from marketing_consent_events
+          where tenant_id = ${tenantId} and email_normalised = ${emailNormalised} and id <= ${throughEventId}
+            and not exists (
+              select 1 from marketing_consent_events later
+              where later.tenant_id = ${tenantId} and later.email_normalised = ${emailNormalised}
+                and later.id > ${throughEventId}
+            )
+        `
+        if (deleted.count === 0) return false
+        await trx`
+          delete from marketing_unsubscribe_tokens
+          where tenant_id = ${tenantId} and email_normalised = ${emailNormalised}
+        `
+        return true
+      })
     },
   }
 }
