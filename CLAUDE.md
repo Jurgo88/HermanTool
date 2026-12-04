@@ -35,6 +35,9 @@ NORMATIVE. Read it before implementing anything non-trivial.
   marketing-consent record 3 years after withdrawal (D-69, OQ #27),
   backups 90 days (D-70, OQ #3), EU data location (D-71); a declared-lost
   Asset re-anchors its Customer's clock at the declaration (D-72)
+- Part 4 §16.9 — the pilot launches without online payment: Reservations
+  paid on site only (D-73); Stripe stays built behind
+  NUXT_PUBLIC_ONLINE_PAYMENT_ENABLED, off by default, enforced server-side
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)
@@ -193,7 +196,8 @@ the Customer record on 2026-12-03 (#75) and for its dependents on
 - Pilot day rates and deposits — imported values are provisional
   tiers (OQ #29, D-60); never treat them as the Tenant's price list
 - Online-payment discount percentage (OQ #31, D-65) — the setting stays
-  empty, and no discount applies, until the Tenant sets it
+  empty, and no discount applies, until the Tenant sets it; moot while
+  online payment is switched off (D-73)
 - Delivery/Collection flat fee, per-km rate and zone (OQ #32, D-66)
 - Hourly rates and opening hours (OQ #33, D-67)
 

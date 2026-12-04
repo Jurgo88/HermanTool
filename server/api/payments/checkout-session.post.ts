@@ -30,6 +30,8 @@ const bodySchema = z.object({ reservationGroupId: z.number().int().positive() })
 export default defineEventHandler(async (event) => {
   const body = await readValidatedBody(event, bodySchema.parse)
   requireCheckoutGroupCookie(event, body.reservationGroupId)
+  // D-73: no Stripe session while online payment is switched off.
+  assertOnlinePaymentEnabled(event)
 
   const availability = createAvailabilityReservationDeps(event)
   const catalog = createCatalogDeps(event)

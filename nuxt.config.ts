@@ -157,6 +157,12 @@ export default defineNuxtConfig({
       // open-redirect risk. Public because it is the site's own origin,
       // not a secret.
       appBaseUrl: '',
+      // D-73: online payment (Stripe, D-26) is built but switched off for
+      // the pilot; Reservations are paid on site (D-65). Set
+      // NUXT_PUBLIC_ONLINE_PAYMENT_ENABLED=true to offer it again. Public
+      // so the checkout can hide the choice; the server enforces it
+      // (server/utils/online-payment.ts).
+      onlinePaymentEnabled: false,
     },
   },
 })
