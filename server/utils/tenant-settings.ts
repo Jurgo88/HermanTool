@@ -18,6 +18,8 @@ export interface TenantSettings {
   // D-74: where the road distance starts, and how far the Tenant delivers
   // (null = no limit).
   deliveryOriginAddress: string | null
+  // #276: the origin's coordinates (OpenStreetMap), null when unknown.
+  deliveryOriginPosition: { lon: number; lat: number } | null
   deliveryMaxDistanceKm: number | null
   // D-64: the monthly cap for AI recommendations. Null in the database
   // means the owner's default (10 €) applies; this field is the cap in force.
@@ -37,16 +39,18 @@ export async function getTenantSettings(
       delivery_per_km_cents: number | null
       delivery_fee_currency: MonetaryAmount['currency']
       delivery_origin_address: string | null
+      delivery_origin_lon?: number | null
+      delivery_origin_lat?: number | null
       delivery_max_distance_km: number | null
       recommendation_monthly_cap_cents: number | null
       recommendation_cap_currency: MonetaryAmount['currency']
       updated_at: Date
     }[]
   >`
-    select online_payment_discount_basis_points, delivery_flat_fee_cents, delivery_per_km_cents,
-      delivery_fee_currency, delivery_origin_address, delivery_max_distance_km,
-      recommendation_monthly_cap_cents, recommendation_cap_currency, updated_at
-    from tenant_settings
+    -- select *, not a column list: code reaching a database one expand step
+    -- behind (a deploy preview before its migration, D-30) reads a column it
+    -- adds as absent instead of failing. Every field below tolerates undefined.
+    select * from tenant_settings
     where tenant_id = ${tenantId}
   `
   const row = rows[0]
@@ -59,6 +63,10 @@ export async function getTenantSettings(
     deliveryFlatFee: money(row?.delivery_flat_fee_cents),
     deliveryPerKmRate: money(row?.delivery_per_km_cents),
     deliveryOriginAddress: row?.delivery_origin_address ?? null,
+    deliveryOriginPosition:
+      row?.delivery_origin_lon == null || row?.delivery_origin_lat == null
+        ? null
+        : { lon: row.delivery_origin_lon, lat: row.delivery_origin_lat },
     deliveryMaxDistanceKm: row?.delivery_max_distance_km ?? null,
     recommendationMonthlyCap:
       row?.recommendation_monthly_cap_cents === null || row?.recommendation_monthly_cap_cents === undefined
@@ -120,6 +128,11 @@ export async function setDeliverySettings(
       delivery_flat_fee_cents = excluded.delivery_flat_fee_cents,
       delivery_per_km_cents = excluded.delivery_per_km_cents,
       delivery_origin_address = excluded.delivery_origin_address,
+      -- #276: coordinates belong to an address; a new address clears them.
+      delivery_origin_lon = case when tenant_settings.delivery_origin_address is distinct from excluded.delivery_origin_address
+        then null else tenant_settings.delivery_origin_lon end,
+      delivery_origin_lat = case when tenant_settings.delivery_origin_address is distinct from excluded.delivery_origin_address
+        then null else tenant_settings.delivery_origin_lat end,
       delivery_max_distance_km = excluded.delivery_max_distance_km,
       updated_by_operator_id = excluded.updated_by_operator_id,
       updated_at = now()
@@ -150,6 +163,7 @@ export function deliverySettingsOf(settings: TenantSettings) {
     flatFee: settings.deliveryFlatFee,
     perKmRate: settings.deliveryPerKmRate,
     originAddress: settings.deliveryOriginAddress,
+    originPosition: settings.deliveryOriginPosition,
     maxDistanceKm: settings.deliveryMaxDistanceKm,
   }
 }

@@ -135,7 +135,8 @@ describe('DeliveryCollectionChoice (D-74)', () => {
     expect(options.map((o) => o.text())).toEqual(['Hlavná 1, Topoľčany', 'Hlavná 1, Nitra'])
     expect(input.attributes('aria-expanded')).toBe('true')
 
-    await input.trigger('keydown', { key: 'ArrowDown' })
+    // #274: the first suggestion is already completed inline, so one
+    // ArrowDown moves to the second.
     await input.trigger('keydown', { key: 'ArrowDown' })
     await input.trigger('keydown', { key: 'Enter' })
     expect(lastEmitted(wrapper).map((r) => r.address)).toEqual([
@@ -143,6 +144,41 @@ describe('DeliveryCollectionChoice (D-74)', () => {
       'Hlavná 1, Nitra',
     ])
     expect(wrapper.findAll('[role="option"]')).toHaveLength(0)
+  })
+
+  it('completes the address inside the field, with the added part selected (#274)', async () => {
+    registerEndpoint('/api/public/address-suggestions', () => ({
+      suggestions: ['Májová 10/12, Jacovce, Slovensko'],
+    }))
+    const wrapper = await mount({ modelValue: service({ address: '' }) })
+    const input = wrapper.find('input[role="combobox"]')
+    const el = input.element as HTMLInputElement
+    el.value = 'majova 10'
+    await input.trigger('input')
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    await flushPromises()
+
+    // The typed part takes the suggestion's spelling; the rest is selected.
+    expect(el.value).toBe('Májová 10/12, Jacovce, Slovensko')
+    expect([el.selectionStart, el.selectionEnd]).toEqual([9, el.value.length])
+
+    // Escape drops the completion and gives back what was typed.
+    await input.trigger('keydown', { key: 'Escape' })
+    expect(el.value).toBe('majova 10')
+  })
+
+  it('never re-completes after Backspace', async () => {
+    registerEndpoint('/api/public/address-suggestions', () => ({
+      suggestions: ['Májová 10/12, Jacovce, Slovensko'],
+    }))
+    const wrapper = await mount({ modelValue: service({ address: '' }) })
+    const input = wrapper.find('input[role="combobox"]')
+    const el = input.element as HTMLInputElement
+    el.value = 'Májová 1'
+    el.dispatchEvent(new InputEvent('input', { inputType: 'deleteContentBackward' }))
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    await flushPromises()
+    expect(el.value).toBe('Májová 1')
   })
 
   it('asks for no suggestions without map pricing or under 3 characters', async () => {
@@ -156,5 +192,29 @@ describe('DeliveryCollectionChoice (D-74)', () => {
     await new Promise((resolve) => setTimeout(resolve, 350))
     await flushPromises()
     expect(wrapper.findAll('[role="option"]')).toHaveLength(0)
+  })
+
+  it('completes at once from the suggestions in hand while typing on (#276)', async () => {
+    let asked = 0
+    registerEndpoint('/api/public/address-suggestions', () => {
+      asked++
+      return { suggestions: ['Májová 9/10, Jacovce, Slovensko'] }
+    })
+    const wrapper = await mount({ modelValue: service({ address: '' }) })
+    const input = wrapper.find('input[role="combobox"]')
+    const el = input.element as HTMLInputElement
+    el.value = 'Májová'
+    await input.trigger('input')
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    await flushPromises()
+    expect(asked).toBe(1)
+
+    // Typing on in line with a suggestion completes before any new answer.
+    el.value = 'Májová 1'
+    await input.trigger('input')
+    await flushPromises()
+    expect(el.value).toBe('Májová 10, Jacovce, Slovensko')
+    expect(el.value.slice(el.selectionStart!, el.selectionEnd!)).toBe('0, Jacovce, Slovensko')
+    expect(asked).toBe(1)
   })
 })

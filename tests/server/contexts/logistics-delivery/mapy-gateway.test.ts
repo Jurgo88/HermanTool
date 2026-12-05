@@ -137,4 +137,40 @@ describe('createMapyDistanceGateway (D-74)', () => {
     expect(calls[0]!.url.searchParams.getAll('preferBBox')).toHaveLength(4)
     expect(calls[0]!.headers['X-Mapy-Api-Key']).toBe('k')
   })
+
+  it('prefers suggestions near the origin, looked up afresh (#274)', async () => {
+    const { fetchFn, calls } = fakeFetch([
+      () => ({ body: origin }),
+      () => ({ body: { items: [] } }),
+    ])
+    await createMapyDistanceGateway({ apiKey: 'k', fetch: fetchFn }).suggestAddresses(
+      'Májová 10',
+      'Májová 103, Jacovce',
+    )
+    expect(calls.map((c) => c.url.pathname)).toEqual(['/v1/geocode', '/v1/suggest'])
+    expect(calls[1]!.url.searchParams.getAll('preferNear')).toEqual(['18.15', '48.59'])
+    expect(calls[1]!.url.searchParams.getAll('preferBBox')).toEqual([])
+  })
+
+  it('spends no call on the origin when its coordinates are known (#276)', async () => {
+    const suggest = fakeFetch([() => ({ body: { items: [] } })])
+    await createMapyDistanceGateway({ apiKey: 'k', fetch: suggest.fetchFn }).suggestAddresses(
+      'Májová 10',
+      {
+        lon: 18.137,
+        lat: 48.59,
+      },
+    )
+    expect(suggest.calls.map((c) => c.url.pathname)).toEqual(['/v1/suggest'])
+    expect(suggest.calls[0]!.url.searchParams.getAll('preferNear')).toEqual(['18.137', '48.59'])
+
+    const route = fakeFetch([() => ({ body: destination }), () => ({ body: { length: 2000 } })])
+    const road = await createMapyDistanceGateway({
+      apiKey: 'k',
+      fetch: route.fetchFn,
+    }).roadDistance('Májová 103, Jacovce', 'Hlavná 1, Topoľčany', { lon: 18.137, lat: 48.59 })
+    expect(road?.distanceKm).toBe(2)
+    expect(route.calls.map((c) => c.url.pathname)).toEqual(['/v1/geocode', '/v1/routing/route'])
+    expect(route.calls[1]!.url.searchParams.get('start')).toBe('18.137,48.59')
+  })
 })

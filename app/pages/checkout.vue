@@ -83,6 +83,7 @@ const deliveryOffer = ref<DeliveryOfferView>({
   flatFee: null,
   maxDistanceKm: null,
   originAddress: null,
+  originPosition: null,
 })
 const deliveryRequests = ref<DeliveryRequestView[]>([])
 const completeDeliveryRequests = computed(() =>

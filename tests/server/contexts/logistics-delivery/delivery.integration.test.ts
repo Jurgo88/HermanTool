@@ -330,3 +330,49 @@ describe.skipIf(!databaseUrl)('Delivery priced from the map (integration, D-74)'
     expect(other.deliveryOriginAddress).toBeNull()
   })
 })
+
+// #276: migration 20261205090000 — the origin's coordinates.
+describe.skipIf(!databaseUrl)('Delivery origin position (integration, #276)', () => {
+  let sql: postgres.Sql
+  let tenantId: TenantId
+  let operatorId: string
+
+  beforeEach(async () => {
+    sql = createDatabaseClient(databaseUrl)
+    const [tenant] = await sql<{ id: string }[]>`select id from tenants order by created_at limit 1`
+    tenantId = tenant!.id as TenantId
+    const [operator] = await sql<{ id: string }[]>`select id from operators order by created_at limit 1`
+    operatorId = operator!.id
+  })
+
+  afterEach(async () => {
+    await sql?.end()
+  })
+
+  it('keeps the coordinates while the origin address stays, and clears them when it changes', async () => {
+    const save = (originAddress: string) =>
+      setDeliverySettings(sql, {
+        tenantId,
+        flatFeeCents: null,
+        perKmCents: 150,
+        originAddress,
+        maxDistanceKm: null,
+        operatorId,
+      })
+    await save('Májová 103, 956 21 Jacovce')
+    await sql`
+      update tenant_settings set delivery_origin_lon = 18.1370946, delivery_origin_lat = 48.5899154
+      where tenant_id = ${tenantId}
+    `
+
+    const same = await save('Májová 103, 956 21 Jacovce')
+    expect(same.deliveryOriginPosition).toEqual({ lon: 18.1370946, lat: 48.5899154 })
+
+    const moved = await save('Hlavná 1, 955 01 Topoľčany')
+    expect(moved.deliveryOriginPosition).toBeNull()
+
+    await expect(
+      sql`update tenant_settings set delivery_origin_lon = 18 where tenant_id = ${tenantId}`,
+    ).rejects.toThrow(/tenant_settings_delivery_origin_position/)
+  })
+})
