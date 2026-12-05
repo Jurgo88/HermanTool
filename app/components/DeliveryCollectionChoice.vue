@@ -10,6 +10,7 @@
 <script setup lang="ts">
 import { sk } from '~/i18n/sk'
 import { formatMoney, type MonetaryAmountView } from '~/utils/format'
+import { inlineCompletion } from '~/utils/address-completion'
 
 export interface DeliveryRequestView {
   leg: 'delivery' | 'collection'
@@ -84,19 +85,36 @@ function updateWindow(
   )
 }
 
+// What the field shows. Kept apart from the committed address, so a
+// re-render (suggestions arriving) never puts back the last committed value
+// over what is being typed.
+const draft = ref(address.value)
+watch(address, (value) => {
+  draft.value = value
+})
+
 function commitValue(value: string) {
   closeSuggestions()
+  draft.value = value
   if (value !== address.value) updateService({ address: value })
 }
 
-// #271: address suggestions (an ARIA combobox). The server holds the maps
-// key; stale answers are dropped by a request counter.
+// #271, #274: address suggestions (an ARIA combobox with inline
+// completion). The server holds the maps key; stale answers are dropped by
+// a request counter. The best suggestion that continues the typed text is
+// filled into the field with the added part selected: typing on replaces
+// it, Tab / Enter / → accept it, Escape removes it. Deleting never
+// re-completes, so Backspace always works.
+const addressInput = ref<HTMLInputElement | null>(null)
 const listId = useId()
 const suggestions = ref<string[]>([])
 const activeIndex = ref(-1)
 const listOpen = computed(() => suggestions.value.length > 0)
 let debounce: ReturnType<typeof setTimeout> | null = null
 let requestCounter = 0
+// What the Customer actually typed, before any completion was added.
+let typedText = ''
+let lastWasDeletion = false
 
 function closeSuggestions() {
   if (debounce) clearTimeout(debounce)
@@ -105,8 +123,26 @@ function closeSuggestions() {
   activeIndex.value = -1
 }
 
+async function completeInline(input: HTMLInputElement, found: string[]) {
+  // Only while the field still holds exactly what was typed, with the
+  // caret at its end, and the last edit added text.
+  if (lastWasDeletion || input.value !== typedText) return
+  if (input.selectionStart !== typedText.length || input.selectionEnd !== typedText.length) return
+  const completion = inlineCompletion(typedText, found)
+  if (!completion) return
+  activeIndex.value = found.indexOf(completion)
+  draft.value = completion
+  await nextTick()
+  input.value = completion
+  input.setSelectionRange(typedText.length, completion.length)
+}
+
 function onTyping(event: Event) {
-  const text = (event.target as HTMLInputElement).value.trim()
+  const input = event.target as HTMLInputElement
+  typedText = input.value
+  draft.value = input.value
+  lastWasDeletion = ((event as InputEvent).inputType ?? '').startsWith('delete')
+  const text = input.value.trim()
   if (debounce) clearTimeout(debounce)
   if (!props.offer.mapPricing || callMe.value || text.length < 3) {
     suggestions.value = []
@@ -123,34 +159,45 @@ function onTyping(event: Event) {
       if (mine !== requestCounter) return
       suggestions.value = found
       activeIndex.value = -1
+      if (addressInput.value) await completeInline(addressInput.value, found)
     } catch {
       if (mine === requestCounter) suggestions.value = []
     }
   }, 300)
 }
 
+function showOption(index: number) {
+  activeIndex.value = index
+  draft.value = suggestions.value[index]!
+}
+
 function onKeydown(event: KeyboardEvent) {
   const input = event.target as HTMLInputElement
+  const hasCompletion =
+    input.selectionStart !== input.selectionEnd && input.selectionEnd === input.value.length
   if (event.key === 'ArrowDown' && listOpen.value) {
     event.preventDefault()
-    activeIndex.value = (activeIndex.value + 1) % suggestions.value.length
+    showOption((activeIndex.value + 1) % suggestions.value.length)
   } else if (event.key === 'ArrowUp' && listOpen.value) {
     event.preventDefault()
-    activeIndex.value =
-      activeIndex.value <= 0 ? suggestions.value.length - 1 : activeIndex.value - 1
-  } else if (event.key === 'Escape' && listOpen.value) {
+    showOption(activeIndex.value <= 0 ? suggestions.value.length - 1 : activeIndex.value - 1)
+  } else if (event.key === 'ArrowRight' && hasCompletion) {
+    // Accept the completion and leave the caret at its end.
     event.preventDefault()
+    input.setSelectionRange(input.value.length, input.value.length)
+    typedText = input.value
+  } else if (event.key === 'Escape' && (listOpen.value || hasCompletion)) {
+    event.preventDefault()
+    draft.value = typedText
+    input.value = typedText
     closeSuggestions()
   } else if (event.key === 'Enter') {
     event.preventDefault()
-    const picked = suggestions.value[activeIndex.value]
-    if (picked) input.value = picked
     commitValue(input.value)
   }
 }
 
-function pick(suggestion: string, input: HTMLInputElement | null) {
-  if (input) input.value = suggestion
+function pick(suggestion: string) {
   commitValue(suggestion)
 }
 
@@ -236,12 +283,12 @@ const status = computed(() => {
               type="text"
               role="combobox"
               autocomplete="off"
-              aria-autocomplete="list"
+              aria-autocomplete="both"
               :aria-expanded="listOpen ? 'true' : 'false'"
               :aria-controls="listId"
               :aria-activedescendant="activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined"
               maxlength="300"
-              :value="address"
+              :value="draft"
               :aria-describedby="slotProps.ariaDescribedby"
               @input="onTyping"
               @change="commitValue(($event.target as HTMLInputElement).value)"
@@ -263,7 +310,7 @@ const status = computed(() => {
                 class="delivery-choice__suggestion"
                 :class="{ 'delivery-choice__suggestion--active': index === activeIndex }"
                 :aria-selected="index === activeIndex ? 'true' : 'false'"
-                @mousedown.prevent="pick(suggestion, $refs.addressInput as HTMLInputElement | null)"
+                @mousedown.prevent="pick(suggestion)"
               >
                 {{ suggestion }}
               </li>
