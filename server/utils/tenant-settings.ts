@@ -39,19 +39,18 @@ export async function getTenantSettings(
       delivery_per_km_cents: number | null
       delivery_fee_currency: MonetaryAmount['currency']
       delivery_origin_address: string | null
-      delivery_origin_lon: number | null
-      delivery_origin_lat: number | null
+      delivery_origin_lon?: number | null
+      delivery_origin_lat?: number | null
       delivery_max_distance_km: number | null
       recommendation_monthly_cap_cents: number | null
       recommendation_cap_currency: MonetaryAmount['currency']
       updated_at: Date
     }[]
   >`
-    select online_payment_discount_basis_points, delivery_flat_fee_cents, delivery_per_km_cents,
-      delivery_fee_currency, delivery_origin_address, delivery_origin_lon, delivery_origin_lat,
-      delivery_max_distance_km,
-      recommendation_monthly_cap_cents, recommendation_cap_currency, updated_at
-    from tenant_settings
+    -- select *, not a column list: code reaching a database one expand step
+    -- behind (a deploy preview before its migration, D-30) reads a column it
+    -- adds as absent instead of failing. Every field below tolerates undefined.
+    select * from tenant_settings
     where tenant_id = ${tenantId}
   `
   const row = rows[0]
