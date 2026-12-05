@@ -46,15 +46,15 @@ export const sk = {
     // A string is a paragraph, an array of strings a list, and
     // `{ emphasis }` a paragraph the owner wants to stand out (#248).
     terms: {
-      version: '2026-11-navrh-3',
+      version: '2026-12-navrh-4',
       dateLabel: 'Návrh zo dňa 30. 11. 2026',
       contentsHeading: 'Obsah',
       sections: [
         {
           heading: '1. Kto vám náradie prenajíma',
           body: [
-            'Prenajímateľom je StarCompany s. r. o., so sídlom Cintorínska 12, 811 08 Bratislava – Staré Mesto, IČO: 52467694, DIČ: 2121065793, IČ DPH: SK2121065793, zapísaná v obchodnom registri [doplniť: súd, oddiel Sro, vložka č.], ktorá podniká pod označením Rent Star (ďalej „prenajímateľ“ alebo „my“).',
-            'Prevádzka, kde náradie preberáte a vraciate: [doplniť: adresa prevádzky]. Otváracie hodiny: [doplniť].',
+            'Prenajímateľom je StarCompany s. r. o., so sídlom Cintorínska 12, 811 08 Bratislava – Staré Mesto, IČO: 52467694, DIČ: 2121065793, IČ DPH: SK2121065793, zapísaná v Obchodnom registri Mestského súdu Bratislava III, oddiel: Sro, vložka č. 139321/B, ktorá podniká pod označením Rent Star (ďalej „prenajímateľ“ alebo „my“).',
+            'Prevádzka, kde náradie preberáte a vraciate: Májová 103, 956 21 Jacovce. Otváracie hodiny: [doplniť].',
             'Kontakt: e-mail greenstar@greenstar.sk, telefón [doplniť].',
             'Tieto podmienky upravujú krátkodobý nájom náradia, ktoré si rezervujete na webovej stránke Rent Star. Nájomcom je fyzická osoba – spotrebiteľ, ktorá si náradie rezervuje (ďalej „vy“ alebo „nájomca“).',
           ],
@@ -62,9 +62,9 @@ export const sk = {
         {
           heading: '2. Ako vzniká zmluva',
           body: [
-            'Na stránke si vyberiete náradie, dni prenájmu a prípadné príslušenstvo. Pred platbou uvidíte celkovú cenu prenájmu, výšku zálohy a tieto podmienky, s ktorými musíte vyjadriť súhlas.',
-            'Kliknutím na tlačidlo „Zaplatiť … kartou“ odosielate záväznú objednávku nájmu, ktorá zakladá povinnosť platby. Zmluva o nájme vzniká prijatím platby; potvrdenie rezervácie vám pošleme e-mailom spolu s odkazom na vašu rezerváciu.',
-            'Ak sa platbu nepodarí dokončiť do 30 minút, rezervácia zanikne a náradie sa uvoľní pre iných.',
+            'Na stránke si vyberiete náradie, dni prenájmu, prípadné príslušenstvo a dovoz. Pred odoslaním rezervácie uvidíte celkovú cenu prenájmu a dopravy, výšku zálohy a tieto podmienky, s ktorými musíte vyjadriť súhlas.',
+            'Kliknutím na tlačidlo „Rezervovať s platbou na mieste“ odosielate záväznú objednávku nájmu. Na váš e-mail vám pošleme odkaz na jej potvrdenie. Zmluva o nájme vzniká, keď rezerváciu týmto odkazom potvrdíte; potvrdenie rezervácie vám potom pošleme e-mailom spolu s odkazom na vašu rezerváciu.',
+            'Kým rezerváciu nepotvrdíte, náradie vám držíme 30 minút. Odkaz platí 24 hodín; po 30 minútach rezerváciu potvrdíte, len ak je náradie na zvolené dni stále voľné.',
             'Zmluva sa uzatvára v slovenskom jazyku. Znenie podmienok, s ktorým ste súhlasili, je uvedené v potvrdzujúcom e-maile.',
           ],
         },
@@ -73,7 +73,7 @@ export const sk = {
           body: [
             'Náradie vám odovzdáme v riadnom, bezpečnom a funkčnom stave, pripravené na obvyklé používanie. Zodpovedáme za to, že pri odovzdaní nemá nám známe technické závady, ktoré by bránili jeho riadnemu používaniu.',
             'Prenájom môžeme zrušiť alebo odmietnuť z prevádzkových, technických alebo iných závažných dôvodov, a to aj pred dohodnutým začiatkom prenájmu.',
-            'Ak zrušíme potvrdený prenájom, vrátime vám celú sumu, ktorú ste zaň zaplatili, bez zbytočného odkladu, najneskôr do 14 dní, na kartu, ktorou ste platili. Ako prejav ústretovosti vám môžeme poskytnúť zľavu alebo inú výhodu pri budúcom prenájme.',
+            'Ak zrušíme potvrdený prenájom, vrátime vám celú sumu, ktorú ste zaň zaplatili, bez zbytočného odkladu, najneskôr do 14 dní, rovnakým spôsobom, akým ste platili, alebo bankovým prevodom. Ako prejav ústretovosti vám môžeme poskytnúť zľavu alebo inú výhodu pri budúcom prenájme.',
             'Nezodpovedáme za to, že sa prenájom nemohol uskutočniť pre okolnosti, ktoré sme nemohli primerane predvídať ani ovplyvniť, v rozsahu, ktorý dovoľujú právne predpisy. Zaplatenú sumu vám vrátime aj v takom prípade.',
           ],
         },
@@ -82,14 +82,14 @@ export const sk = {
           body: [
             'Cena prenájmu sa počíta ako denná sadzba náradia × počet dní prenájmu × počet kusov. Za deň prenájmu sa považuje každý kalendárny deň od prvého do posledného dňa vrátane.',
             'Všetky ceny sú konečné a vrátane DPH.',
-            'Cenu prenájmu platíte vopred platobnou kartou. Platbu spracúva spoločnosť Stripe; údaje vašej karty nevidíme ani neukladáme.',
-            'O prijatej platbe vám vystavíme doklad, ktorý dostanete [doplniť: e-mailom / pri prevzatí].',
+            'Cenu prenájmu a dopravy zaplatíte pri prevzatí náradia v hotovosti, platobnou kartou alebo QR kódom.',
+            'O prijatej platbe vám vystavíme doklad, ktorý vám pošleme e-mailom. Ak ho potrebujete v tlačenej podobe, vytlačíme vám ho.',
           ],
         },
         {
           heading: '5. Záloha',
           body: [
-            'Pri prevzatí náradia zložíte zálohu v hotovosti. Jej výšku uvidíte pri rezervácii a v potvrdzujúcom e-maile. Záloha nie je súčasťou platby kartou.',
+            'Pri prevzatí náradia zložíte zálohu v hotovosti. Jej výšku uvidíte pri rezervácii a v potvrdzujúcom e-maile. Záloha nie je súčasťou ceny prenájmu.',
             'Ak náradie vrátite kompletné a nepoškodené, zálohu vám vrátime v hotovosti hneď pri vrátení.',
             'Ak treba poškodenie alebo chýbajúce časti posúdiť alebo opraviť, zálohu môžeme podržať a jej zvyšok vám vrátime najneskôr do 14 dní od vrátenia náradia spolu s písomným vyúčtovaním.',
             'Zo zálohy môžeme započítať len náhradu za poškodenie, stratu alebo chýbajúce časti podľa článku 9, a to len vtedy, ak sú zaznamenané na fotografiách pri vrátení a nie sú zaznamenané na fotografiách pri vydaní. Iné sumy, napríklad za omeškanie, zo zálohy nezapočítavame.',
@@ -98,7 +98,8 @@ export const sk = {
         {
           heading: '6. Prevzatie náradia',
           body: [
-            'Náradie si preberáte na prevádzke v prvý deň prenájmu počas otváracích hodín. Ak neprídete v prvý deň, náradie vám držíme počas celého zaplateného obdobia; koniec prenájmu sa tým neposúva a za nevyužité dni sa cena nevracia.',
+            'Náradie si preberáte na prevádzke v prvý deň prenájmu počas otváracích hodín. Ak neprídete v prvý deň, náradie vám držíme počas celého obdobia prenájmu; koniec prenájmu sa tým neposúva a za nevyužité dni sa cena nevracia.',
+            'Na požiadanie vám náradie privezieme v prvý deň prenájmu a odvezieme v posledný deň prenájmu; dovoz a odvoz sa objednávajú spolu. Cena dopravy je sadzba za kilometer uvedená na stránke, násobená vzdialenosťou po ceste z prevádzky k vám (jedným smerom). Zobrazí sa pred odoslaním rezervácie a platíte ju spolu s nájomným. Ak ju nemožno vypočítať, dohodneme ju telefonicky a zaplatíte ju vodičovi. Pri dovoze odovzdanie prebieha rovnako ako na prevádzke.',
             'Pri prevzatí je potrebné:',
             [
               'mať aspoň 18 rokov,',
@@ -159,7 +160,8 @@ export const sk = {
             ],
             'Začiatkom prvého dňa prenájmu sa rozumie [doplniť: 00:00 / otvorenie prevádzky] v prvý deň prenájmu.',
             'Ak rezerváciu zrušíme my, napríklad pre poruchu náradia, postupujeme podľa článku 3.',
-            'Peniaze vrátime na kartu, ktorou ste platili, do 14 dní od zrušenia.',
+            '[doplniť: pri platbe na mieste sa vopred nič neplatí — či a aký storno poplatok sa platí pri neskorom zrušení alebo neprevzatí (OQ #1)]',
+            'Peniaze vrátime rovnakým spôsobom, akým ste platili, alebo bankovým prevodom, do 14 dní od zrušenia.',
             'Tým nie je dotknuté vaše zákonné právo odstúpiť od zmluvy podľa článku 11.',
           ],
         },
@@ -204,7 +206,7 @@ export const sk = {
           body: [
             'Vyplňte a pošlite tento formulár len v prípade, že si želáte odstúpiť od zmluvy.',
             [
-              'Komu: [doplniť: obchodné meno, adresa sídla, e-mail]',
+              'Komu: StarCompany s. r. o., Cintorínska 12, 811 08 Bratislava, e-mail greenstar@greenstar.sk',
               'Týmto oznamujem, že odstupujem od zmluvy o nájme tohto náradia: …',
               'Dátum uzavretia zmluvy (rezervácie): …',
               'Meno a priezvisko: …',
