@@ -20,6 +20,7 @@ import {
   OutsideZonePricingError,
   createMapyDistanceGateway,
   createPostgresLogisticsDeliveryRepository,
+  type AddressSuggestGateway,
   type DeliveryDistanceGateway,
 } from '../contexts/logistics-delivery'
 import { getSharedDatabaseClient } from './db'
@@ -32,6 +33,12 @@ export function createLogisticsDeliveryDeps(event: H3Event) {
 // D-74: the maps provider, or null when no key is configured — then the
 // checkout accepts only a call-me request.
 export function createDeliveryDistanceGateway(event: H3Event): DeliveryDistanceGateway | null {
+  const apiKey = useRuntimeConfig(event).mapyApiKey
+  return apiKey ? createMapyDistanceGateway({ apiKey }) : null
+}
+
+// D-74 (#271): address suggestions from the same provider; null without a key.
+export function createAddressSuggestGateway(event: H3Event): AddressSuggestGateway | null {
   const apiKey = useRuntimeConfig(event).mapyApiKey
   return apiKey ? createMapyDistanceGateway({ apiKey }) : null
 }

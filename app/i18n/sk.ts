@@ -274,7 +274,7 @@ export const sk = {
         {
           heading: '6. Adresa pri dovoze a odvoze',
           body: [
-            'Ak si objednáte dovoz a odvoz, adresu použijeme na doručenie a vyzdvihnutie náradia a na výpočet ceny dopravy (čl. 6 ods. 1 písm. b) GDPR). Na výpočet vzdialenosti po ceste ju odošleme mapovej službe Mapy.com spoločnosti Seznam.cz, a. s. (Česká republika), ktorá z nej vypočíta trasu z našej prevádzky. Uložíme si len vašu adresu a vypočítanú vzdialenosť.',
+            'Ak si objednáte dovoz a odvoz, adresu použijeme na doručenie a vyzdvihnutie náradia a na výpočet ceny dopravy (čl. 6 ods. 1 písm. b) GDPR). Pri písaní adresy vám ponúkame návrhy a na výpočet vzdialenosti po ceste ju odošleme mapovej službe Mapy.com spoločnosti Seznam.cz, a. s. (Česká republika), ktorá z nej vypočíta trasu z našej prevádzky. Uložíme si len vašu adresu a vypočítanú vzdialenosť.',
             'Adresu uchovávame spolu s údajmi o rezervácii, teda 3 roky od vyúčtovania prenájmu.',
           ],
         },
@@ -327,7 +327,7 @@ export const sk = {
               'Netlify: hosting webovej stránky,',
               'Sentry: sledovanie chýb aplikácie, bez osobných údajov, dáta uložené v EÚ,',
               'Anthropic: odporúčanie náradia podľa článku 8,',
-              'Seznam.cz (Mapy.com): výpočet vzdialenosti pri dovoze podľa článku 6, so sídlom v EÚ.',
+              'Seznam.cz (Mapy.com): návrhy adresy a výpočet vzdialenosti pri dovoze podľa článku 6, so sídlom v EÚ.',
             ],
             'Ak nám to ukladá zákon, poskytneme údaje orgánom verejnej moci, napríklad polícii pri trestnom oznámení o nevrátenom náradí.',
             'Netlify, Resend, Stripe a Anthropic majú sídlo v USA, takže sa k nim vaše údaje môžu dostať mimo EÚ. Prenos je zabezpečený rámcom EÚ – USA na ochranu údajov, ak je sprostredkovateľ v ňom certifikovaný, inak štandardnými zmluvnými doložkami Európskej komisie.',
@@ -1232,6 +1232,8 @@ export const sk = {
     flatFeeNote: 'K tomu paušál {amount}.',
     maxDistanceNote: 'Dovážame do {km} km.',
     phoneOnlyNote: 'Náradie vám privezieme v prvý deň a odvezieme v posledný deň prenájmu. Cenu vám povieme telefonicky.',
+    phoneConfirmNote: 'Vzdialenosť a cenu vám potvrdíme telefonicky.',
+    suggestionsLabel: 'Návrhy adries',
     serviceLabel: 'Chcem dovoz a odvoz',
     addressLabel: 'Adresa (ulica a číslo, obec)',
     addressHint: 'Cenu vypočítame podľa trasy, keď adresu dopíšete.',
