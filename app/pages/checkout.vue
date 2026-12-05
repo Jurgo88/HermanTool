@@ -130,7 +130,15 @@ async function loadQuote() {
 }
 
 watch(draftLines, loadQuote, { immediate: true, deep: true })
-watch(completeDeliveryRequests, loadQuote, { deep: true })
+// D-74: the price depends on the address and on call-me only. Changing the
+// morning/afternoon choice must not ask the map again (each price costs
+// Mapy.com credits).
+const deliveryPriceKey = computed(() =>
+  completeDeliveryRequests.value
+    .map((r) => `${r.leg}|${r.outsideZone}|${r.address.trim()}`)
+    .join(';'),
+)
+watch(deliveryPriceKey, loadQuote)
 
 // #190: a group this browser left unpaid. Still payable: offer to finish it
 // (paying here instead would hold the same tools twice). Paid: the draft is
