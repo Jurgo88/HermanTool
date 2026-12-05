@@ -538,7 +538,9 @@ async function pay() {
           <div class="checkout__amount checkout__amount--cash">
             <dt>
               {{ sk.checkout.depositLabel }}
-              <span class="checkout__amount-sub">{{ sk.checkout.depositSubLabel }}</span>
+              <span class="checkout__amount-sub">{{
+                onlinePaymentEnabled ? sk.checkout.depositSubLabel : sk.checkout.depositSubLabelOnSiteOnly
+              }}</span>
             </dt>
             <dd><MoneyAmount :amount="quote.depositTotal" size="large" /></dd>
           </div>

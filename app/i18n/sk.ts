@@ -687,7 +687,9 @@ export const sk = {
     payNowLabel: 'Teraz kartou za prenájom',
     depositLabel: 'Pri prevzatí v hotovosti',
     depositSubLabel: 'záloha, nie je súčasťou platby kartou',
-    termsAcceptRequired: 'Pred platbou potvrďte podmienky prenájmu.',
+    // D-73: while online payment is switched off.
+    depositSubLabelOnSiteOnly: 'vratná záloha, platí sa zvlášť od nájomného',
+    termsAcceptRequired: 'Pred odoslaním rezervácie potvrďte podmienky prenájmu.',
     termsPageLinkAction: 'Prečítať podmienky prenájmu',
     payAction: 'Zaplatiť {amount} kartou',
     payActionNoAmount: 'Zaplatiť kartou',
