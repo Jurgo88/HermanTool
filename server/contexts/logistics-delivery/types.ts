@@ -37,6 +37,11 @@ export interface DeliveryDistanceGateway {
   roadDistance(origin: string, destination: string): Promise<RoadDistance | null>
 }
 
+// D-74 (#271): address suggestions while the Customer types.
+export interface AddressSuggestGateway {
+  suggestAddresses(text: string): Promise<string[]>
+}
+
 export interface Delivery {
   id: number
   tenantId: TenantId

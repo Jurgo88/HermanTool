@@ -1,7 +1,8 @@
 // S-03 Dovoz a odvoz (D-74, #268): one service, priced by the server from
 // the road distance; this component shapes the request and shows the answer.
 import { describe, expect, it } from 'vitest'
-import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { flushPromises } from '@vue/test-utils'
+import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import DeliveryCollectionChoice, {
   type DeliveryOfferView,
   type DeliveryQuoteView,
@@ -58,7 +59,9 @@ describe('DeliveryCollectionChoice (D-74)', () => {
 
   it('without map pricing the service is a call-me request from the start', async () => {
     const wrapper = await mount({ offer: { ...offer, mapPricing: false } })
-    expect(wrapper.text()).toContain(sk.deliveryChoice.phoneOnlyNote)
+    // The rate still shows; the km are confirmed by phone.
+    expect(wrapper.text()).toContain('1,50')
+    expect(wrapper.text()).toContain(sk.deliveryChoice.phoneConfirmNote)
     await wrapper.find('input[type="checkbox"]').setValue(true)
     expect(lastEmitted(wrapper).every((r) => r.outsideZone)).toBe(true)
   })
@@ -112,5 +115,46 @@ describe('DeliveryCollectionChoice (D-74)', () => {
   it('shows nothing when the service is not offered', async () => {
     const wrapper = await mount({ offer: { ...offer, offered: false } })
     expect(wrapper.find('section').exists()).toBe(false)
+  })
+
+  it('suggests full addresses while typing; Arrow and Enter pick one for both legs (#271)', async () => {
+    const asked: string[] = []
+    registerEndpoint('/api/public/address-suggestions', (event) => {
+      asked.push(String(new URL(event.node.req.url ?? '', 'http://x').searchParams.get('q')))
+      return { suggestions: ['Hlavná 1, Topoľčany', 'Hlavná 1, Nitra'] }
+    })
+    const wrapper = await mount({ modelValue: service({ address: '' }) })
+    const input = wrapper.find('input[role="combobox"]')
+    ;(input.element as HTMLInputElement).value = 'Hlavná 1'
+    await input.trigger('input')
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    await flushPromises()
+
+    expect(asked).toEqual(['Hlavná 1'])
+    const options = wrapper.findAll('[role="option"]')
+    expect(options.map((o) => o.text())).toEqual(['Hlavná 1, Topoľčany', 'Hlavná 1, Nitra'])
+    expect(input.attributes('aria-expanded')).toBe('true')
+
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(lastEmitted(wrapper).map((r) => r.address)).toEqual([
+      'Hlavná 1, Nitra',
+      'Hlavná 1, Nitra',
+    ])
+    expect(wrapper.findAll('[role="option"]')).toHaveLength(0)
+  })
+
+  it('asks for no suggestions without map pricing or under 3 characters', async () => {
+    const wrapper = await mount({
+      offer: { ...offer, mapPricing: false },
+      modelValue: service({ address: '', outsideZone: true }),
+    })
+    const input = wrapper.find('input[role="combobox"]')
+    ;(input.element as HTMLInputElement).value = 'Hlavná 1'
+    await input.trigger('input')
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    await flushPromises()
+    expect(wrapper.findAll('[role="option"]')).toHaveLength(0)
   })
 })

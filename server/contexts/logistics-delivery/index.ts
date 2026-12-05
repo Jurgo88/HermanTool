@@ -7,6 +7,7 @@
 // context imports no other context; the composition root joins it to the
 // group, the Customer and the e-mails.
 export type {
+  AddressSuggestGateway,
   Delivery,
   DeliveryDistanceGateway,
   DeliveryFeeCorrection,

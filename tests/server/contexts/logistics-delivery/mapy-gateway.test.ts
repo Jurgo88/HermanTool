@@ -120,4 +120,21 @@ describe('createMapyDistanceGateway (D-74)', () => {
     await gateway.roadDistance('Májová 103', 'Hlavná 1')
     expect(calls).toHaveLength(6)
   })
+
+  it('suggests full addresses as name, location, preferring Slovakia (#271)', async () => {
+    const { fetchFn, calls } = fakeFetch([
+      () => ({
+        body: { items: [destination.items[0], { name: 'Hlavná 1', location: 'Nitra, Slovensko' }] },
+      }),
+    ])
+    const suggestions = await createMapyDistanceGateway({
+      apiKey: 'k',
+      fetch: fetchFn,
+    }).suggestAddresses('Hlavná 1')
+    expect(suggestions).toEqual(['Hlavná 1, Topoľčany, Slovensko', 'Hlavná 1, Nitra, Slovensko'])
+    expect(calls[0]!.url.pathname).toBe('/v1/suggest')
+    expect(calls[0]!.url.searchParams.getAll('type')).toEqual(['regional.address'])
+    expect(calls[0]!.url.searchParams.getAll('preferBBox')).toHaveLength(4)
+    expect(calls[0]!.headers['X-Mapy-Api-Key']).toBe('k')
+  })
 })

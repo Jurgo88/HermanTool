@@ -3,16 +3,21 @@
 // published OpenAPI specs:
 //   GET /v1/geocode?query&lang&limit&type&preferNear -> { items: [{ name, location, type, position: { lon, lat } }] }
 //   GET /v1/routing/route?start=lon,lat&end=lon,lat&routeType=car_fast -> { length (m), duration (s) }
+//   GET /v1/suggest?query&lang&limit&type&preferBBox -> { items: [{ name, location }] }
 // The key travels in the X-Mapy-Api-Key header, never in a URL that could
 // end up in a log.
 //
 // The provider's terms forbid storing or caching API results (§4.6.2), so
 // nothing here is cached: every quote asks afresh. Error messages never
 // carry the address (Sentry scrubbing is a second line, D-29).
-import type { DeliveryDistanceGateway, RoadDistance } from './types'
+import type { AddressSuggestGateway, DeliveryDistanceGateway, RoadDistance } from './types'
 
 const BASE_URL = 'https://api.mapy.com'
 const DEFAULT_TIMEOUT_MS = 8000
+// Slovakia's bounding box (lon/lat), a fixed preference for suggestions —
+// not a filter, and not an API result, so nothing is cached.
+const SLOVAKIA_BBOX = ['16.83', '47.73', '22.57', '49.61']
+const SUGGESTION_LIMIT = '5'
 
 interface GeocodeItem {
   name?: string
@@ -31,7 +36,7 @@ export function createMapyDistanceGateway(params: {
   apiKey: string
   fetch?: typeof fetch
   timeoutMs?: number
-}): DeliveryDistanceGateway {
+}): DeliveryDistanceGateway & AddressSuggestGateway {
   const doFetch = params.fetch ?? fetch
   const timeoutMs = params.timeoutMs ?? DEFAULT_TIMEOUT_MS
 
@@ -63,6 +68,19 @@ export function createMapyDistanceGateway(params: {
   }
 
   return {
+    // D-74 (#271): full addresses as the Customer types, for the checkout's
+    // address field. Each answer is "name, location", the form the geocoder
+    // resolves again when the service is priced.
+    async suggestAddresses(text: string): Promise<string[]> {
+      const query = new URLSearchParams({ query: text.slice(0, 150), lang: 'sk', limit: SUGGESTION_LIMIT })
+      query.append('type', 'regional.address')
+      for (const value of SLOVAKIA_BBOX) query.append('preferBBox', value)
+      const body = (await getJson('/v1/suggest', query)) as { items?: GeocodeItem[] }
+      return (body.items ?? [])
+        .map((item) => [item.name, item.location].filter(Boolean).join(', '))
+        .filter((label) => label.length > 0)
+    },
+
     async roadDistance(origin: string, destination: string): Promise<RoadDistance | null> {
       const from = await geocodeAddress(origin)
       // The Tenant's own address must resolve; if it does not, the setting

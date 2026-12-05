@@ -5,7 +5,8 @@
   cannot be priced, or the Tenant has no map pricing, the Customer asks to
   be called. This component computes no fee and no distance; it only shapes
   the request (D-25). The address is committed on change (blur or Enter),
-  so each keystroke does not ask the map. -->
+  so each keystroke does not ask the map for a price. While typing, the
+  server suggests full addresses (#271), debounced, from 3 characters. -->
 <script setup lang="ts">
 import { sk } from '~/i18n/sk'
 import { formatMoney, type MonetaryAmountView } from '~/utils/format'
@@ -83,14 +84,81 @@ function updateWindow(
   )
 }
 
-function commitAddress(event: Event) {
-  const value = (event.target as HTMLInputElement).value
+function commitValue(value: string) {
+  closeSuggestions()
   if (value !== address.value) updateService({ address: value })
 }
 
+// #271: address suggestions (an ARIA combobox). The server holds the maps
+// key; stale answers are dropped by a request counter.
+const listId = useId()
+const suggestions = ref<string[]>([])
+const activeIndex = ref(-1)
+const listOpen = computed(() => suggestions.value.length > 0)
+let debounce: ReturnType<typeof setTimeout> | null = null
+let requestCounter = 0
+
+function closeSuggestions() {
+  if (debounce) clearTimeout(debounce)
+  requestCounter++
+  suggestions.value = []
+  activeIndex.value = -1
+}
+
+function onTyping(event: Event) {
+  const text = (event.target as HTMLInputElement).value.trim()
+  if (debounce) clearTimeout(debounce)
+  if (!props.offer.mapPricing || callMe.value || text.length < 3) {
+    suggestions.value = []
+    activeIndex.value = -1
+    return
+  }
+  debounce = setTimeout(async () => {
+    const mine = ++requestCounter
+    try {
+      const { suggestions: found } = await $fetch<{ suggestions: string[] }>(
+        '/api/public/address-suggestions',
+        { query: { q: text } },
+      )
+      if (mine !== requestCounter) return
+      suggestions.value = found
+      activeIndex.value = -1
+    } catch {
+      if (mine === requestCounter) suggestions.value = []
+    }
+  }, 300)
+}
+
+function onKeydown(event: KeyboardEvent) {
+  const input = event.target as HTMLInputElement
+  if (event.key === 'ArrowDown' && listOpen.value) {
+    event.preventDefault()
+    activeIndex.value = (activeIndex.value + 1) % suggestions.value.length
+  } else if (event.key === 'ArrowUp' && listOpen.value) {
+    event.preventDefault()
+    activeIndex.value =
+      activeIndex.value <= 0 ? suggestions.value.length - 1 : activeIndex.value - 1
+  } else if (event.key === 'Escape' && listOpen.value) {
+    event.preventDefault()
+    closeSuggestions()
+  } else if (event.key === 'Enter') {
+    event.preventDefault()
+    const picked = suggestions.value[activeIndex.value]
+    if (picked) input.value = picked
+    commitValue(input.value)
+  }
+}
+
+function pick(suggestion: string, input: HTMLInputElement | null) {
+  if (input) input.value = suggestion
+  commitValue(suggestion)
+}
+
+onBeforeUnmount(closeSuggestions)
+
 const termsNote = computed(() => {
   const { perKmRate, flatFee, maxDistanceKm, originAddress, mapPricing } = props.offer
-  if (!mapPricing || !perKmRate) return sk.deliveryChoice.phoneOnlyNote
+  if (!perKmRate) return sk.deliveryChoice.phoneOnlyNote
   let note = sk.deliveryChoice.rateNote
     .replace('{rate}', formatMoney(perKmRate))
     .replace('{origin}', originAddress ?? '')
@@ -98,6 +166,8 @@ const termsNote = computed(() => {
     note += ' ' + sk.deliveryChoice.flatFeeNote.replace('{amount}', formatMoney(flatFee))
   if (maxDistanceKm !== null)
     note += ' ' + sk.deliveryChoice.maxDistanceNote.replace('{km}', String(maxDistanceKm))
+  // Without the map the rate still stands; the km are agreed by phone.
+  if (!mapPricing) note += ' ' + sk.deliveryChoice.phoneConfirmNote
   return note
 })
 
@@ -159,16 +229,46 @@ const status = computed(() => {
         :error="showErrors && !address.trim() ? sk.deliveryChoice.incompleteError : null"
       >
         <template #default="slotProps">
-          <input
-            :id="slotProps.id"
-            type="text"
-            autocomplete="street-address"
-            maxlength="300"
-            :value="address"
-            :aria-describedby="slotProps.ariaDescribedby"
-            @change="commitAddress"
-            @keydown.enter.prevent="commitAddress"
-          />
+          <div class="delivery-choice__combobox">
+            <input
+              :id="slotProps.id"
+              ref="addressInput"
+              type="text"
+              role="combobox"
+              autocomplete="off"
+              aria-autocomplete="list"
+              :aria-expanded="listOpen ? 'true' : 'false'"
+              :aria-controls="listId"
+              :aria-activedescendant="activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined"
+              maxlength="300"
+              :value="address"
+              :aria-describedby="slotProps.ariaDescribedby"
+              @input="onTyping"
+              @change="commitValue(($event.target as HTMLInputElement).value)"
+              @keydown="onKeydown"
+              @blur="closeSuggestions"
+            />
+            <ul
+              v-show="listOpen"
+              :id="listId"
+              role="listbox"
+              class="delivery-choice__suggestions"
+              :aria-label="sk.deliveryChoice.suggestionsLabel"
+            >
+              <li
+                v-for="(suggestion, index) in suggestions"
+                :id="`${listId}-${index}`"
+                :key="suggestion"
+                role="option"
+                class="delivery-choice__suggestion"
+                :class="{ 'delivery-choice__suggestion--active': index === activeIndex }"
+                :aria-selected="index === activeIndex ? 'true' : 'false'"
+                @mousedown.prevent="pick(suggestion, $refs.addressInput as HTMLInputElement | null)"
+              >
+                {{ suggestion }}
+              </li>
+            </ul>
+          </div>
         </template>
       </AppField>
 
@@ -260,6 +360,37 @@ const status = computed(() => {
 .delivery-choice__legend {
   font-weight: 600;
   padding: 0 var(--ht-space-1);
+}
+
+.delivery-choice__combobox {
+  position: relative;
+}
+
+.delivery-choice__suggestions {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  z-index: 10;
+  margin: var(--ht-space-1) 0 0;
+  padding: var(--ht-space-1) 0;
+  list-style: none;
+  background: var(--ht-surface);
+  border: var(--ht-line-width) solid var(--ht-line);
+  border-radius: var(--ht-radius-tile);
+  box-shadow: var(--ht-shadow-raised);
+}
+
+.delivery-choice__suggestion {
+  padding: var(--ht-space-2) var(--ht-space-3);
+  min-height: var(--ht-hit-min);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.delivery-choice__suggestion--active,
+.delivery-choice__suggestion:hover {
+  background: var(--ht-surface-sunk);
 }
 
 .delivery-choice__status {
