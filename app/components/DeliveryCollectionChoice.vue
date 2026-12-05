@@ -413,6 +413,12 @@ const status = computed(() => {
   position: relative;
 }
 
+/* The wrapper must not narrow the field AppField lays out full width. */
+.delivery-choice__combobox > input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
 .delivery-choice__suggestions {
   position: absolute;
   inset-inline: 0;
