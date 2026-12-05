@@ -38,6 +38,9 @@ NORMATIVE. Read it before implementing anything non-trivial.
 - Part 4 §16.9 — the pilot launches without online payment: Reservations
   paid on site only (D-73); Stripe stays built behind
   NUXT_PUBLIC_ONLINE_PAYMENT_ENABLED, off by default, enforced server-side
+- Part 4 §16.10 — Delivery and Collection as one service priced from the
+  road distance via Mapy.com (one-way km × rate, max distance) (D-74,
+  supersedes D-66's zone and "no maps provider"); NUXT_MAPY_API_KEY
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)
@@ -198,7 +201,9 @@ the Customer record on 2026-12-03 (#75) and for its dependents on
 - Online-payment discount percentage (OQ #31, D-65) — the setting stays
   empty, and no discount applies, until the Tenant sets it; moot while
   online payment is switched off (D-73)
-- Delivery/Collection flat fee, per-km rate and zone (OQ #32, D-66)
+- ~~Delivery/Collection flat fee, per-km rate and zone (OQ #32, D-66)~~ —
+  D-74: 1,50 €/km from Májová 103, Jacovce, flat fee optional, max
+  distance a Tenant setting; the Mapy.com key is still to be created
 - Hourly rates and opening hours (OQ #33, D-67)
 
 ## Working style

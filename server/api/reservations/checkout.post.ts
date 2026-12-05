@@ -26,7 +26,10 @@ import {
 import { listActiveOnSiteContacts } from '../../utils/on-site-payment'
 import { deliverySettingsOf, getTenantSettings } from '../../utils/tenant-settings'
 import { getSeededTenantId } from '../../utils/tenant'
-import { translateLogisticsDeliveryError } from '../../utils/logistics-delivery-deps'
+import {
+  createDeliveryDistanceGateway,
+  translateLogisticsDeliveryError,
+} from '../../utils/logistics-delivery-deps'
 import { createCatalogDeps } from '../../utils/catalog-deps'
 import { assertOnlinePaymentEnabled } from '../../utils/online-payment'
 
@@ -67,13 +70,14 @@ export default defineEventHandler(async (event) => {
         await listActiveOnSiteContacts(availability.sql, tenantId),
       )
     }
-    // D-66: Delivery/Collection validated and priced BEFORE anything is
-    // held — a municipality outside the zone never gets the flat fee.
+    // D-74: the service is validated and priced from the road distance
+    // BEFORE anything is held, afresh here (D-25: a quoted price the
+    // browser saw is never trusted).
     const logistics = createPostgresLogisticsDeliveryRepository(availability.sql)
-    const quotedDeliveries = await quoteDeliveryRequests(logistics, {
-      tenantId,
+    const { quoted: quotedDeliveries } = await quoteDeliveryRequests({
       settings: deliverySettingsOf(await getTenantSettings(availability.sql, tenantId)),
       requests: body.deliveries,
+      gateway: body.deliveries.length > 0 ? createDeliveryDistanceGateway(event) : null,
     })
 
     // D-63 (#238): each line records the day rate in force now, so S-25's

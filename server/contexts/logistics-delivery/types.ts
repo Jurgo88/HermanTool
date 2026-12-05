@@ -14,11 +14,27 @@ export interface DeliveryZoneMunicipality {
   name: string
 }
 
-// Tenant policy values (D-21). Null = not set (OQ #32): without a flat fee
-// no Delivery is offered; without a per-km rate no outside-zone price.
+// Tenant policy values (D-21). D-74: the price is (flatFee, if set) +
+// road km × perKmRate, measured from originAddress. Without the rate or the
+// origin no Delivery is offered. maxDistanceKm null = no limit; beyond it
+// the Customer asks to be called.
 export interface DeliverySettings {
   flatFee: MonetaryAmount | null
   perKmRate: MonetaryAmount | null
+  originAddress: string | null
+  maxDistanceKm: number | null
+}
+
+// D-74: the road distance between two addresses, from the maps provider
+// (./mapy-gateway.ts). Null when the destination is not found as an address.
+export interface RoadDistance {
+  distanceKm: number
+  // The address the provider matched, shown back to the Customer; never stored.
+  destinationLabel: string
+}
+
+export interface DeliveryDistanceGateway {
+  roadDistance(origin: string, destination: string): Promise<RoadDistance | null>
 }
 
 export interface Delivery {
@@ -78,7 +94,36 @@ export class LogisticsDeliveryError extends Error {
 
 export class DeliveryNotOfferedError extends LogisticsDeliveryError {
   constructor() {
-    super('Delivery and Collection are not offered: the Tenant has not set the flat fee (OQ #32).')
+    super('Delivery and Collection are not offered: the Tenant has not set the per-km rate and the origin address.')
+  }
+}
+
+// D-74: Delivery and Collection are one service for now; both legs come
+// together, to the same address.
+export class DeliveryServiceIncompleteError extends LogisticsDeliveryError {
+  constructor() {
+    super('Delivery and Collection are one service: request both legs, to the same address.')
+  }
+}
+
+export class DeliveryAddressNotFoundError extends LogisticsDeliveryError {
+  constructor() {
+    super('The delivery address was not found on the map.')
+  }
+}
+
+export class DeliveryBeyondMaxDistanceError extends LogisticsDeliveryError {
+  constructor(
+    readonly distanceKm: number,
+    readonly maxDistanceKm: number,
+  ) {
+    super(`The address is ${distanceKm} km away, beyond the ${maxDistanceKm} km the Tenant delivers to.`)
+  }
+}
+
+export class DeliveryDistanceUnavailableError extends LogisticsDeliveryError {
+  constructor() {
+    super('The road distance cannot be computed right now.')
   }
 }
 

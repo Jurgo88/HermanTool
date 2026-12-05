@@ -1,12 +1,18 @@
-// Delivery and Collection (D-66; issue #217). Every fee is computed here,
-// on the server; a fee sent by a browser is never read (D-25).
+// Delivery and Collection (D-66, D-74; issues #217, #268). Every fee is
+// computed here, on the server; a fee sent by a browser is never read (D-25).
 //
-// Inside the DeliveryZone: the flat fee per leg, priced at checkout and
-// paid with the rental fee (online or on site). D-65's online discount
-// never applies to it. Outside the zone: the group completes as an
+// D-74: Delivery and Collection are one service, to one address. Its price
+// is (flat fee, if set) + road km × per-km rate, the km measured from the
+// Tenant's origin address by the maps provider at checkout. The whole price
+// sits on the Delivery leg; the Collection leg carries 0 (it is included).
+// It is paid with the rental fee, never discounted (D-65).
+//
+// When the price cannot be computed (no maps key, the address not found,
+// beyond the Tenant's maximum distance, the provider down) the Customer
+// asks to be called: D-66's outside-zone path. The group completes as an
 // ordinary pickup request with no fee; after the phone call the Operator
-// records the km and the fee becomes flat fee + km × rate, paid to the
-// driver on site and attested (PIN, amount, method) like an OnSitePayment.
+// records the km once for the service, and the fee is paid to the driver on
+// site and attested (PIN, amount, method) like an OnSitePayment.
 //
 // The handover itself is untouched: the driver is an Operator running the
 // normal HandoverOut / HandoverIn (ID, condition photographs, AssetTag
@@ -15,7 +21,11 @@
 import { createMonetaryAmount, type MonetaryAmount, type TenantId } from '../_shared'
 import type { LogisticsDeliveryRepository } from './repository'
 import {
+  DeliveryAddressNotFoundError,
   DeliveryAddressRequiredError,
+  DeliveryBeyondMaxDistanceError,
+  DeliveryDistanceUnavailableError,
+  DeliveryServiceIncompleteError,
   DeliveryFeeAlreadyAttestedError,
   DeliveryFeeCorrectionError,
   DeliveryNotFoundError,
@@ -26,6 +36,7 @@ import {
   MunicipalityNotInZoneError,
   OutsideZonePricingError,
   type Delivery,
+  type DeliveryDistanceGateway,
   type DeliveryFeeCorrection,
   type DeliveryFeePayment,
   type DeliveryFeePaymentMethod,
@@ -37,63 +48,102 @@ import {
 const MAX_ADDRESS_LENGTH = 300
 export const MAX_DISTANCE_KM = 1000
 
-// Offered only when the flat fee is set and the zone names at least one
-// municipality — the outside-zone request still needs the flat fee to price.
-export function isDeliveryOffered(
-  settings: DeliverySettings,
-  zone: DeliveryZoneMunicipality[],
-): boolean {
-  return settings.flatFee !== null && zone.length > 0
+// D-74: offered once the Tenant has set the per-km rate and the origin.
+export function isDeliveryOffered(settings: DeliverySettings): boolean {
+  return settings.perKmRate !== null && !!settings.originAddress?.trim()
 }
 
-// Flat fee + km × rate, in the flat fee's currency (D-21).
-export function priceOutsideZone(settings: DeliverySettings, distanceKm: number): MonetaryAmount {
-  if (!settings.flatFee) throw new DeliveryNotOfferedError()
-  if (!settings.perKmRate) throw new OutsideZonePricingError('the per-km rate is not set (OQ #32)')
-  if (settings.perKmRate.currency !== settings.flatFee.currency) {
-    throw new OutsideZonePricingError(
-      'the flat fee and the per-km rate are in different currencies',
-    )
+// D-74: (flat fee, if set) + km × rate for the whole service, in the rate's
+// currency (D-21).
+export function priceDeliveryService(settings: DeliverySettings, distanceKm: number): MonetaryAmount {
+  const rate = settings.perKmRate
+  if (!rate) throw new DeliveryNotOfferedError()
+  if (settings.flatFee && settings.flatFee.currency !== rate.currency) {
+    throw new OutsideZonePricingError('the flat fee and the per-km rate are in different currencies')
   }
   if (!Number.isInteger(distanceKm) || distanceKm < 0 || distanceKm > MAX_DISTANCE_KM) {
     throw new OutsideZonePricingError(`distance must be a whole number of km, 0–${MAX_DISTANCE_KM}`)
   }
-  return createMonetaryAmount(
-    settings.flatFee.amount + settings.perKmRate.amount * distanceKm,
-    settings.flatFee.currency,
-  )
+  return createMonetaryAmount((settings.flatFee?.amount ?? 0) + rate.amount * distanceKm, rate.currency)
 }
 
-// Validates the checkout's requests against the zone and settings and
-// returns each with its server-computed fee (null outside the zone). Pure
-// apart from the zone lookup, so it runs BEFORE anything is held.
-export async function quoteDeliveryRequests(
-  repo: Pick<LogisticsDeliveryRepository, 'listZone'>,
-  params: { tenantId: TenantId; settings: DeliverySettings; requests: DeliveryRequest[] },
-): Promise<{ request: DeliveryRequest; fee: MonetaryAmount | null }[]> {
-  const { tenantId, settings, requests } = params
-  if (requests.length === 0) return []
+export interface QuotedDelivery {
+  request: DeliveryRequest
+  fee: MonetaryAmount | null
+  distanceKm: number | null
+}
+
+export interface DeliveryQuote {
+  quoted: QuotedDelivery[]
+  // The service's price and road km; null for a call-me request or none.
+  fee: MonetaryAmount | null
+  distanceKm: number | null
+  // The provider's reading of the address, shown back to the Customer.
+  destinationLabel: string | null
+}
+
+const NO_QUOTE: DeliveryQuote = { quoted: [], fee: null, distanceKm: null, destinationLabel: null }
+
+// D-74: validates the checkout's request for the service and prices it from
+// the road distance. Writes nothing, so it runs BEFORE anything is held.
+// `gateway` is null when the maps provider is not configured: then only a
+// call-me request is accepted.
+export async function quoteDeliveryRequests(params: {
+  settings: DeliverySettings
+  requests: DeliveryRequest[]
+  gateway: DeliveryDistanceGateway | null
+}): Promise<DeliveryQuote> {
+  const { settings, requests, gateway } = params
+  if (requests.length === 0) return NO_QUOTE
+  if (!isDeliveryOffered(settings)) throw new DeliveryNotOfferedError()
+
   const legs = new Set<string>()
   for (const request of requests) {
     if (legs.has(request.leg)) throw new DuplicateDeliveryLegError(request.leg)
     legs.add(request.leg)
   }
-  const zone = await repo.listZone(tenantId)
-  if (!isDeliveryOffered(settings, zone)) throw new DeliveryNotOfferedError()
-  const zoneIds = new Set(zone.map((m) => m.id))
+  const address = requests[0]!.address.trim()
+  if (!address || address.length > MAX_ADDRESS_LENGTH) throw new DeliveryAddressRequiredError()
+  const sameService = requests.every(
+    (r) => r.address.trim() === address && r.outsideZone === requests[0]!.outsideZone,
+  )
+  if (legs.size !== 2 || !sameService) throw new DeliveryServiceIncompleteError()
 
-  return requests.map((request) => {
-    const address = request.address.trim()
-    if (!address || address.length > MAX_ADDRESS_LENGTH) throw new DeliveryAddressRequiredError()
-    if (request.outsideZone) {
-      return { request: { ...request, municipalityId: null, address }, fee: null }
+  const callMe = requests[0]!.outsideZone
+  if (callMe) {
+    return {
+      ...NO_QUOTE,
+      quoted: requests.map((r) => ({
+        request: { ...r, municipalityId: null, address },
+        fee: null,
+        distanceKm: null,
+      })),
     }
-    // A municipality not in the zone never gets the flat fee.
-    if (request.municipalityId === null || !zoneIds.has(request.municipalityId)) {
-      throw new MunicipalityNotInZoneError(request.municipalityId)
-    }
-    return { request: { ...request, address }, fee: settings.flatFee }
-  })
+  }
+
+  if (!gateway) throw new DeliveryDistanceUnavailableError()
+  let road
+  try {
+    road = await gateway.roadDistance(settings.originAddress!.trim(), address)
+  } catch {
+    throw new DeliveryDistanceUnavailableError()
+  }
+  if (!road) throw new DeliveryAddressNotFoundError()
+  if (settings.maxDistanceKm !== null && road.distanceKm > settings.maxDistanceKm) {
+    throw new DeliveryBeyondMaxDistanceError(road.distanceKm, settings.maxDistanceKm)
+  }
+  const fee = priceDeliveryService(settings, road.distanceKm)
+  return {
+    quoted: requests.map((r) => ({
+      request: { ...r, municipalityId: null, address },
+      // The whole price on the Delivery leg; the Collection leg is included.
+      fee: r.leg === 'delivery' ? fee : createMonetaryAmount(0, fee.currency),
+      distanceKm: road.distanceKm,
+    })),
+    fee,
+    distanceKm: road.distanceKm,
+    destinationLabel: road.destinationLabel,
+  }
 }
 
 // Records the quoted legs for a ReservationGroup just created at checkout.
@@ -102,11 +152,11 @@ export async function recordDeliveries(
   params: {
     tenantId: TenantId
     reservationGroupId: number
-    quoted: { request: DeliveryRequest; fee: MonetaryAmount | null }[]
+    quoted: QuotedDelivery[]
   },
 ): Promise<Delivery[]> {
   const recorded: Delivery[] = []
-  for (const { request, fee } of params.quoted) {
+  for (const { request, fee, distanceKm } of params.quoted) {
     recorded.push(
       await repo.insertDelivery(params.tenantId, {
         reservationGroupId: params.reservationGroupId,
@@ -116,6 +166,7 @@ export async function recordDeliveries(
         municipalityId: request.municipalityId,
         address: request.address,
         fee,
+        distanceKm,
       }),
     )
   }
@@ -139,7 +190,9 @@ export function inZoneFeeTotal(
 }
 
 // After the phone call: the Operator enters the km (FR-34 records who).
-// Re-pricing is allowed until the fee has been attested as paid.
+// D-74: the km price the whole service once. The Delivery leg carries the
+// price, the group's other call-me leg 0. Re-pricing is allowed until a fee
+// of the group has been attested as paid.
 export async function priceOutsideZoneDelivery(
   repo: LogisticsDeliveryRepository,
   params: {
@@ -150,17 +203,31 @@ export async function priceOutsideZoneDelivery(
     operatorId: string
   },
 ): Promise<Delivery> {
-  const delivery = await repo.getDelivery(params.tenantId, params.deliveryId)
-  if (!delivery) throw new DeliveryNotFoundError(params.deliveryId)
-  if (!delivery.outsideZone) throw new OutsideZonePricingError('this leg is inside the zone')
-  if ((await repo.listFeePayments(params.tenantId, delivery.id)).length > 0) {
-    throw new DeliveryFeeAlreadyAttestedError(delivery.id)
-  }
-  const fee = priceOutsideZone(params.settings, params.distanceKm)
-  return repo.setOutsideZonePrice(params.tenantId, delivery.id, {
-    distanceKm: params.distanceKm,
-    fee,
-    operatorId: params.operatorId,
+  const { tenantId } = params
+  return repo.transaction(async (tx) => {
+    const delivery = await tx.getDelivery(tenantId, params.deliveryId)
+    if (!delivery) throw new DeliveryNotFoundError(params.deliveryId)
+    if (!delivery.outsideZone) throw new OutsideZonePricingError('this leg is already priced at checkout')
+    const legs = (await tx.listDeliveriesForGroup(tenantId, delivery.reservationGroupId)).filter(
+      (leg) => leg.outsideZone,
+    )
+    for (const leg of legs) {
+      if ((await tx.listFeePayments(tenantId, leg.id)).length > 0) {
+        throw new DeliveryFeeAlreadyAttestedError(leg.id)
+      }
+    }
+    const fee = priceDeliveryService(params.settings, params.distanceKm)
+    const carrierId = (legs.find((leg) => leg.leg === 'delivery') ?? delivery).id
+    let priced: Delivery = delivery
+    for (const leg of legs) {
+      const updated = await tx.setOutsideZonePrice(tenantId, leg.id, {
+        distanceKm: params.distanceKm,
+        fee: leg.id === carrierId ? fee : createMonetaryAmount(0, fee.currency),
+        operatorId: params.operatorId,
+      })
+      if (leg.id === delivery.id) priced = updated
+    }
+    return priced
   })
 }
 
@@ -202,6 +269,10 @@ export async function attestDeliveryFeePayment(
     if (!delivery.outsideZone || !delivery.fee) {
       throw new OutsideZonePricingError('only a priced outside-zone leg is paid to the driver')
     }
+    // D-74: the Collection leg of a service carries 0; nothing to receive.
+    if (delivery.fee.amount === 0) {
+      throw new OutsideZonePricingError('this leg is included in the service price')
+    }
 
     const current = currentDeliveryFeePayment(await tx.listFeePayments(tenantId, delivery.id))
     let amount = delivery.fee
@@ -214,7 +285,7 @@ export async function attestDeliveryFeePayment(
       }
       if (correction.distanceKm !== undefined && correction.distanceKm !== delivery.distanceKm) {
         if (!params.settings) throw new DeliveryFeeCorrectionError('re-pricing needs the fee settings')
-        const fee = priceOutsideZone(params.settings, correction.distanceKm)
+        const fee = priceDeliveryService(params.settings, correction.distanceKm)
         const repriced = await tx.setOutsideZonePrice(tenantId, delivery.id, {
           distanceKm: correction.distanceKm,
           fee,

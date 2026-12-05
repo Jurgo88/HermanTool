@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -349,6 +349,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-71** | **Data stays in the EU wherever the provider offers it: Supabase eu-central-1, R2 buckets with EU jurisdiction, Sentry EU (Frankfurt). US processors rely on the EU–US Data Privacy Framework or SCCs.** | P4 §16.8 | accepted — R2 and Sentry not yet provisioned in production |
 | **D-72** | **Declaring an Asset lost re-anchors its Customer's retention clock to 3 years after the declaration. ConditionReport photos and the Delivery address are erased with the Customer, on the Customer's deadline.** | P4 §16.8 | accepted — owner decision 4 Dec 2026; built (#262) |
 | **D-73** | **The pilot launches without online payment: every Reservation is paid on site (D-65). Stripe stays built behind a switch, `NUXT_PUBLIC_ONLINE_PAYMENT_ENABLED`, off by default and enforced by the server.** | P4 §16.9 | accepted — owner decision 4 Dec 2026 |
+| **D-74** | **Delivery and Collection are one service, priced from the road distance: (flat fee, if set) + one-way road km from the Tenant's origin × per-km rate, computed by Mapy.com at checkout. A Tenant-set maximum distance replaces the municipality zone. Beyond it, or when the price cannot be computed, the Customer asks to be called (D-66's outside-zone path, priced once per service).** | P4 §16.10 | accepted — owner decision 4 Dec 2026; supersedes D-66's zone pricing and "no maps provider"; built (#268) |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -973,6 +974,27 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 - **The server decides (D-25):** while it is off, `POST /api/reservations/checkout` refuses `paymentMethod: 'online'` and `POST /api/payments/checkout-session` refuses to start a session, both with `OnlinePaymentDisabledError`. The S-02 online price is not computed. The browser only hides the choice and words the copy for paying on site.
 - **Unchanged:** D-65's limit of one active on-site group per contact. Its message no longer says "pay online", it says "contact us". Whether the limit still fits a pilot where everyone pays on site is an open question for the owner.
 - **Follows from it:** OQ #31 (the online discount) and #213 (the live Stripe account) wait until online payment is wanted. The terms (`sk.draft.terms`, art. 2 and 4) and the privacy notice still describe card payment through Stripe and must be reworded before counsel signs them off.
+
+## 16.10 Delivery priced from the map (4 December 2026)
+
+### D-74 — One service, priced from the road distance (supersedes parts of D-66)
+
+**Decided by the owner on 4 December 2026** (#268), following the client's notes: the Customer fills in the address, and the price comes from the route on the map, starting from the shop in Jacovce.
+
+**Considered:** (a) keep D-66: a municipality zone with a flat fee, km entered by the Operator after a call; (b) price every address automatically from the road distance through a maps provider.
+
+**Trade-offs:** (b) adds a processor that receives every delivery address, which D-66 avoided. In exchange the Customer sees the price at once and the owner keeps no municipality list. Mapy.com (Seznam.cz, a.s., Czech Republic) keeps the processor in the EU (D-71) and has a free monthly allowance (250 000 credits; a quote uses three calls, 12 credits).
+
+**Decision: (b).**
+- **One service:** Delivery (first day) and Collection (last day) are ordered together, to one address. They cannot be split for now. The data model keeps two legs: the whole price sits on the Delivery leg and the Collection leg carries 0.
+- **Price:** (flat fee, if set) + **one-way** road km × per-km rate. The km are rounded up to a whole km. The owner's values: origin **Májová 103, 956 21 Jacovce**, **1,50 €/km**, no flat fee. All are Tenant settings in S-29. It is paid with the rental fee and is never discounted (D-65).
+- **Maximum distance:** a Tenant setting, empty meaning no limit. It replaces the DeliveryZone. The zone tables stay (expand/contract, D-30) but are no longer read by checkout.
+- **When it cannot be priced** (no Mapy.com key, the address is not found as a street address, beyond the maximum, the provider is down): the Customer ticks „Zavolajte mi". The group completes as an ordinary pickup and the Operator prices the service once after the call. The fee is paid to the driver and attested, as in D-66.
+- **The server prices (D-25):** the quote shows the price, the km and the address the map matched. Checkout prices afresh and never trusts the browser.
+- **Provider terms:** Mapy.com forbids storing or caching API results (§4.6.2), so nothing is cached. The platform stores the Customer's own address and the km the price was computed from, as the record of the price. Confirm with Seznam if that reading is ever questioned.
+- **Gateway:** `server/contexts/logistics-delivery/mapy-gateway.ts` is the one file that calls Mapy.com. The key `NUXT_MAPY_API_KEY` belongs to the Tenant's own Mapy.com project and travels in a header.
+- **Privacy notice:** art. 6 and 11 of `sk.draft.privacy` name Mapy.com. Counsel confirms with the rest of the notice.
+- **Still open:** the delivery time. The client asked for a time, D-66 has morning or afternoon. Morning or afternoon stays until decided.
 
 ## Appendix — Open Questions
 

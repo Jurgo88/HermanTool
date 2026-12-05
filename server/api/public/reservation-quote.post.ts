@@ -5,14 +5,20 @@ import { createCatalogDeps } from '../../utils/catalog-deps'
 import { quoteReservationLines } from '../../utils/reservation-quote'
 import { deliverySettingsOf, getTenantSettings } from '../../utils/tenant-settings'
 import {
+  DeliveryAddressNotFoundError,
+  DeliveryBeyondMaxDistanceError,
+  DeliveryDistanceUnavailableError,
   LogisticsDeliveryError,
-  createPostgresLogisticsDeliveryRepository,
   quoteDeliveryRequests,
+  type DeliveryQuote,
 } from '../../contexts/logistics-delivery'
 import { createMonetaryAmount } from '../../contexts/_shared'
 import { deliveryRequestSchema } from '../../utils/availability-reservation-validation'
 import { addAmounts } from '../../utils/group-charges'
-import { translateLogisticsDeliveryError } from '../../utils/logistics-delivery-deps'
+import {
+  createDeliveryDistanceGateway,
+  translateLogisticsDeliveryError,
+} from '../../utils/logistics-delivery-deps'
 import { getSeededTenantId } from '../../utils/tenant'
 
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/
@@ -48,14 +54,27 @@ export default defineEventHandler(async (event) => {
     // D-65: both prices — on site and online with the Tenant's discount.
     const settings = await getTenantSettings(sql, tenantId)
     const { onlinePaymentDiscountBasisPoints } = settings
-    const quotedDeliveries = await quoteDeliveryRequests(
-      createPostgresLogisticsDeliveryRepository(sql),
-      {
-        tenantId,
+    // D-74: an address the map cannot price does not fail the whole quote:
+    // the rental is priced, and `deliveryProblem` tells the checkout to ask
+    // for another address or a call. The checkout itself still refuses it.
+    let deliveryQuote: DeliveryQuote = { quoted: [], fee: null, distanceKm: null, destinationLabel: null }
+    let deliveryProblem: { code: string; distanceKm?: number; maxDistanceKm?: number } | null = null
+    try {
+      deliveryQuote = await quoteDeliveryRequests({
         settings: deliverySettingsOf(settings),
         requests: deliveries,
-      },
-    )
+        gateway: deliveries.length > 0 ? createDeliveryDistanceGateway(event) : null,
+      })
+    } catch (err) {
+      if (err instanceof DeliveryBeyondMaxDistanceError) {
+        deliveryProblem = { code: err.name, distanceKm: err.distanceKm, maxDistanceKm: err.maxDistanceKm }
+      } else if (err instanceof DeliveryAddressNotFoundError || err instanceof DeliveryDistanceUnavailableError) {
+        deliveryProblem = { code: err.name }
+      } else {
+        throw err
+      }
+    }
+    const quotedDeliveries = deliveryQuote.quoted
     const quote = await quoteReservationLines(
       lines,
       async (assetTypeId) => {
@@ -76,6 +95,13 @@ export default defineEventHandler(async (event) => {
         outsideZone: d.request.outsideZone,
         fee: d.fee,
       })),
+      // D-74: the service's road km and the address the map matched.
+      delivery: {
+        fee: deliveryQuote.fee,
+        distanceKm: deliveryQuote.distanceKm,
+        destinationLabel: deliveryQuote.destinationLabel,
+        problem: deliveryProblem,
+      },
       deliveryFeeTotal,
       onlineTotal: addAmounts(quote.onlineRentalFeeTotal, deliveryFeeTotal),
       onSiteTotal: addAmounts(quote.rentalFeeTotal, deliveryFeeTotal),

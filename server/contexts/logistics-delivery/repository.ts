@@ -21,6 +21,8 @@ export interface NewDelivery {
   municipalityId: number | null
   address: string
   fee: MonetaryAmount | null
+  // D-74: the road km a map-priced leg was priced at.
+  distanceKm?: number | null
 }
 
 export interface LogisticsDeliveryRepository {
@@ -161,10 +163,11 @@ export function createPostgresLogisticsDeliveryRepository(
       const rows = await sql<DeliveryRow[]>`
         insert into deliveries (
           tenant_id, reservation_group_id, leg, time_window, outside_zone, municipality_id,
-          address, fee_cents, fee_currency
+          address, fee_cents, fee_currency, distance_km
         ) values (
           ${tenantId}, ${p.reservationGroupId}, ${p.leg}, ${p.timeWindow}, ${p.outsideZone},
-          ${p.municipalityId}, ${p.address}, ${p.fee?.amount ?? null}, ${p.fee?.currency ?? 'EUR'}
+          ${p.municipalityId}, ${p.address}, ${p.fee?.amount ?? null}, ${p.fee?.currency ?? 'EUR'},
+          ${p.distanceKm ?? null}
         )
         returning *
       `

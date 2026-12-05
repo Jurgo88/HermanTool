@@ -3,7 +3,11 @@
 import { createError, getRouterParam, type H3Event } from 'h3'
 import { useRuntimeConfig } from '#imports'
 import {
+  DeliveryAddressNotFoundError,
   DeliveryAddressRequiredError,
+  DeliveryBeyondMaxDistanceError,
+  DeliveryDistanceUnavailableError,
+  DeliveryServiceIncompleteError,
   DeliveryFeeAlreadyAttestedError,
   DeliveryFeeCorrectionError,
   DeliveryNotFoundError,
@@ -14,13 +18,22 @@ import {
   MunicipalityNameTakenError,
   MunicipalityNotInZoneError,
   OutsideZonePricingError,
+  createMapyDistanceGateway,
   createPostgresLogisticsDeliveryRepository,
+  type DeliveryDistanceGateway,
 } from '../contexts/logistics-delivery'
 import { getSharedDatabaseClient } from './db'
 
 export function createLogisticsDeliveryDeps(event: H3Event) {
   const sql = getSharedDatabaseClient(useRuntimeConfig(event).databaseUrl)
   return { repo: createPostgresLogisticsDeliveryRepository(sql), sql }
+}
+
+// D-74: the maps provider, or null when no key is configured — then the
+// checkout accepts only a call-me request.
+export function createDeliveryDistanceGateway(event: H3Event): DeliveryDistanceGateway | null {
+  const apiKey = useRuntimeConfig(event).mapyApiKey
+  return apiKey ? createMapyDistanceGateway({ apiKey }) : null
 }
 
 export function getPositiveIdParam(event: H3Event, name: string): number {
@@ -36,6 +49,8 @@ export function translateLogisticsDeliveryError(err: unknown): never {
   const reply = (statusCode: number, e: Error) =>
     createError({ statusCode, statusMessage: e.message, data: { code: e.constructor.name } })
   if (err instanceof DeliveryNotFoundError) throw reply(404, err)
+  // D-74: the maps provider did not answer.
+  if (err instanceof DeliveryDistanceUnavailableError) throw reply(503, err)
   if (
     err instanceof DeliveryNotOfferedError ||
     err instanceof DeliveryFeeAlreadyAttestedError ||
@@ -47,6 +62,9 @@ export function translateLogisticsDeliveryError(err: unknown): never {
   if (
     err instanceof MunicipalityNotInZoneError ||
     err instanceof DeliveryAddressRequiredError ||
+    err instanceof DeliveryAddressNotFoundError ||
+    err instanceof DeliveryBeyondMaxDistanceError ||
+    err instanceof DeliveryServiceIncompleteError ||
     err instanceof DuplicateDeliveryLegError ||
     err instanceof OutsideZonePricingError ||
     err instanceof MunicipalityNameRequiredError ||

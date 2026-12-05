@@ -13,6 +13,8 @@ import { createMonetaryAmount, type TenantId } from '../../../../server/contexts
 import {
   attestDeliveryFeePayment,
   priceOutsideZoneDelivery,
+  quoteDeliveryRequests,
+  recordDeliveries,
 } from '../../../../server/contexts/logistics-delivery/delivery'
 import { createPostgresLogisticsDeliveryRepository } from '../../../../server/contexts/logistics-delivery/repository'
 import {
@@ -20,10 +22,16 @@ import {
   DeliveryFeeCorrectionError,
 } from '../../../../server/contexts/logistics-delivery/types'
 import { listScheduledLegs } from '../../../../server/utils/delivery-schedule'
+import { getTenantSettings, setDeliverySettings } from '../../../../server/utils/tenant-settings'
 
 const databaseUrl = process.env.NUXT_DATABASE_URL ?? ''
 
-const settings = { flatFee: createMonetaryAmount(1500), perKmRate: createMonetaryAmount(80) }
+const settings = {
+  flatFee: createMonetaryAmount(1500),
+  perKmRate: createMonetaryAmount(80),
+  originAddress: 'Májová 103, 956 21 Jacovce',
+  maxDistanceKm: null,
+}
 
 describe.skipIf(!databaseUrl)('Delivery fee correction (integration, #237)', () => {
   let sql: postgres.Sql
@@ -233,5 +241,92 @@ describe.skipIf(!databaseUrl)('Delivery fee correction (integration, #237)', () 
         corrected: true,
       },
     })
+  })
+})
+
+// D-74 (#268): migration 20261204120000 — map-priced legs and the settings.
+describe.skipIf(!databaseUrl)('Delivery priced from the map (integration, D-74)', () => {
+  let sql: postgres.Sql
+  let tenantId: TenantId
+  let operatorId: string
+  let groupId: number
+
+  beforeEach(async () => {
+    sql = createDatabaseClient(databaseUrl)
+    await sql`truncate table delivery_fee_payments, deliveries restart identity cascade`
+    await sql`truncate table reservations, reservation_groups, asset_type_day_holds restart identity cascade`
+    const [tenant] = await sql<{ id: string }[]>`select id from tenants order by created_at limit 1`
+    tenantId = tenant!.id as TenantId
+    const [operator] = await sql<{ id: string }[]>`select id from operators order by created_at limit 1`
+    operatorId = operator!.id
+    const [group] = await sql<{ id: number }[]>`
+      insert into reservation_groups (tenant_id) values (${tenantId}) returning id
+    `
+    groupId = group!.id
+  })
+
+  afterEach(async () => {
+    await sql?.end()
+  })
+
+  it('records a map-priced service with its km and no municipality; a leg with neither is refused', async () => {
+    const repo = createPostgresLogisticsDeliveryRepository(sql)
+    const { quoted } = await quoteDeliveryRequests({
+      settings: { ...settings, flatFee: null, perKmRate: createMonetaryAmount(150) },
+      requests: (['delivery', 'collection'] as const).map((leg) => ({
+        leg,
+        timeWindow: 'morning' as const,
+        outsideZone: false,
+        municipalityId: null,
+        address: 'Hlavná 1, Topoľčany',
+      })),
+      gateway: { roadDistance: async () => ({ distanceKm: 12, destinationLabel: 'Hlavná 1, Topoľčany' }) },
+    })
+    const recorded = await recordDeliveries(repo, { tenantId, reservationGroupId: groupId, quoted })
+
+    const rows = await sql<{ leg: string; distance_km: number; fee_cents: number; municipality_id: number | null }[]>`
+      select leg, distance_km, fee_cents, municipality_id from deliveries
+      where reservation_group_id = ${groupId} order by leg desc
+    `
+    expect(rows).toEqual([
+      { leg: 'delivery', distance_km: 12, fee_cents: 1800, municipality_id: null },
+      { leg: 'collection', distance_km: 12, fee_cents: 0, municipality_id: null },
+    ])
+    expect(recorded).toHaveLength(2)
+
+    await sql`delete from deliveries where reservation_group_id = ${groupId}`
+    await expect(sql`
+      insert into deliveries (tenant_id, reservation_group_id, leg, time_window, outside_zone, address)
+      values (${tenantId}, ${groupId}, 'delivery', 'morning', false, 'Hlavná 1')
+    `).rejects.toThrow(/deliveries_zone_has_municipality/)
+  })
+
+  it('stores the origin address and the maximum distance, scoped to the Tenant (FR-33)', async () => {
+    const saved = await setDeliverySettings(sql, {
+      tenantId,
+      flatFeeCents: null,
+      perKmCents: 150,
+      originAddress: '  Májová 103, 956 21 Jacovce ',
+      maxDistanceKm: 40,
+      operatorId,
+    })
+    expect(saved).toMatchObject({
+      deliveryOriginAddress: 'Májová 103, 956 21 Jacovce',
+      deliveryMaxDistanceKm: 40,
+      deliveryPerKmRate: createMonetaryAmount(150),
+      deliveryFlatFee: null,
+    })
+    await expect(
+      setDeliverySettings(sql, {
+        tenantId,
+        flatFeeCents: null,
+        perKmCents: 150,
+        originAddress: 'Májová 103',
+        maxDistanceKm: 0,
+        operatorId,
+      }),
+    ).rejects.toThrow()
+    const other = await getTenantSettings(sql, '22222222-2222-2222-2222-222222222222' as TenantId)
+    expect(other.deliveryOriginAddress).toBeNull()
   })
 })

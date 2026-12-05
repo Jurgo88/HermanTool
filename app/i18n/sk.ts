@@ -274,7 +274,7 @@ export const sk = {
         {
           heading: '6. Adresa pri dovoze a odvoze',
           body: [
-            'Ak si objednáte dovoz alebo odvoz, adresu použijeme len na doručenie a vyzdvihnutie náradia (čl. 6 ods. 1 písm. b) GDPR). Neposielame ju žiadnej mapovej ani inej službe tretej strany.',
+            'Ak si objednáte dovoz a odvoz, adresu použijeme na doručenie a vyzdvihnutie náradia a na výpočet ceny dopravy (čl. 6 ods. 1 písm. b) GDPR). Na výpočet vzdialenosti po ceste ju odošleme mapovej službe Mapy.com spoločnosti Seznam.cz, a. s. (Česká republika), ktorá z nej vypočíta trasu z našej prevádzky. Uložíme si len vašu adresu a vypočítanú vzdialenosť.',
             'Adresu uchovávame spolu s údajmi o rezervácii, teda 3 roky od vyúčtovania prenájmu.',
           ],
         },
@@ -326,7 +326,8 @@ export const sk = {
               'Resend: odosielanie e-mailov,',
               'Netlify: hosting webovej stránky,',
               'Sentry: sledovanie chýb aplikácie, bez osobných údajov, dáta uložené v EÚ,',
-              'Anthropic: odporúčanie náradia podľa článku 8.',
+              'Anthropic: odporúčanie náradia podľa článku 8,',
+              'Seznam.cz (Mapy.com): výpočet vzdialenosti pri dovoze podľa článku 6, so sídlom v EÚ.',
             ],
             'Ak nám to ukladá zákon, poskytneme údaje orgánom verejnej moci, napríklad polícii pri trestnom oznámení o nevrátenom náradí.',
             'Netlify, Resend, Stripe a Anthropic majú sídlo v USA, takže sa k nim vaše údaje môžu dostať mimo EÚ. Prenos je zabezpečený rámcom EÚ – USA na ochranu údajov, ak je sprostredkovateľ v ňom certifikovaný, inak štandardnými zmluvnými doložkami Európskej komisie.',
@@ -380,7 +381,7 @@ export const sk = {
       OnSitePaymentNotExpectedError: 'Táto rezervácia je zaplatená online, na mieste sa nič neplatí.',
       OnSitePaymentCorrectionError: 'Opravu platby sa nepodarilo uložiť. Uveďte dôvod a skúste to znova.',
       // D-66.
-      DeliveryNotOfferedError: 'Dovoz sa neponúka — najprv nastavte paušál a obce v zóne.',
+      DeliveryNotOfferedError: 'Dovoz sa neponúka — najprv nastavte adresu prevádzky a sadzbu za km.',
       OutsideZonePricingError: 'Cenu mimo zóny sa nepodarilo vypočítať. Skontrolujte km a sadzbu za km.',
       DeliveryFeeAlreadyAttestedError:
         'Platba za túto dopravu je už potvrdená. Ak je v nej chyba, použite Opraviť.',
@@ -482,6 +483,14 @@ export const sk = {
       MunicipalityNotInZoneError:
         'Vybraná obec nie je v našej oblasti. Zvoľte „dovoz mimo zóny“ a zavoláme vám.',
       DeliveryAddressRequiredError: 'Doplňte, prosím, adresu pre dovoz alebo odvoz.',
+      // D-74.
+      DeliveryServiceIncompleteError: 'Dovoz a odvoz sa objednávajú spolu, na jednu adresu.',
+      DeliveryAddressNotFoundError:
+        'Adresu sme na mape nenašli. Skontrolujte ju, alebo zvoľte „Zavolajte mi“.',
+      DeliveryBeyondMaxDistanceError:
+        'Na túto adresu dovážame len po telefonickej dohode. Zvoľte „Zavolajte mi“.',
+      DeliveryDistanceUnavailableError:
+        'Cenu dovozu teraz nevieme vypočítať. Skúste to o chvíľu, alebo zvoľte „Zavolajte mi“.',
       // #216.
       MarketingUnsubscribeLinkInvalidError: 'Tento odkaz na odhlásenie neplatí.',
       MarketingConsentVersionMismatchError:
@@ -1216,33 +1225,50 @@ export const sk = {
     empty: 'Žiadne nedostavenia.',
   },
   // S-03 (D-66): Delivery and Collection.
+  // D-74 (#268): Delivery and Collection are one service, priced from the road distance.
   deliveryChoice: {
     heading: 'Dovoz a odvoz',
-    flatFeeNote: 'V našej oblasti {amount} za dovoz a {amount} za odvoz. Mimo nej vám cenu povieme telefonicky.',
-    legs: { delivery: 'Dovoz k vám v prvý deň prenájmu', collection: 'Odvoz od vás v posledný deň prenájmu' },
-    windowLabel: 'Kedy',
+    rateNote: 'Náradie vám privezieme v prvý deň a odvezieme v posledný deň prenájmu za {rate} za kilometer cesty z našej prevádzky ({origin}).',
+    flatFeeNote: 'K tomu paušál {amount}.',
+    maxDistanceNote: 'Dovážame do {km} km.',
+    phoneOnlyNote: 'Náradie vám privezieme v prvý deň a odvezieme v posledný deň prenájmu. Cenu vám povieme telefonicky.',
+    serviceLabel: 'Chcem dovoz a odvoz',
+    addressLabel: 'Adresa (ulica a číslo, obec)',
+    addressHint: 'Cenu vypočítame podľa trasy, keď adresu dopíšete.',
+    callMeHint: 'Cenu dohodneme telefonicky, zaplatíte ju vodičovi.',
+    callMeLabel: 'Zavolajte mi, cenu dohodneme telefonicky',
+    callMeStatus: 'Zavoláme vám a dohodneme cenu. Zaplatíte ju vodičovi.',
+    pricedStatus: '{address}: {km} km od nás. Dovoz a odvoz {amount}.',
+    addressNotFound: 'Adresu sme na mape nenašli. Skontrolujte ulicu, číslo a obec, alebo zvoľte „Zavolajte mi“.',
+    beyondMaxDistance: 'Adresa je {km} km od nás, dovážame do {max} km. Zvoľte „Zavolajte mi“ a dohodneme sa.',
+    distanceUnavailable: 'Cenu dovozu teraz nevieme vypočítať. Skúste to o chvíľu, alebo zvoľte „Zavolajte mi“.',
+    unpricedError: 'Dovoz zatiaľ nemá cenu. Upravte adresu, alebo zvoľte „Zavolajte mi“.',
+    legs: { delivery: 'Dovoz v prvý deň prenájmu', collection: 'Odvoz v posledný deň prenájmu' },
+    windowLabel: 'kedy',
     windows: { morning: 'Dopoludnia', afternoon: 'Popoludní' },
-    outsideZoneLabel: 'Chcem dovoz mimo zóny — zavolajte mi',
-    outsideZoneHint: 'Napíšte obec a adresu. Cenu dohodneme telefonicky, zaplatíte ju vodičovi.',
-    municipalityLabel: 'Obec',
-    municipalityPlaceholder: '— vyberte obec —',
-    streetLabel: 'Ulica a číslo',
-    placeLabel: 'Obec a adresa',
-    incompleteError: 'Doplňte, prosím, adresu pre dovoz alebo odvoz.',
+    incompleteError: 'Doplňte, prosím, adresu pre dovoz a odvoz.',
     feeIncluded: 'Doprava v cene: {amount}. Zľava za platbu online sa na dopravu nevzťahuje.',
     outsideZoneNote:
-      'Dovoz mimo zóny: rezervácia sa dokončí normálne, zavoláme vám a dohodneme cenu. Platí sa vodičovi.',
+      'Dovoz na telefonickú dohodu: rezervácia sa dokončí normálne, zavoláme vám a dohodneme cenu. Platí sa vodičovi.',
   },
   // S-29 (D-66): the Operator's Delivery and Collection surface.
   adminDelivery: {
     title: 'Dovoz a odvoz',
     loadError: 'Údaje o dovoze sa nepodarilo načítať.',
     feesHeading: 'Ceny dopravy',
-    offeredNote: 'Dovoz a odvoz sa zákazníkom ponúka, keď je v zóne aspoň jedna obec.',
-    notOfferedNote: 'Kým nevyplníte paušál, dovoz a odvoz sa zákazníkom neponúka.',
-    flatFeeLabel: 'Paušál za dovoz alebo odvoz (€)',
-    perKmLabel: 'Sadzba za km mimo zóny (€)',
-    saveAction: 'Uložiť ceny',
+    // D-74 (#268): one service, priced from the road distance.
+    offeredNote: 'Dovoz a odvoz sa zákazníkom ponúka. Cena = km cesty z prevádzky × sadzba (+ paušál, ak je vyplnený).',
+    notOfferedNote: 'Kým nevyplníte adresu prevádzky a sadzbu za km, dovoz a odvoz sa zákazníkom neponúka.',
+    mapPricingOffNote:
+      'Výpočet z mapy nie je zapnutý (chýba kľúč Mapy.com). Zákazníci zatiaľ môžu len požiadať o zavolanie.',
+    originLabel: 'Adresa prevádzky',
+    originHint: 'Odtiaľ sa počíta trasa k zákazníkovi.',
+    perKmLabel: 'Sadzba za km (€)',
+    maxDistanceLabel: 'Maximálna vzdialenosť (km)',
+    maxDistanceHint: 'Ďalej len po telefonickej dohode. Prázdne pole = bez obmedzenia.',
+    flatFeeLabel: 'Paušál za dovoz a odvoz (€)',
+    flatFeeHint: 'Nepovinný, pripočíta sa ku km.',
+    saveAction: 'Uložiť',
     zoneHeading: 'Obce v zóne',
     zoneEmpty: 'Zóna je zatiaľ prázdna.',
     municipalityLabel: 'Nová obec',
@@ -1253,8 +1279,10 @@ export const sk = {
     legs: { delivery: 'Dovoz', collection: 'Odvoz' },
     windows: { morning: 'dopoludnia', afternoon: 'popoludní' },
     inZoneFee: 'V zóne, {amount} — zaplatené spolu s nájomným.',
-    outsideUnpriced: 'Mimo zóny — zavolajte zákazníkovi a zadajte km.',
-    outsidePriced: 'Mimo zóny — {km} km, {amount}. Platí sa vodičovi.',
+    mapPricedFee: 'Dovoz a odvoz: {km} km, {amount} — platí sa spolu s nájomným.',
+    includedInService: 'V cene dovozu.',
+    outsideUnpriced: 'Na telefonickú dohodu — zavolajte zákazníkovi a zadajte km.',
+    outsidePriced: 'Na telefonickú dohodu — {km} km, {amount}. Platí sa vodičovi.',
     kmLabel: 'Vzdialenosť (km)',
     priceAction: 'Vypočítať cenu',
     methodLabel: 'Forma platby vodičovi',
