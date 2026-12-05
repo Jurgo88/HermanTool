@@ -1,7 +1,12 @@
 import { z } from 'zod'
 import { getHeader, getRequestIP } from 'h3'
 import { createSuggestLimiter } from '../../utils/address-suggest-limit'
-import { createAddressSuggestGateway } from '../../utils/logistics-delivery-deps'
+import {
+  createAddressSuggestGateway,
+  createLogisticsDeliveryDeps,
+} from '../../utils/logistics-delivery-deps'
+import { getSeededTenantId } from '../../utils/tenant'
+import { getTenantSettings } from '../../utils/tenant-settings'
 
 // S-03 (D-74; #271): address suggestions while the Customer types the
 // Delivery address. A Visitor read; nothing written, nothing cached (the
@@ -29,7 +34,12 @@ export default defineEventHandler(async (event) => {
   }
 
   try {
-    return { suggestions: await gateway.suggestAddresses(parsed.data.q) }
+    // #274: addresses near the shop first, as the price is computed from it.
+    const { sql } = createLogisticsDeliveryDeps(event)
+    const settings = await getTenantSettings(sql, await getSeededTenantId(sql))
+    return {
+      suggestions: await gateway.suggestAddresses(parsed.data.q, settings.deliveryOriginAddress),
+    }
   } catch {
     return { suggestions: [] }
   }

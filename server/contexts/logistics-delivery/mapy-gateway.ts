@@ -71,10 +71,23 @@ export function createMapyDistanceGateway(params: {
     // D-74 (#271): full addresses as the Customer types, for the checkout's
     // address field. Each answer is "name, location", the form the geocoder
     // resolves again when the service is priced.
-    async suggestAddresses(text: string): Promise<string[]> {
-      const query = new URLSearchParams({ query: text.slice(0, 150), lang: 'sk', limit: SUGGESTION_LIMIT })
+    // #274: near the Tenant's origin first (the provider prefers, never
+    // filters). The origin is looked up afresh each time (no caching, §4.6.2);
+    // without it, or when it is not found, Slovakia as a whole is preferred.
+    async suggestAddresses(text: string, origin?: string | null): Promise<string[]> {
+      const query = new URLSearchParams({
+        query: text.slice(0, 150),
+        lang: 'sk',
+        limit: SUGGESTION_LIMIT,
+      })
       query.append('type', 'regional.address')
-      for (const value of SLOVAKIA_BBOX) query.append('preferBBox', value)
+      const near = origin?.trim() ? await geocodeAddress(origin) : null
+      if (near) {
+        query.append('preferNear', String(near.lon))
+        query.append('preferNear', String(near.lat))
+      } else {
+        for (const value of SLOVAKIA_BBOX) query.append('preferBBox', value)
+      }
       const body = (await getJson('/v1/suggest', query)) as { items?: GeocodeItem[] }
       return (body.items ?? [])
         .map((item) => [item.name, item.location].filter(Boolean).join(', '))

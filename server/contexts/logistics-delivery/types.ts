@@ -39,7 +39,8 @@ export interface DeliveryDistanceGateway {
 
 // D-74 (#271): address suggestions while the Customer types.
 export interface AddressSuggestGateway {
-  suggestAddresses(text: string): Promise<string[]>
+  // Prefers addresses near `origin` (the Tenant's shop) when given.
+  suggestAddresses(text: string, origin?: string | null): Promise<string[]>
 }
 
 export interface Delivery {

@@ -21,16 +21,29 @@ function fold(text: string): string | null {
   return out
 }
 
+// Slovak house numbers are often "súpisné/orientačné" (Májová 9/10), while
+// people type the street number alone (Májová 10). This is the same
+// address written with the orientačné číslo only, or null when it has none.
+function withStreetNumberOnly(suggestion: string): string | null {
+  const match = /^(.*?\s)\d+[a-zA-Z]?\/(\d+[a-zA-Z]?)(,.*)?$/.exec(suggestion)
+  return match ? `${match[1]}${match[2]}${match[3] ?? ''}` : null
+}
+
 // The first suggestion that starts with the typed text and is longer than
 // it, or null. The typed part comes back in the suggestion's own spelling,
-// so accepting it also fixes the diacritics.
+// so accepting it also fixes the diacritics. A suggestion matched through
+// its street number alone comes back in that form ("Májová 10, Jacovce"),
+// which the geocoder resolves to the same address when it is priced.
 export function inlineCompletion(typed: string, suggestions: readonly string[]): string | null {
   const typedFolded = fold(typed)
   if (!typedFolded || typedFolded.trim().length === 0) return null
   for (const suggestion of suggestions) {
-    const folded = fold(suggestion)
-    if (folded && folded.length > typedFolded.length && folded.startsWith(typedFolded))
-      return suggestion
+    for (const form of [suggestion, withStreetNumberOnly(suggestion)]) {
+      if (!form) continue
+      const folded = fold(form)
+      if (folded && folded.length > typedFolded.length && folded.startsWith(typedFolded))
+        return form
+    }
   }
   return null
 }
