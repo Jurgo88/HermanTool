@@ -27,6 +27,7 @@ export interface DeliveryOfferView {
   flatFee: MonetaryAmountView | null
   maxDistanceKm: number | null
   originAddress: string | null
+  originPosition?: { lon: number; lat: number } | null
 }
 
 export interface DeliveryQuoteView {
@@ -149,12 +150,16 @@ function onTyping(event: Event) {
     activeIndex.value = -1
     return
   }
+  // #276: complete at once from the suggestions already shown while the
+  // typing still agrees with one of them; fresh ones follow.
+  void completeInline(input, suggestions.value)
+  const position = props.offer.originPosition
   debounce = setTimeout(async () => {
     const mine = ++requestCounter
     try {
       const { suggestions: found } = await $fetch<{ suggestions: string[] }>(
         '/api/public/address-suggestions',
-        { query: { q: text } },
+        { query: position ? { q: text, near: `${position.lon},${position.lat}` } : { q: text } },
       )
       if (mine !== requestCounter) return
       suggestions.value = found
@@ -163,7 +168,7 @@ function onTyping(event: Event) {
     } catch {
       if (mine === requestCounter) suggestions.value = []
     }
-  }, 300)
+  }, 150)
 }
 
 function showOption(index: number) {

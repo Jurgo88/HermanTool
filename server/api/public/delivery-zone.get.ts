@@ -20,5 +20,7 @@ export default defineEventHandler(async (event) => {
     flatFee: offered ? delivery.flatFee : null,
     maxDistanceKm: offered ? delivery.maxDistanceKm : null,
     originAddress: offered ? delivery.originAddress : null,
+    // #276: lets the address suggestions prefer the shop's surroundings.
+    originPosition: offered ? (delivery.originPosition ?? null) : null,
   }
 })

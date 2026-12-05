@@ -193,4 +193,28 @@ describe('DeliveryCollectionChoice (D-74)', () => {
     await flushPromises()
     expect(wrapper.findAll('[role="option"]')).toHaveLength(0)
   })
+
+  it('completes at once from the suggestions in hand while typing on (#276)', async () => {
+    let asked = 0
+    registerEndpoint('/api/public/address-suggestions', () => {
+      asked++
+      return { suggestions: ['Májová 9/10, Jacovce, Slovensko'] }
+    })
+    const wrapper = await mount({ modelValue: service({ address: '' }) })
+    const input = wrapper.find('input[role="combobox"]')
+    const el = input.element as HTMLInputElement
+    el.value = 'Májová'
+    await input.trigger('input')
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    await flushPromises()
+    expect(asked).toBe(1)
+
+    // Typing on in line with a suggestion completes before any new answer.
+    el.value = 'Májová 1'
+    await input.trigger('input')
+    await flushPromises()
+    expect(el.value).toBe('Májová 10, Jacovce, Slovensko')
+    expect(el.value.slice(el.selectionStart!, el.selectionEnd!)).toBe('0, Jacovce, Slovensko')
+    expect(asked).toBe(1)
+  })
 })

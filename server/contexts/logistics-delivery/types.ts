@@ -23,6 +23,14 @@ export interface DeliverySettings {
   perKmRate: MonetaryAmount | null
   originAddress: string | null
   maxDistanceKm: number | null
+  // #276: the origin's coordinates, when known (from OpenStreetMap, never a
+  // stored maps-provider result). Saves locating the origin on each request.
+  originPosition?: GeoPosition | null
+}
+
+export interface GeoPosition {
+  lon: number
+  lat: number
 }
 
 // D-74: the road distance between two addresses, from the maps provider
@@ -34,13 +42,19 @@ export interface RoadDistance {
 }
 
 export interface DeliveryDistanceGateway {
-  roadDistance(origin: string, destination: string): Promise<RoadDistance | null>
+  // `originPosition`, when given, is used instead of locating `origin`.
+  roadDistance(
+    origin: string,
+    destination: string,
+    originPosition?: GeoPosition | null,
+  ): Promise<RoadDistance | null>
 }
 
 // D-74 (#271): address suggestions while the Customer types.
 export interface AddressSuggestGateway {
-  // Prefers addresses near `origin` (the Tenant's shop) when given.
-  suggestAddresses(text: string, origin?: string | null): Promise<string[]>
+  // Prefers addresses near `near` (the Tenant's shop): its coordinates, or
+  // its address to be located first.
+  suggestAddresses(text: string, near?: GeoPosition | string | null): Promise<string[]>
 }
 
 export interface Delivery {

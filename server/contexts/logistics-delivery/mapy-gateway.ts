@@ -10,7 +10,12 @@
 // The provider's terms forbid storing or caching API results (§4.6.2), so
 // nothing here is cached: every quote asks afresh. Error messages never
 // carry the address (Sentry scrubbing is a second line, D-29).
-import type { AddressSuggestGateway, DeliveryDistanceGateway, RoadDistance } from './types'
+import type {
+  AddressSuggestGateway,
+  DeliveryDistanceGateway,
+  GeoPosition,
+  RoadDistance,
+} from './types'
 
 const BASE_URL = 'https://api.mapy.com'
 const DEFAULT_TIMEOUT_MS = 8000
@@ -51,7 +56,7 @@ export function createMapyDistanceGateway(params: {
 
   // The first result that is a full address (street or house number), or
   // null: a municipality or street alone is too vague to price.
-  async function geocodeAddress(text: string, near?: Point): Promise<Point | null> {
+  async function geocodeAddress(text: string, near?: GeoPosition): Promise<Point | null> {
     const query = new URLSearchParams({ query: text.slice(0, 150), lang: 'sk', limit: '1' })
     query.append('type', 'regional.address')
     if (near) {
@@ -74,14 +79,20 @@ export function createMapyDistanceGateway(params: {
     // #274: near the Tenant's origin first (the provider prefers, never
     // filters). The origin is looked up afresh each time (no caching, §4.6.2);
     // without it, or when it is not found, Slovakia as a whole is preferred.
-    async suggestAddresses(text: string, origin?: string | null): Promise<string[]> {
+    async suggestAddresses(text: string, origin?: GeoPosition | string | null): Promise<string[]> {
       const query = new URLSearchParams({
         query: text.slice(0, 150),
         lang: 'sk',
         limit: SUGGESTION_LIMIT,
       })
       query.append('type', 'regional.address')
-      const near = origin?.trim() ? await geocodeAddress(origin) : null
+      // #276: known coordinates cost no call; an address is located first.
+      const near =
+        typeof origin === 'string'
+          ? origin.trim()
+            ? await geocodeAddress(origin)
+            : null
+          : (origin ?? null)
       if (near) {
         query.append('preferNear', String(near.lon))
         query.append('preferNear', String(near.lat))
@@ -94,8 +105,12 @@ export function createMapyDistanceGateway(params: {
         .filter((label) => label.length > 0)
     },
 
-    async roadDistance(origin: string, destination: string): Promise<RoadDistance | null> {
-      const from = await geocodeAddress(origin)
+    async roadDistance(
+      origin: string,
+      destination: string,
+      originPosition?: GeoPosition | null,
+    ): Promise<RoadDistance | null> {
+      const from = originPosition ?? (await geocodeAddress(origin))
       // The Tenant's own address must resolve; if it does not, the setting
       // is wrong and no Customer address can be priced.
       if (!from) throw new Error('Mapy.com did not find the origin address')

@@ -13,7 +13,16 @@ import { getTenantSettings } from '../../utils/tenant-settings'
 // provider's terms forbid it). The Mapy.com key stays on the server.
 // Without a key, or when the provider fails, the answer is an empty list:
 // the Customer can always type the address in full.
-const querySchema = z.object({ q: z.string().trim().min(3).max(150) })
+const querySchema = z.object({
+  q: z.string().trim().min(3).max(150),
+  // #276: the shop's position as /api/public/delivery-zone gave it, so no
+  // settings query is needed. It only steers which addresses come first;
+  // nothing is priced from it.
+  near: z
+    .string()
+    .regex(/^-?\d{1,3}(\.\d+)?,-?\d{1,2}(\.\d+)?$/)
+    .optional(),
+})
 
 const limiter = createSuggestLimiter()
 
@@ -35,11 +44,17 @@ export default defineEventHandler(async (event) => {
 
   try {
     // #274: addresses near the shop first, as the price is computed from it.
-    const { sql } = createLogisticsDeliveryDeps(event)
-    const settings = await getTenantSettings(sql, await getSeededTenantId(sql))
-    return {
-      suggestions: await gateway.suggestAddresses(parsed.data.q, settings.deliveryOriginAddress),
+    let near: { lon: number; lat: number } | string | null = null
+    if (parsed.data.near) {
+      const [lon, lat] = parsed.data.near.split(',').map(Number) as [number, number]
+      if (Math.abs(lon) <= 180 && Math.abs(lat) <= 90) near = { lon, lat }
     }
+    if (!near) {
+      const { sql } = createLogisticsDeliveryDeps(event)
+      const settings = await getTenantSettings(sql, await getSeededTenantId(sql))
+      near = settings.deliveryOriginPosition ?? settings.deliveryOriginAddress
+    }
+    return { suggestions: await gateway.suggestAddresses(parsed.data.q, near) }
   } catch {
     return { suggestions: [] }
   }

@@ -17,6 +17,7 @@ export type {
   DeliveryRequest,
   DeliverySettings,
   DeliveryZoneMunicipality,
+  GeoPosition,
   RoadDistance,
   TimeWindow,
 } from './types'

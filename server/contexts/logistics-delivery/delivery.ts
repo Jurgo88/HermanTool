@@ -124,7 +124,7 @@ export async function quoteDeliveryRequests(params: {
   if (!gateway) throw new DeliveryDistanceUnavailableError()
   let road
   try {
-    road = await gateway.roadDistance(settings.originAddress!.trim(), address)
+    road = await gateway.roadDistance(settings.originAddress!.trim(), address, settings.originPosition)
   } catch {
     throw new DeliveryDistanceUnavailableError()
   }
