@@ -22,6 +22,44 @@ describe('Customer email copy (#189, D-20)', () => {
     expect(confirmation.body).toContain('verzia v1')
   })
 
+  it('shows a map-priced Delivery once, with its km, and the Collection as included (D-74)', () => {
+    const { body } = reservationConfirmationText({
+      customerName: 'Jana Nováková',
+      lines: [{ name: 'Vŕtačka', quantity: 1, period: '5. – 7. 3. 2026' }],
+      depositTotal: '100,00 €',
+      termsVersion: 'v1',
+      accessLinkUrl: 'https://example.test/r',
+      onSiteRentalFee: '48,00 €',
+      deliveries: [
+        {
+          leg: 'delivery',
+          timeWindow: 'morning',
+          place: 'Hlavná 1, Topoľčany',
+          fee: '18,00 €',
+          outsideZone: false,
+          distanceKm: 12,
+          included: false,
+        },
+        {
+          leg: 'collection',
+          timeWindow: 'afternoon',
+          place: 'Hlavná 1, Topoľčany',
+          fee: '0,00 €',
+          outsideZone: false,
+          distanceKm: 12,
+          included: true,
+        },
+      ],
+    })
+    expect(body).toContain(
+      'Dovoz v prvý deň prenájmu, dopoludnia: Hlavná 1, Topoľčany (dovoz a odvoz 18,00 €, 12 km od nás)',
+    )
+    expect(body).toContain(
+      'Odvoz v posledný deň prenájmu, popoludní: Hlavná 1, Topoľčany (v cene dovozu)',
+    )
+    expect(body).not.toContain('(0,00 €)')
+  })
+
   it('says the deposit is paid in cash even when the total is unknown', () => {
     const text = reservationConfirmationText({
       customerName: 'A',
@@ -47,12 +85,20 @@ describe('Customer email copy (#189, D-20)', () => {
   })
 
   it('says the Reservation starts tomorrow in the pickup reminder (D-68)', () => {
-    expect(pickupReminderText({ customerName: 'A', assetTypeName: 'Píla', period: 'x' }).body).toContain('zajtra')
+    expect(
+      pickupReminderText({ customerName: 'A', assetTypeName: 'Píla', period: 'x' }).body,
+    ).toContain('zajtra')
   })
 
   it('names the tool in each reminder', () => {
-    expect(pickupReminderText({ customerName: 'A', assetTypeName: 'Píla', period: 'x' }).body).toContain('Píla')
-    expect(returnReminderText({ customerName: 'A', assetTypeName: 'Píla', dueDay: 'x' }).body).toContain('Píla')
-    expect(overdueReminderText({ customerName: 'A', assetTypeName: 'Píla', dueDay: 'x' }).body).toContain('Píla')
+    expect(
+      pickupReminderText({ customerName: 'A', assetTypeName: 'Píla', period: 'x' }).body,
+    ).toContain('Píla')
+    expect(
+      returnReminderText({ customerName: 'A', assetTypeName: 'Píla', dueDay: 'x' }).body,
+    ).toContain('Píla')
+    expect(
+      overdueReminderText({ customerName: 'A', assetTypeName: 'Píla', dueDay: 'x' }).body,
+    ).toContain('Píla')
   })
 })

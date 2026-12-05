@@ -110,6 +110,8 @@ export async function dispatchReservationConfirmation(
       place: string
       fee: MonetaryAmount | null
       outsideZone: boolean
+      // D-74: the road km a map-priced service was priced at.
+      distanceKm?: number | null
     }[]
   },
 ): Promise<NotificationDispatch | null> {
@@ -125,7 +127,12 @@ export async function dispatchReservationConfirmation(
     termsVersion: params.termsVersion,
     accessLinkUrl,
     onSiteRentalFee: params.onSiteRentalFee ? formatMoney(params.onSiteRentalFee) : null,
-    deliveries: params.deliveries?.map((d) => ({ ...d, fee: d.fee ? formatMoney(d.fee) : null })),
+    deliveries: params.deliveries?.map((d) => ({
+      ...d,
+      fee: d.fee ? formatMoney(d.fee) : null,
+      // D-74: the Collection leg of a service carries 0 — it is included.
+      included: !d.outsideZone && d.fee !== null && d.fee.amount === 0,
+    })),
   })
   return sendAndRecord(deps, { tenantId, customerId, kind: 'confirmation', referenceId: reservationGroupId, to, subject, body })
 }

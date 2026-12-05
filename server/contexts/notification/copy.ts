@@ -47,6 +47,9 @@ export function reservationConfirmationText(params: {
     place: string
     fee: string | null
     outsideZone: boolean
+    // D-74: road km of a map-priced service; true on the leg included in it.
+    distanceKm?: number | null
+    included?: boolean
   }[]
 }): EmailText {
   const lines = params.lines
@@ -63,7 +66,11 @@ export function reservationConfirmationText(params: {
     const when = d.timeWindow === 'morning' ? 'dopoludnia' : 'popoludní'
     const price = d.outsideZone
       ? 'cenu vám oznámime telefonicky a zaplatíte ju vodičovi'
-      : `${d.fee ?? ''}`
+      : d.included
+        ? 'v cene dovozu'
+        : d.distanceKm != null
+          ? `dovoz a odvoz ${d.fee ?? ''}, ${d.distanceKm} km od nás`
+          : `${d.fee ?? ''}`
     return `- ${what}, ${when}: ${d.place} (${price})`
   })
   const logistics = deliveries.length

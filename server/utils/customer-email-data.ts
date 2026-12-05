@@ -32,6 +32,7 @@ export async function deliveryLinesForEmail(
         : d.address,
     fee: d.fee,
     outsideZone: d.outsideZone,
+    distanceKm: d.distanceKm,
   }))
 }
 
