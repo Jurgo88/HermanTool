@@ -7,7 +7,13 @@
 // the fee) and its fee attested when the driver is paid — both PIN-gated.
 // Days, fees and totals all come from the server.
 import { sk } from '~/i18n/sk'
-import { formatDateTime, formatDay, formatMoney, type MonetaryAmountView } from '~/utils/format'
+import {
+  formatClockTime,
+  formatDateTime,
+  formatDay,
+  formatMoney,
+  type MonetaryAmountView,
+} from '~/utils/format'
 import { getErrorCode } from '~/utils/error-code'
 import { phoneHref } from '~/utils/phone'
 
@@ -29,6 +35,8 @@ interface LegView {
   leg: 'delivery' | 'collection'
   day: string
   timeWindow: 'morning' | 'afternoon'
+  // D-75: null on legs recorded before D-75 (half-day only).
+  requestedTime: string | null
   outsideZone: boolean
   municipality: string | null
   address: string
@@ -267,7 +275,14 @@ const correctionValid = (id: number) => kmValid(id) && correctionReason.value.tr
         <li v-for="leg in legs" :key="leg.deliveryId" class="delivery-admin__leg">
           <p class="delivery-admin__leg-head">
             <strong>{{ formatDay(leg.day) }}</strong>
-            · {{ sk.adminDelivery.windows[leg.timeWindow] }} · {{ sk.adminDelivery.legs[leg.leg] }}
+            ·
+            <template v-if="leg.requestedTime">
+              {{
+                sk.adminDelivery.requestedTime.replace('{time}', formatClockTime(leg.requestedTime))
+              }}
+            </template>
+            <template v-else>{{ sk.adminDelivery.windows[leg.timeWindow] }}</template>
+            · {{ sk.adminDelivery.legs[leg.leg] }}
           </p>
           <p>
             {{ leg.address }}<template v-if="leg.municipality">, {{ leg.municipality }}</template>

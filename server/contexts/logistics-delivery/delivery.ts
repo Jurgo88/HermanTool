@@ -26,6 +26,8 @@ import {
   DeliveryBeyondMaxDistanceError,
   DeliveryDistanceUnavailableError,
   DeliveryServiceIncompleteError,
+  DeliveryTimeNotOfferedError,
+  DeliveryTimeRequiredError,
   DeliveryFeeAlreadyAttestedError,
   DeliveryFeeCorrectionError,
   DeliveryNotFoundError,
@@ -42,11 +44,41 @@ import {
   type DeliveryFeePaymentMethod,
   type DeliveryRequest,
   type DeliverySettings,
+  type RequestedTime,
+  type TimeWindow,
   type DeliveryZoneMunicipality,
 } from './types'
 
 const MAX_ADDRESS_LENGTH = 300
 export const MAX_DISTANCE_KM = 1000
+
+// D-75: the times a Customer may ask for, 08:00 to 17:00 in 30-minute
+// steps, the same for Delivery and Collection. The owner's decision of
+// 6 Dec 2026; it is not the opening hours (OQ #33 stays open).
+const FIRST_DELIVERY_MINUTE = 8 * 60
+const LAST_DELIVERY_MINUTE = 17 * 60
+const DELIVERY_TIME_STEP_MINUTES = 30
+export const DELIVERY_TIMES: readonly RequestedTime[] = Array.from(
+  { length: (LAST_DELIVERY_MINUTE - FIRST_DELIVERY_MINUTE) / DELIVERY_TIME_STEP_MINUTES + 1 },
+  (_, i) => {
+    const minute = FIRST_DELIVERY_MINUTE + i * DELIVERY_TIME_STEP_MINUTES
+    return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
+  },
+)
+
+// D-75: the half-day a requested time falls in, kept beside the time for
+// the legs recorded before D-75 (D-30 expand).
+export function timeWindowOf(time: RequestedTime): TimeWindow {
+  return time < '12:00' ? 'morning' : 'afternoon'
+}
+
+// D-75: a checkout refuses a leg without a requested time. Runs BEFORE
+// anything is held, like quoteDeliveryRequests.
+export function assertDeliveryTimesChosen(requests: DeliveryRequest[]): void {
+  for (const request of requests) {
+    if (request.requestedTime === null) throw new DeliveryTimeRequiredError(request.leg)
+  }
+}
 
 // D-74: offered once the Tenant has set the per-km rate and the origin.
 export function isDeliveryOffered(settings: DeliverySettings): boolean {
@@ -101,6 +133,9 @@ export async function quoteDeliveryRequests(params: {
   for (const request of requests) {
     if (legs.has(request.leg)) throw new DuplicateDeliveryLegError(request.leg)
     legs.add(request.leg)
+    if (request.requestedTime !== null && !DELIVERY_TIMES.includes(request.requestedTime)) {
+      throw new DeliveryTimeNotOfferedError(request.requestedTime)
+    }
   }
   const address = requests[0]!.address.trim()
   if (!address || address.length > MAX_ADDRESS_LENGTH) throw new DeliveryAddressRequiredError()
@@ -155,13 +190,16 @@ export async function recordDeliveries(
     quoted: QuotedDelivery[]
   },
 ): Promise<Delivery[]> {
+  assertDeliveryTimesChosen(params.quoted.map((q) => q.request))
   const recorded: Delivery[] = []
   for (const { request, fee, distanceKm } of params.quoted) {
+    const requestedTime = request.requestedTime!
     recorded.push(
       await repo.insertDelivery(params.tenantId, {
         reservationGroupId: params.reservationGroupId,
         leg: request.leg,
-        timeWindow: request.timeWindow,
+        timeWindow: timeWindowOf(requestedTime),
+        requestedTime,
         outsideZone: request.outsideZone,
         municipalityId: request.municipalityId,
         address: request.address,

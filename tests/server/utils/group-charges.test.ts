@@ -26,6 +26,7 @@ const leg = (patch: Partial<Delivery>): Delivery => ({
   reservationGroupId: 1,
   leg: 'delivery',
   timeWindow: 'morning',
+  requestedTime: '09:00',
   outsideZone: false,
   municipalityId: 1,
   address: 'Hlavná 1',

@@ -19,6 +19,7 @@ import {
 import { MARKETING_CONSENT_TEXT_VERSION } from '#shared/marketing-consent'
 import {
   LogisticsDeliveryError,
+  assertDeliveryTimesChosen,
   createPostgresLogisticsDeliveryRepository,
   quoteDeliveryRequests,
   recordDeliveries,
@@ -74,6 +75,8 @@ export default defineEventHandler(async (event) => {
     // BEFORE anything is held, afresh here (D-25: a quoted price the
     // browser saw is never trusted).
     const logistics = createPostgresLogisticsDeliveryRepository(availability.sql)
+    // D-75: each leg names its requested time.
+    assertDeliveryTimesChosen(body.deliveries)
     const { quoted: quotedDeliveries } = await quoteDeliveryRequests({
       settings: deliverySettingsOf(await getTenantSettings(availability.sql, tenantId)),
       requests: body.deliveries,

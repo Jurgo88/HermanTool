@@ -60,6 +60,44 @@ describe('Customer email copy (#189, D-20)', () => {
     expect(body).not.toContain('(0,00 €)')
   })
 
+  it('names the requested time of each leg and says the driver confirms it (D-75)', () => {
+    const { body } = reservationConfirmationText({
+      customerName: 'Jana Nováková',
+      lines: [{ name: 'Vŕtačka', quantity: 1, period: '5. – 7. 3. 2026' }],
+      depositTotal: '100,00 €',
+      termsVersion: 'v1',
+      accessLinkUrl: 'https://example.test/r',
+      deliveries: [
+        {
+          leg: 'delivery',
+          timeWindow: 'morning',
+          requestedTime: '9:30',
+          place: 'Hlavná 1, Topoľčany',
+          fee: '18,00 €',
+          outsideZone: false,
+          distanceKm: 12,
+          included: false,
+        },
+        {
+          leg: 'collection',
+          timeWindow: 'afternoon',
+          requestedTime: '14:00',
+          place: 'Hlavná 1, Topoľčany',
+          fee: '0,00 €',
+          outsideZone: false,
+          distanceKm: 12,
+          included: true,
+        },
+      ],
+    })
+    expect(body).toContain('Dovoz v prvý deň prenájmu, o 9:30: Hlavná 1, Topoľčany')
+    expect(body).toContain(
+      'Odvoz v posledný deň prenájmu, o 14:00: Hlavná 1, Topoľčany (v cene dovozu)',
+    )
+    expect(body).toContain('Je to vami požadovaný čas, vodič vám ho potvrdí telefonicky.')
+    expect(body).not.toContain('dopoludnia')
+  })
+
   it('says the deposit is paid in cash even when the total is unknown', () => {
     const text = reservationConfirmationText({
       customerName: 'A',

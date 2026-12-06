@@ -21,10 +21,15 @@ const customerDetailsSchema = z.object({
   phone: z.string(),
 })
 
-// D-66: one leg of Delivery/Collection as the Customer asks for it.
+// D-66: one leg of Delivery/Collection as the Customer asks for it. D-75:
+// the requested time "HH:MM"; null while still being chosen (a quote prices
+// the address only). Which times are offered is the domain's check.
 export const deliveryRequestSchema = z.object({
   leg: z.enum(['delivery', 'collection']),
-  timeWindow: z.enum(['morning', 'afternoon']),
+  requestedTime: z
+    .string()
+    .regex(/^\d{2}:\d{2}$/)
+    .nullable(),
   outsideZone: z.boolean(),
   municipalityId: z.number().int().positive().nullable(),
   address: z.string().max(300),

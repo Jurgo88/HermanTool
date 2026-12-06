@@ -84,6 +84,7 @@ const deliveryOffer = ref<DeliveryOfferView>({
   maxDistanceKm: null,
   originAddress: null,
   originPosition: null,
+  deliveryTimes: [],
 })
 const deliveryRequests = ref<DeliveryRequestView[]>([])
 const completeDeliveryRequests = computed(() =>
@@ -91,6 +92,10 @@ const completeDeliveryRequests = computed(() =>
 )
 const deliveryIncomplete = computed(
   () => completeDeliveryRequests.value.length !== deliveryRequests.value.length,
+)
+// D-75: each leg needs its requested time before the reservation is sent.
+const deliveryTimeMissing = computed(() =>
+  deliveryRequests.value.some((r) => r.requestedTime === null),
 )
 // D-74: an address the map could not price must be changed, or turned
 // into a call-me request, before the reservation can be sent.
@@ -100,6 +105,8 @@ const deliveryUnpriced = computed(
     !completeDeliveryRequests.value[0]!.outsideZone &&
     !!quote.value?.delivery?.problem,
 )
+// The payment is step 4 when Delivery is offered as step 3.
+const paymentStep = computed(() => (deliveryOffer.value.offered ? 4 : 3))
 const anyOutsideZone = computed(() => deliveryRequests.value.some((r) => r.outsideZone))
 
 onMounted(async () => {
@@ -131,7 +138,7 @@ async function loadQuote() {
 
 watch(draftLines, loadQuote, { immediate: true, deep: true })
 // D-74: the price depends on the address and on call-me only. Changing the
-// morning/afternoon choice must not ask the map again (each price costs
+// requested time (D-75) must not ask the map again (each price costs
 // Mapy.com credits).
 const deliveryPriceKey = computed(() =>
   completeDeliveryRequests.value
@@ -260,6 +267,10 @@ async function pay() {
   }
   if (deliveryIncomplete.value) {
     error.value = sk.deliveryChoice.incompleteError
+    return
+  }
+  if (deliveryTimeMissing.value) {
+    error.value = sk.deliveryChoice.timeIncompleteError
     return
   }
   if (deliveryUnpriced.value) {
@@ -480,16 +491,17 @@ async function pay() {
         </AppField>
       </section>
 
-      <!-- Wide screens: the payment and the button stay in view beside the
-        tools and the details. A phone keeps one column (display: contents). -->
-      <div class="checkout__side">
-      <section class="checkout__section" aria-labelledby="checkout-payment">
-        <h2 id="checkout-payment" class="checkout__heading">
-          <span class="checkout__step" aria-hidden="true">3</span>{{ sk.checkout.paymentHeading }}
+      <!-- D-74, D-75 (#282): Delivery and Collection, its own step so the
+        service is seen before the payment, not tucked inside it. -->
+      <section
+        v-if="deliveryOffer.offered"
+        class="checkout__section"
+        aria-labelledby="checkout-delivery"
+      >
+        <h2 id="checkout-delivery" class="checkout__heading">
+          <span class="checkout__step" aria-hidden="true">3</span>{{ sk.deliveryChoice.heading }}
+          <span class="checkout__optional">{{ sk.deliveryChoice.optionalMark }}</span>
         </h2>
-
-        <!-- D-07/FR-21: two separate sums. The card pays the rental only; the
-          deposit is cash at the counter and is as prominent as the card sum. -->
         <DeliveryCollectionChoice
           v-model="deliveryRequests"
           :offer="deliveryOffer"
@@ -497,6 +509,19 @@ async function pay() {
           :disabled="paying"
           :show-errors="attempted"
         />
+      </section>
+
+      <!-- Wide screens: the payment and the button stay in view beside the
+        tools and the details. A phone keeps one column (display: contents). -->
+      <div class="checkout__side">
+      <section class="checkout__section" aria-labelledby="checkout-payment">
+        <h2 id="checkout-payment" class="checkout__heading">
+          <span class="checkout__step" aria-hidden="true">{{ paymentStep }}</span>
+          {{ sk.checkout.paymentHeading }}
+        </h2>
+
+        <!-- D-07/FR-21: two separate sums. The card pays the rental only; the
+          deposit is cash at the counter and is as prominent as the card sum. -->
         <p
           v-if="quote?.deliveryFeeTotal && quote.deliveryFeeTotal.amount > 0"
           class="checkout__note"
@@ -738,6 +763,13 @@ async function pay() {
   align-items: center;
   gap: var(--ht-space-2);
   margin: 0;
+}
+
+.checkout__optional {
+  margin-inline-start: auto;
+  color: var(--ht-ink-muted);
+  font-size: var(--ht-text-2);
+  font-weight: 400;
 }
 
 .checkout__step {
@@ -1043,7 +1075,7 @@ async function pay() {
 
   .checkout__side {
     grid-column: 2;
-    grid-row: 1 / span 2;
+    grid-row: 1 / span 3;
     position: sticky;
     top: var(--ht-space-4);
     display: flex;

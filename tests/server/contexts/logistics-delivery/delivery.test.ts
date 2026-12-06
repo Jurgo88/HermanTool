@@ -4,6 +4,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createMonetaryAmount, type TenantId } from '../../../../server/contexts/_shared'
 import {
+  DELIVERY_TIMES,
+  assertDeliveryTimesChosen,
   attestDeliveryFeePayment,
   currentDeliveryFeePayment,
   inZoneFeeTotal,
@@ -12,6 +14,7 @@ import {
   priceOutsideZoneDelivery,
   quoteDeliveryRequests,
   recordDeliveries,
+  timeWindowOf,
 } from '../../../../server/contexts/logistics-delivery/delivery'
 import type { LogisticsDeliveryRepository } from '../../../../server/contexts/logistics-delivery/repository'
 import {
@@ -24,6 +27,8 @@ import {
   DeliveryNotFoundError,
   DeliveryNotOfferedError,
   DeliveryServiceIncompleteError,
+  DeliveryTimeNotOfferedError,
+  DeliveryTimeRequiredError,
   DuplicateDeliveryLegError,
   OutsideZonePricingError,
   type Delivery,
@@ -136,7 +141,7 @@ let repo: LogisticsDeliveryRepository
 const service = (patch: Partial<DeliveryRequest> = {}): DeliveryRequest[] =>
   (['delivery', 'collection'] as const).map((leg) => ({
     leg,
-    timeWindow: 'morning',
+    requestedTime: leg === 'delivery' ? '09:30' : '14:00',
     outsideZone: false,
     municipalityId: null,
     address: 'Hlavná 1, Topoľčany',
@@ -247,6 +252,52 @@ describe('quoteDeliveryRequests (D-74)', () => {
     expect(
       await quoteDeliveryRequests({ settings: { ...settings, perKmRate: null }, requests: [], gateway }),
     ).toMatchObject({ quoted: [], fee: null })
+  })
+})
+
+describe('requested time (D-75, #282)', () => {
+  it('offers 08:00 to 17:00 in 30-minute steps', () => {
+    expect(DELIVERY_TIMES[0]).toBe('08:00')
+    expect(DELIVERY_TIMES.at(-1)).toBe('17:00')
+    expect(DELIVERY_TIMES).toHaveLength(19)
+    expect(DELIVERY_TIMES).toContain('12:30')
+  })
+
+  it('derives the half-day from the time: before 12:00 is morning', () => {
+    expect(timeWindowOf('08:00')).toBe('morning')
+    expect(timeWindowOf('11:30')).toBe('morning')
+    expect(timeWindowOf('12:00')).toBe('afternoon')
+    expect(timeWindowOf('17:00')).toBe('afternoon')
+  })
+
+  it('refuses a time that is not offered', async () => {
+    for (const time of ['07:30', '17:30', '09:15', '9:30']) {
+      await expect(
+        quoteDeliveryRequests({ settings, requests: service({ requestedTime: time }), gateway }),
+      ).rejects.toThrow(DeliveryTimeNotOfferedError)
+    }
+  })
+
+  it('prices a service whose times are still being chosen; a checkout refuses it', async () => {
+    const choosing = service({ requestedTime: null })
+    await expect(quoteDeliveryRequests({ settings, requests: choosing, gateway })).resolves.toMatchObject({
+      distanceKm: 12,
+    })
+    expect(() => assertDeliveryTimesChosen(choosing)).toThrow(DeliveryTimeRequiredError)
+    expect(() => assertDeliveryTimesChosen(service())).not.toThrow()
+    const { quoted } = await quoteDeliveryRequests({ settings, requests: choosing, gateway })
+    await expect(recordDeliveries(repo, { tenantId: tenantA, reservationGroupId: 3, quoted })).rejects.toThrow(
+      DeliveryTimeRequiredError,
+    )
+  })
+
+  it('records each leg with its requested time and the derived half-day', async () => {
+    const { quoted } = await quoteDeliveryRequests({ settings, requests: service(), gateway })
+    const recorded = await recordDeliveries(repo, { tenantId: tenantA, reservationGroupId: 3, quoted })
+    expect(recorded.map((d) => [d.leg, d.requestedTime, d.timeWindow])).toEqual([
+      ['delivery', '09:30', 'morning'],
+      ['collection', '14:00', 'afternoon'],
+    ])
   })
 })
 

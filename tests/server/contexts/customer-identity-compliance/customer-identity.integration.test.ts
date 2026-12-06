@@ -377,6 +377,7 @@ describe.skipIf(!databaseUrl)('Customer Identity & Compliance migration (integra
         reservationGroupId,
         leg: 'delivery',
         timeWindow: 'morning',
+        requestedTime: '09:30',
         outsideZone: true,
         municipalityId: null,
         address: 'Hlavná 1, Senec',

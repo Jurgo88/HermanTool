@@ -8,6 +8,8 @@ import {
   DeliveryBeyondMaxDistanceError,
   DeliveryDistanceUnavailableError,
   DeliveryServiceIncompleteError,
+  DeliveryTimeNotOfferedError,
+  DeliveryTimeRequiredError,
   DeliveryFeeAlreadyAttestedError,
   DeliveryFeeCorrectionError,
   DeliveryNotFoundError,
@@ -72,6 +74,8 @@ export function translateLogisticsDeliveryError(err: unknown): never {
     err instanceof DeliveryAddressNotFoundError ||
     err instanceof DeliveryBeyondMaxDistanceError ||
     err instanceof DeliveryServiceIncompleteError ||
+    err instanceof DeliveryTimeRequiredError ||
+    err instanceof DeliveryTimeNotOfferedError ||
     err instanceof DuplicateDeliveryLegError ||
     err instanceof OutsideZonePricingError ||
     err instanceof MunicipalityNameRequiredError ||

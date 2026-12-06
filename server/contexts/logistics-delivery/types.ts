@@ -5,8 +5,15 @@ import type { MonetaryAmount, TenantId } from '../_shared'
 // day of its RentalPeriod; Collection fetches them back on the last day.
 export type DeliveryLeg = 'delivery' | 'collection'
 
-// The Customer picks a half-day; the exact time is agreed by phone.
+// The half-day a leg falls in. D-75: derived by the server from the
+// requested time (before 12:00 = morning); kept for the legs recorded before
+// D-75 and until a contract step drops it (D-30).
 export type TimeWindow = 'morning' | 'afternoon'
+
+// D-75: the time the Customer asks for, "HH:MM", one of DELIVERY_TIMES
+// (./delivery.ts). A requested time: the Operator confirms it by phone and
+// may agree another.
+export type RequestedTime = string
 
 export interface DeliveryZoneMunicipality {
   id: number
@@ -63,6 +70,8 @@ export interface Delivery {
   reservationGroupId: number
   leg: DeliveryLeg
   timeWindow: TimeWindow
+  // D-75: null on legs recorded before D-75 (they carry the half-day only).
+  requestedTime: RequestedTime | null
   outsideZone: boolean
   municipalityId: number | null
   address: string
@@ -73,10 +82,12 @@ export interface Delivery {
   pricedAt: Date | null
 }
 
-// What the Customer asks for at checkout, per leg.
+// What the Customer asks for at checkout, per leg. D-75: the time may be
+// missing while the Customer is still choosing (a quote prices the address
+// only); a checkout refuses a leg without one.
 export interface DeliveryRequest {
   leg: DeliveryLeg
-  timeWindow: TimeWindow
+  requestedTime: RequestedTime | null
   outsideZone: boolean
   municipalityId: number | null
   address: string
@@ -123,6 +134,20 @@ export class DeliveryNotOfferedError extends LogisticsDeliveryError {
 export class DeliveryServiceIncompleteError extends LogisticsDeliveryError {
   constructor() {
     super('Delivery and Collection are one service: request both legs, to the same address.')
+  }
+}
+
+// D-75: every leg of a checkout names its requested time.
+export class DeliveryTimeRequiredError extends LogisticsDeliveryError {
+  constructor(leg: DeliveryLeg) {
+    super(`The ${leg} needs a requested time.`)
+  }
+}
+
+// D-75: a requested time outside DELIVERY_TIMES (08:00–17:00, 30-minute steps).
+export class DeliveryTimeNotOfferedError extends LogisticsDeliveryError {
+  constructor(time: string) {
+    super(`${time} is not a time Delivery and Collection are offered at.`)
   }
 }
 

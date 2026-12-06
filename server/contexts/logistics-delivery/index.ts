@@ -18,6 +18,7 @@ export type {
   DeliverySettings,
   DeliveryZoneMunicipality,
   GeoPosition,
+  RequestedTime,
   RoadDistance,
   TimeWindow,
 } from './types'
@@ -27,6 +28,8 @@ export {
   DeliveryBeyondMaxDistanceError,
   DeliveryDistanceUnavailableError,
   DeliveryServiceIncompleteError,
+  DeliveryTimeNotOfferedError,
+  DeliveryTimeRequiredError,
   DeliveryFeeAlreadyAttestedError,
   DeliveryFeeCorrectionError,
   DeliveryNotFoundError,
@@ -43,8 +46,10 @@ export { createPostgresLogisticsDeliveryRepository } from './repository'
 export { createMapyDistanceGateway } from './mapy-gateway'
 export type { DeliveryQuote, QuotedDelivery } from './delivery'
 export {
+  DELIVERY_TIMES,
   MAX_DISTANCE_KM,
   addZoneMunicipality,
+  assertDeliveryTimesChosen,
   attestDeliveryFeePayment,
   currentDeliveryFeePayment,
   inZoneFeeTotal,
@@ -54,4 +59,5 @@ export {
   quoteDeliveryRequests,
   recordDeliveries,
   removeZoneMunicipality,
+  timeWindowOf,
 } from './delivery'

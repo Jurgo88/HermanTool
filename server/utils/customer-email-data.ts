@@ -26,6 +26,7 @@ export async function deliveryLinesForEmail(
   return deliveries.map((d) => ({
     leg: d.leg,
     timeWindow: d.timeWindow,
+    requestedTime: d.requestedTime,
     place:
       d.municipalityId !== null && names.has(d.municipalityId)
         ? `${d.address}, ${names.get(d.municipalityId)}`

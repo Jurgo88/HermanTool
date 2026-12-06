@@ -41,6 +41,9 @@ NORMATIVE. Read it before implementing anything non-trivial.
 - Part 4 §16.10 — Delivery and Collection as one service priced from the
   road distance via Mapy.com (one-way km × rate, max distance) (D-74,
   supersedes D-66's zone and "no maps provider"); NUXT_MAPY_API_KEY
+- Part 4 §16.11 — the Customer picks a requested time for Delivery and
+  Collection, 08:00–17:00 in 30-minute steps, confirmed by phone (D-75);
+  `time_window` derived and kept until a contract step
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)

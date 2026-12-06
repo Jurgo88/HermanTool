@@ -10,6 +10,7 @@ import {
   type DeliveryFeePaymentMethod,
   type DeliveryLeg,
   type DeliveryZoneMunicipality,
+  type RequestedTime,
   type TimeWindow,
 } from './types'
 
@@ -17,6 +18,8 @@ export interface NewDelivery {
   reservationGroupId: number
   leg: DeliveryLeg
   timeWindow: TimeWindow
+  // D-75: the requested time, "HH:MM".
+  requestedTime: RequestedTime
   outsideZone: boolean
   municipalityId: number | null
   address: string
@@ -70,6 +73,7 @@ interface DeliveryRow {
   reservation_group_id: number
   leg: DeliveryLeg
   time_window: TimeWindow
+  requested_time: string | null
   outside_zone: boolean
   municipality_id: number | null
   address: string
@@ -86,6 +90,7 @@ const mapDelivery = (row: DeliveryRow): Delivery => ({
   reservationGroupId: row.reservation_group_id,
   leg: row.leg,
   timeWindow: row.time_window,
+  requestedTime: row.requested_time,
   outsideZone: row.outside_zone,
   municipalityId: row.municipality_id,
   address: row.address,
@@ -162,10 +167,11 @@ export function createPostgresLogisticsDeliveryRepository(
     async insertDelivery(tenantId, p) {
       const rows = await sql<DeliveryRow[]>`
         insert into deliveries (
-          tenant_id, reservation_group_id, leg, time_window, outside_zone, municipality_id,
-          address, fee_cents, fee_currency, distance_km
+          tenant_id, reservation_group_id, leg, time_window, requested_time, outside_zone,
+          municipality_id, address, fee_cents, fee_currency, distance_km
         ) values (
-          ${tenantId}, ${p.reservationGroupId}, ${p.leg}, ${p.timeWindow}, ${p.outsideZone},
+          ${tenantId}, ${p.reservationGroupId}, ${p.leg}, ${p.timeWindow}, ${p.requestedTime},
+          ${p.outsideZone},
           ${p.municipalityId}, ${p.address}, ${p.fee?.amount ?? null}, ${p.fee?.currency ?? 'EUR'},
           ${p.distanceKm ?? null}
         )
