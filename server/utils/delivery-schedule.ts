@@ -21,6 +21,9 @@ export interface ScheduledLeg {
   leg: DeliveryLeg
   day: string
   timeWindow: TimeWindow
+  // #285: false while the group waits for the Customer's confirmation (or
+  // payment); it holds the days only until its pending window lapses.
+  confirmed: boolean
   // D-75: null on legs recorded before D-75.
   requestedTime: string | null
   outsideZone: boolean
@@ -55,6 +58,7 @@ export async function listScheduledLegs(
       leg: DeliveryLeg
       day: Date
       time_window: TimeWindow
+      confirmed: boolean
       requested_time: string | null
       outside_zone: boolean
       municipality: string | null
@@ -74,7 +78,8 @@ export async function listScheduledLegs(
     }[]
   >`
     with spans as (
-      select r.reservation_group_id, min(r.start_day) as first_day, max(r.end_day) as last_day
+      select r.reservation_group_id, min(r.start_day) as first_day, max(r.end_day) as last_day,
+        bool_or(r.state = 'confirmed') as confirmed
       from reservations r
       where r.tenant_id = ${params.tenantId}
         and (r.state = 'confirmed' or (r.state = 'pending' and r.pending_expires_at > now()))
@@ -82,7 +87,7 @@ export async function listScheduledLegs(
     )
     select d.id, d.reservation_group_id, d.leg,
       case when d.leg = 'delivery' then s.first_day else s.last_day end as day,
-      d.time_window, d.requested_time, d.outside_zone, m.name as municipality, d.address,
+      d.time_window, s.confirmed, d.requested_time, d.outside_zone, m.name as municipality, d.address,
       d.fee_cents, d.fee_currency, d.distance_km,
       exists (select 1 from delivery_fee_payments p where p.tenant_id = d.tenant_id and p.delivery_id = d.id) as fee_attested,
       cur.id as payment_id, cur.amount_cents as payment_amount_cents,
@@ -114,6 +119,7 @@ export async function listScheduledLegs(
     leg: r.leg,
     day: formatDay(r.day),
     timeWindow: r.time_window,
+    confirmed: r.confirmed,
     requestedTime: r.requested_time,
     outsideZone: r.outside_zone,
     municipality: r.municipality,
