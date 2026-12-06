@@ -21,6 +21,8 @@ export interface ScheduledLeg {
   leg: DeliveryLeg
   day: string
   timeWindow: TimeWindow
+  // D-75: null on legs recorded before D-75.
+  requestedTime: string | null
   outsideZone: boolean
   municipality: string | null
   address: string
@@ -53,6 +55,7 @@ export async function listScheduledLegs(
       leg: DeliveryLeg
       day: Date
       time_window: TimeWindow
+      requested_time: string | null
       outside_zone: boolean
       municipality: string | null
       address: string
@@ -79,7 +82,7 @@ export async function listScheduledLegs(
     )
     select d.id, d.reservation_group_id, d.leg,
       case when d.leg = 'delivery' then s.first_day else s.last_day end as day,
-      d.time_window, d.outside_zone, m.name as municipality, d.address,
+      d.time_window, d.requested_time, d.outside_zone, m.name as municipality, d.address,
       d.fee_cents, d.fee_currency, d.distance_km,
       exists (select 1 from delivery_fee_payments p where p.tenant_id = d.tenant_id and p.delivery_id = d.id) as fee_attested,
       cur.id as payment_id, cur.amount_cents as payment_amount_cents,
@@ -103,7 +106,7 @@ export async function listScheduledLegs(
     where d.tenant_id = ${params.tenantId}
       and (case when d.leg = 'delivery' then s.first_day else s.last_day end)
         between ${params.fromDay}::date and ${params.toDay}::date
-    order by day, d.time_window, d.id
+    order by day, d.time_window, d.requested_time nulls first, d.id
   `
   return rows.map((r) => ({
     deliveryId: r.id,
@@ -111,6 +114,7 @@ export async function listScheduledLegs(
     leg: r.leg,
     day: formatDay(r.day),
     timeWindow: r.time_window,
+    requestedTime: r.requested_time,
     outsideZone: r.outside_zone,
     municipality: r.municipality,
     address: r.address,

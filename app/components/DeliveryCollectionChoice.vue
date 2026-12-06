@@ -6,15 +6,18 @@
   be called. This component computes no fee and no distance; it only shapes
   the request (D-25). The address is committed on change (blur or Enter),
   so each keystroke does not ask the map for a price. While typing, the
-  server suggests full addresses (#271), debounced, from 3 characters. -->
+  server suggests full addresses (#271), debounced, from 3 characters.
+  D-75 (#282): each leg asks for a requested time from the server's list
+  (08:00–17:00, 30-minute steps); the Operator confirms it by phone. -->
 <script setup lang="ts">
 import { sk } from '~/i18n/sk'
-import { formatMoney, type MonetaryAmountView } from '~/utils/format'
+import { formatClockTime, formatMoney, type MonetaryAmountView } from '~/utils/format'
 import { inlineCompletion } from '~/utils/address-completion'
 
 export interface DeliveryRequestView {
   leg: 'delivery' | 'collection'
-  timeWindow: 'morning' | 'afternoon'
+  // D-75: "HH:MM" from the offer's deliveryTimes; null until chosen.
+  requestedTime: string | null
   outsideZone: boolean
   municipalityId: number | null
   address: string
@@ -28,6 +31,8 @@ export interface DeliveryOfferView {
   maxDistanceKm: number | null
   originAddress: string | null
   originPosition?: { lon: number; lat: number } | null
+  // D-75: the requested times offered, from the server.
+  deliveryTimes?: string[]
 }
 
 export interface DeliveryQuoteView {
@@ -58,7 +63,7 @@ function toggle(on: boolean) {
     on
       ? legs.map((leg) => ({
           leg,
-          timeWindow: 'morning' as const,
+          requestedTime: null,
           // Without map pricing the only way is a call (D-74).
           outsideZone: !props.offer.mapPricing,
           municipalityId: null,
@@ -76,15 +81,16 @@ function updateService(patch: Partial<Pick<DeliveryRequestView, 'address' | 'out
   )
 }
 
-function updateWindow(
-  leg: DeliveryRequestView['leg'],
-  timeWindow: DeliveryRequestView['timeWindow'],
-) {
+function updateTime(leg: DeliveryRequestView['leg'], value: string) {
+  const requestedTime = value === '' ? null : value
   emit(
     'update:modelValue',
-    props.modelValue.map((r) => (r.leg === leg ? { ...r, timeWindow } : r)),
+    props.modelValue.map((r) => (r.leg === leg ? { ...r, requestedTime } : r)),
   )
 }
+
+const deliveryTimes = computed(() => props.offer.deliveryTimes ?? [])
+const timeFieldId = useId()
 
 // What the field shows. Kept apart from the committed address, so a
 // re-render (suggestions arriving) never puts back the last committed value
@@ -256,20 +262,35 @@ const status = computed(() => {
 </script>
 
 <template>
-  <section v-if="offer.offered" class="delivery-choice" aria-labelledby="delivery-choice-heading">
-    <h3 id="delivery-choice-heading" class="delivery-choice__heading">
-      {{ sk.deliveryChoice.heading }}
-    </h3>
-    <p class="delivery-choice__note">{{ termsNote }}</p>
-
-    <label class="delivery-choice__toggle">
+  <!-- The page gives the heading (checkout step 3); the section is named by it. -->
+  <section v-if="offer.offered" class="delivery-choice" :aria-label="sk.deliveryChoice.heading">
+    <label class="delivery-choice__tile" :class="{ 'delivery-choice__tile--chosen': chosen }">
       <input
+        class="delivery-choice__tile-input"
         type="checkbox"
         :checked="chosen"
         :disabled="disabled"
         @change="toggle(($event.target as HTMLInputElement).checked)"
       />
-      <span>{{ sk.deliveryChoice.serviceLabel }}</span>
+      <span class="delivery-choice__tile-icon" aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M3 6h11v10H3z" />
+          <path d="M14 9h4l3 3v4h-7" />
+          <circle cx="7" cy="17.5" r="1.8" />
+          <circle cx="17" cy="17.5" r="1.8" />
+        </svg>
+      </span>
+      <span class="delivery-choice__tile-text">
+        <span class="delivery-choice__tile-title">{{ sk.deliveryChoice.serviceLabel }}</span>
+        <span class="delivery-choice__tile-lead">{{ termsNote }}</span>
+      </span>
     </label>
 
     <fieldset v-if="chosen" class="delivery-choice__details" :disabled="disabled">
@@ -342,24 +363,37 @@ const status = computed(() => {
         <span>{{ sk.deliveryChoice.callMeLabel }}</span>
       </label>
 
-      <div v-for="leg in legs" :key="leg" class="delivery-choice__leg">
-        <span class="delivery-choice__leg-label">{{ sk.deliveryChoice.legs[leg] }}</span>
-        <div
-          class="delivery-choice__windows"
-          role="radiogroup"
-          :aria-label="`${sk.deliveryChoice.legs[leg]}: ${sk.deliveryChoice.windowLabel}`"
-        >
-          <label v-for="window in ['morning', 'afternoon'] as const" :key="window">
-            <input
-              type="radio"
-              :name="`delivery-window-${leg}`"
-              :checked="requestOf(leg)?.timeWindow === window"
-              @change="updateWindow(leg, window)"
-            />
-            {{ sk.deliveryChoice.windows[window] }}
+      <div class="delivery-choice__legs">
+        <div v-for="leg in legs" :key="leg" class="delivery-choice__leg">
+          <label :for="`${timeFieldId}-${leg}`" class="delivery-choice__leg-label">
+            {{ sk.deliveryChoice.legs[leg] }}
           </label>
+          <span class="delivery-choice__leg-when">{{ sk.deliveryChoice.legDays[leg] }}</span>
+          <select
+            :id="`${timeFieldId}-${leg}`"
+            class="delivery-choice__time"
+            :class="{
+              'delivery-choice__time--missing': showErrors && !requestOf(leg)?.requestedTime,
+            }"
+            :value="requestOf(leg)?.requestedTime ?? ''"
+            :aria-invalid="showErrors && !requestOf(leg)?.requestedTime ? 'true' : undefined"
+            @change="updateTime(leg, ($event.target as HTMLSelectElement).value)"
+          >
+            <option value="" disabled>{{ sk.deliveryChoice.timePlaceholder }}</option>
+            <option v-for="time in deliveryTimes" :key="time" :value="time">
+              {{ formatClockTime(time) }}
+            </option>
+          </select>
+          <p
+            v-if="showErrors && !requestOf(leg)?.requestedTime"
+            class="delivery-choice__status delivery-choice__status--problem"
+            role="alert"
+          >
+            {{ sk.deliveryChoice.timeRequiredError }}
+          </p>
         </div>
       </div>
+      <p class="delivery-choice__note">{{ sk.deliveryChoice.timeNote }}</p>
     </fieldset>
   </section>
 </template>
@@ -371,25 +405,118 @@ const status = computed(() => {
   gap: var(--ht-space-3);
 }
 
-.delivery-choice__heading {
-  margin: 0;
-  font-size: var(--ht-text-3);
-}
-
 .delivery-choice__note {
   margin: 0;
   color: var(--ht-ink-muted);
   font-size: var(--ht-text-2);
 }
 
-.delivery-choice__leg {
+.delivery-choice__tile {
+  display: flex;
+  align-items: center;
+  gap: var(--ht-space-3);
+  padding: var(--ht-space-3) var(--ht-space-4);
+  border: 2px solid var(--ht-line);
+  border-radius: var(--ht-radius-card);
+  background: var(--ht-surface);
+  cursor: pointer;
+  transition:
+    background-color var(--ht-motion),
+    border-color var(--ht-motion);
+}
+
+@media (hover: hover) {
+  .delivery-choice__tile:hover {
+    border-color: var(--ht-brand);
+  }
+}
+
+.delivery-choice__tile--chosen {
+  border-color: var(--ht-brand);
+  background: var(--ht-brand-tint);
+}
+
+.delivery-choice__tile:focus-within {
+  outline: 3px solid var(--ht-signal-deep);
+  outline-offset: 2px;
+}
+
+.delivery-choice__tile-input {
+  flex: none;
+  width: var(--ht-space-5);
+  height: var(--ht-space-5);
+  margin: 0;
+  accent-color: var(--ht-brand);
+}
+
+.delivery-choice__tile-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--ht-hit-min);
+  height: var(--ht-hit-min);
+  border-radius: var(--ht-radius-tile);
+  background: var(--ht-surface-sunk);
+  color: var(--ht-brand);
+}
+
+.delivery-choice__tile-icon svg {
+  width: var(--ht-space-6);
+  height: var(--ht-space-6);
+}
+
+.delivery-choice__tile--chosen .delivery-choice__tile-icon {
+  background: var(--ht-surface);
+}
+
+.delivery-choice__tile-text {
   display: flex;
   flex-direction: column;
   gap: var(--ht-space-1);
 }
 
+.delivery-choice__tile-title {
+  font-weight: 700;
+  font-size: var(--ht-text-3);
+}
+
+.delivery-choice__tile-lead {
+  color: var(--ht-ink-muted);
+  font-size: var(--ht-text-2);
+}
+
+.delivery-choice__legs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--ht-space-3);
+}
+
+.delivery-choice__leg {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ht-space-1);
+  padding: var(--ht-space-3);
+  border-radius: var(--ht-radius-tile);
+  background: var(--ht-surface-sunk);
+}
+
 .delivery-choice__leg-label {
-  font-weight: 600;
+  font-weight: 700;
+}
+
+.delivery-choice__leg-when {
+  color: var(--ht-ink-muted);
+  font-size: var(--ht-text-2);
+}
+
+.delivery-choice__time {
+  min-height: var(--ht-hit-min);
+  margin-top: var(--ht-space-1);
+}
+
+.delivery-choice__time--missing {
+  border-color: var(--ht-danger);
 }
 
 .delivery-choice__toggle {
@@ -458,17 +585,5 @@ const status = computed(() => {
 
 .delivery-choice__status--problem {
   color: var(--ht-danger);
-}
-
-.delivery-choice__windows {
-  display: flex;
-  gap: var(--ht-space-4);
-}
-
-.delivery-choice__windows label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ht-space-1);
-  min-height: var(--ht-hit-min);
 }
 </style>

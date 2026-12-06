@@ -44,6 +44,9 @@ export function reservationConfirmationText(params: {
   deliveries?: {
     leg: 'delivery' | 'collection'
     timeWindow: 'morning' | 'afternoon'
+    // D-75: the requested time, formatted ("9:30"); null on legs recorded
+    // before it.
+    requestedTime?: string | null
     place: string
     fee: string | null
     outsideZone: boolean
@@ -63,7 +66,11 @@ export function reservationConfirmationText(params: {
     : ''
   const deliveries = (params.deliveries ?? []).map((d) => {
     const what = d.leg === 'delivery' ? 'Dovoz v prvý deň prenájmu' : 'Odvoz v posledný deň prenájmu'
-    const when = d.timeWindow === 'morning' ? 'dopoludnia' : 'popoludní'
+    const when = d.requestedTime
+      ? `o ${d.requestedTime}`
+      : d.timeWindow === 'morning'
+        ? 'dopoludnia'
+        : 'popoludní'
     const price = d.outsideZone
       ? 'cenu vám oznámime telefonicky a zaplatíte ju vodičovi'
       : d.included
@@ -74,7 +81,11 @@ export function reservationConfirmationText(params: {
     return `- ${what}, ${when}: ${d.place} (${price})`
   })
   const logistics = deliveries.length
-    ? `\n${deliveries.join('\n')}\nPresný čas vám dohodne vodič telefonicky. Doklad totožnosti si pripravte aj pri dovoze.\n`
+    ? `\n${deliveries.join('\n')}\n${
+        params.deliveries!.some((d) => d.requestedTime)
+          ? 'Je to vami požadovaný čas, vodič vám ho potvrdí telefonicky.'
+          : 'Presný čas vám dohodne vodič telefonicky.'
+      } Doklad totožnosti si pripravte aj pri dovoze.\n`
     : ''
 
   return {

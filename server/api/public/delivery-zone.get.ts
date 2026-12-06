@@ -1,4 +1,4 @@
-import { isDeliveryOffered } from '../../contexts/logistics-delivery'
+import { DELIVERY_TIMES, isDeliveryOffered } from '../../contexts/logistics-delivery'
 import { createLogisticsDeliveryDeps } from '../../utils/logistics-delivery-deps'
 import { getSeededTenantId } from '../../utils/tenant'
 import { deliverySettingsOf, getTenantSettings } from '../../utils/tenant-settings'
@@ -22,5 +22,7 @@ export default defineEventHandler(async (event) => {
     originAddress: offered ? delivery.originAddress : null,
     // #276: lets the address suggestions prefer the shop's surroundings.
     originPosition: offered ? (delivery.originPosition ?? null) : null,
+    // D-75: the requested times the Customer picks from; the page computes none.
+    deliveryTimes: offered ? DELIVERY_TIMES : [],
   }
 })

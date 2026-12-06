@@ -106,6 +106,12 @@ export function formatTime(isoTimestamp: string | Date): string {
   return new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit', timeZone: TIME_ZONE }).format(instant)
 }
 
+// D-75: a requested clock time "09:30" as Slovak writes it, "9:30". A wall
+// time with no day and no zone: nothing is converted.
+export function formatClockTime(time: string): string {
+  return time.replace(/^0(\d)/, '$1')
+}
+
 // S-25 (D-63): a ratio such as utilisation, 0.425 → "42,5 %".
 export function formatPercent(ratio: number): string {
   return new Intl.NumberFormat(LOCALE, {

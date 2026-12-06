@@ -31,7 +31,7 @@
 // money are formatted here through the one formatting module (D-51,
 // shared/format.ts); the words themselves are in ./copy.ts.
 import type { MonetaryAmount, TenantId } from '../_shared'
-import { formatDay, formatDayRange, formatMoney } from '#shared/format'
+import { formatClockTime, formatDay, formatDayRange, formatMoney } from '#shared/format'
 import type { NotificationGateway } from './resend-gateway'
 import type { NotificationRepository } from './repository'
 import type { NotificationDispatch } from './types'
@@ -107,6 +107,8 @@ export async function dispatchReservationConfirmation(
     deliveries?: {
       leg: 'delivery' | 'collection'
       timeWindow: 'morning' | 'afternoon'
+      // D-75: the requested time "HH:MM"; null on legs recorded before it.
+      requestedTime?: string | null
       place: string
       fee: MonetaryAmount | null
       outsideZone: boolean
@@ -129,6 +131,7 @@ export async function dispatchReservationConfirmation(
     onSiteRentalFee: params.onSiteRentalFee ? formatMoney(params.onSiteRentalFee) : null,
     deliveries: params.deliveries?.map((d) => ({
       ...d,
+      requestedTime: d.requestedTime ? formatClockTime(d.requestedTime) : null,
       fee: d.fee ? formatMoney(d.fee) : null,
       // D-74: the Collection leg of a service carries 0 — it is included.
       included: !d.outsideZone && d.fee !== null && d.fee.amount === 0,

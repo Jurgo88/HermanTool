@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  formatClockTime,
   formatCount,
   formatPercent,
   formatDay,
@@ -111,6 +112,15 @@ describe('formatMonth / formatDayOfMonth (S-02, D-51)', () => {
   it('gives the day number without leading zero', () => {
     expect(formatDayOfMonth('2026-10-05')).toBe('5')
     expect(formatDayOfMonth('2026-10-31')).toBe('31')
+  })
+})
+
+describe('formatClockTime (D-75)', () => {
+  it('drops the leading zero of the hour, as Slovak writes it', () => {
+    expect(formatClockTime('09:30')).toBe('9:30')
+    expect(formatClockTime('08:00')).toBe('8:00')
+    expect(formatClockTime('14:00')).toBe('14:00')
+    expect(formatClockTime('10:30')).toBe('10:30')
   })
 })
 

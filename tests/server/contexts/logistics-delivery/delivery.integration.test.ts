@@ -275,7 +275,7 @@ describe.skipIf(!databaseUrl)('Delivery priced from the map (integration, D-74)'
       settings: { ...settings, flatFee: null, perKmRate: createMonetaryAmount(150) },
       requests: (['delivery', 'collection'] as const).map((leg) => ({
         leg,
-        timeWindow: 'morning' as const,
+        requestedTime: '09:30',
         outsideZone: false,
         municipalityId: null,
         address: 'Hlavná 1, Topoľčany',
@@ -284,13 +284,37 @@ describe.skipIf(!databaseUrl)('Delivery priced from the map (integration, D-74)'
     })
     const recorded = await recordDeliveries(repo, { tenantId, reservationGroupId: groupId, quoted })
 
-    const rows = await sql<{ leg: string; distance_km: number; fee_cents: number; municipality_id: number | null }[]>`
-      select leg, distance_km, fee_cents, municipality_id from deliveries
+    const rows = await sql<
+      {
+        leg: string
+        distance_km: number
+        fee_cents: number
+        municipality_id: number | null
+        requested_time: string
+        time_window: string
+      }[]
+    >`
+      select leg, distance_km, fee_cents, municipality_id, requested_time, time_window from deliveries
       where reservation_group_id = ${groupId} order by leg desc
     `
+    // D-75: the requested time is stored, the half-day derived beside it.
     expect(rows).toEqual([
-      { leg: 'delivery', distance_km: 12, fee_cents: 1800, municipality_id: null },
-      { leg: 'collection', distance_km: 12, fee_cents: 0, municipality_id: null },
+      {
+        leg: 'delivery',
+        distance_km: 12,
+        fee_cents: 1800,
+        municipality_id: null,
+        requested_time: '09:30',
+        time_window: 'morning',
+      },
+      {
+        leg: 'collection',
+        distance_km: 12,
+        fee_cents: 0,
+        municipality_id: null,
+        requested_time: '09:30',
+        time_window: 'morning',
+      },
     ])
     expect(recorded).toHaveLength(2)
 

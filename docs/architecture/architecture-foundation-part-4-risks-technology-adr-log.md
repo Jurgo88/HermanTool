@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -350,6 +350,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-72** | **Declaring an Asset lost re-anchors its Customer's retention clock to 3 years after the declaration. ConditionReport photos and the Delivery address are erased with the Customer, on the Customer's deadline.** | P4 §16.8 | accepted — owner decision 4 Dec 2026; built (#262) |
 | **D-73** | **The pilot launches without online payment: every Reservation is paid on site (D-65). Stripe stays built behind a switch, `NUXT_PUBLIC_ONLINE_PAYMENT_ENABLED`, off by default and enforced by the server.** | P4 §16.9 | accepted — owner decision 4 Dec 2026 |
 | **D-74** | **Delivery and Collection are one service, priced from the road distance: (flat fee, if set) + one-way road km from the Tenant's origin × per-km rate, computed by Mapy.com at checkout. A Tenant-set maximum distance replaces the municipality zone. Beyond it, or when the price cannot be computed, the Customer asks to be called (D-66's outside-zone path, priced once per service).** | P4 §16.10 | accepted — owner decision 4 Dec 2026; supersedes D-66's zone pricing and "no maps provider"; built (#268) |
+| **D-75** | **The Customer picks a requested time for Delivery and for Collection: 08:00–17:00 in 30-minute steps, the same list for both legs. The Operator confirms it by phone and may agree another. The half-day (`time_window`) is derived from the time and kept for older legs.** | P4 §16.11 | accepted — owner decision 6 Dec 2026; closes D-74's open delivery time; built (#282) |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -994,7 +995,22 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 - **Provider terms:** Mapy.com forbids storing or caching API results (§4.6.2), so nothing is cached. The platform stores the Customer's own address and the km the price was computed from, as the record of the price. Confirm with Seznam if that reading is ever questioned.
 - **Gateway:** `server/contexts/logistics-delivery/mapy-gateway.ts` is the one file that calls Mapy.com. The key `NUXT_MAPY_API_KEY` belongs to the Tenant's own Mapy.com project and travels in a header.
 - **Privacy notice:** art. 6 and 11 of `sk.draft.privacy` name Mapy.com. Counsel confirms with the rest of the notice.
-- **Still open:** the delivery time. The client asked for a time, D-66 has morning or afternoon. Morning or afternoon stays until decided.
+- ~~**Still open:** the delivery time. The client asked for a time, D-66 has morning or afternoon. Morning or afternoon stays until decided.~~ — decided by D-75 (§16.11).
+
+## 16.11 The requested delivery time (6 December 2026)
+
+### D-75 — A requested time per leg, on 30-minute steps
+
+**Decided by the owner on 6 December 2026** (#282): the Customer sets an exact time for Delivery and for Collection, in half-hour steps, and the choice is made more visible at checkout.
+
+**Considered:** (a) keep morning or afternoon; (b) a binding time slot with daily capacity; (c) a requested time the Operator confirms by phone.
+
+**Decision: (c).**
+- **Times:** 08:00 to 17:00 in 30-minute steps (19 times), the same for Delivery (first RentalDay) and Collection (last RentalDay). The list is `DELIVERY_TIMES` in `server/contexts/logistics-delivery/delivery.ts` and reaches S-03 through `/api/public/delivery-zone`; the page computes no time. These are not the opening hours: OQ #33 stays open.
+- **Requested, not binding:** the Customer reads „požadovaný čas", the confirmation e-mail says the driver confirms it by phone, and S-29 shows it as requested. No daily capacity, as in D-66.
+- **The server decides (D-25):** a time outside the list is refused (`DeliveryTimeNotOfferedError`). A quote prices the address alone, so a time may still be missing there; a checkout refuses a leg without one (`DeliveryTimeRequiredError`), before anything is held.
+- **Data (D-30, expand):** `deliveries.requested_time` ("HH:MM", null for legs recorded before D-75). `time_window` stays and is derived by the server (before 12:00 = morning), so older legs and any reader of the half-day keep working. A later contract step may drop it.
+- **S-03:** Delivery and Collection become their own checkout step, a prominent tile with the terms, then the address and price, then the time per leg.
 
 ## Appendix — Open Questions
 

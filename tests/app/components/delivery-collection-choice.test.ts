@@ -17,12 +17,13 @@ const offer: DeliveryOfferView = {
   flatFee: null,
   maxDistanceKm: 40,
   originAddress: 'Májová 103, 956 21 Jacovce',
+  deliveryTimes: ['08:00', '08:30', '09:00', '09:30'],
 }
 
 const service = (patch: Partial<DeliveryRequestView> = {}): DeliveryRequestView[] =>
   (['delivery', 'collection'] as const).map((leg) => ({
     leg,
-    timeWindow: 'morning',
+    requestedTime: null,
     outsideZone: false,
     municipalityId: null,
     address: 'Hlavná 1, Topoľčany',
@@ -54,6 +55,48 @@ describe('DeliveryCollectionChoice (D-74)', () => {
     expect(lastEmitted(wrapper).map((r) => [r.leg, r.outsideZone])).toEqual([
       ['delivery', false],
       ['collection', false],
+    ])
+  })
+
+  it('starts both legs with no time chosen (D-75)', async () => {
+    const wrapper = await mount({})
+    await wrapper.find('input[type="checkbox"]').setValue(true)
+    expect(lastEmitted(wrapper).map((r) => r.requestedTime)).toEqual([null, null])
+  })
+
+  it('offers the server times per leg and sets only that leg (D-75)', async () => {
+    const wrapper = await mount({ modelValue: service() })
+    const selects = wrapper.findAll('select')
+    expect(selects).toHaveLength(2)
+    // The placeholder, then the server's times, written the Slovak way.
+    expect(selects[0]!.findAll('option').map((o) => o.text())).toEqual([
+      sk.deliveryChoice.timePlaceholder,
+      '8:00',
+      '8:30',
+      '9:00',
+      '9:30',
+    ])
+    await selects[1]!.setValue('09:00')
+    expect(lastEmitted(wrapper).map((r) => [r.leg, r.requestedTime])).toEqual([
+      ['delivery', null],
+      ['collection', '09:00'],
+    ])
+    expect(wrapper.text()).toContain(sk.deliveryChoice.timeNote)
+  })
+
+  it('asks for a missing time once errors are shown (D-75)', async () => {
+    const wrapper = await mountSuspended(DeliveryCollectionChoice, {
+      props: {
+        offer,
+        modelValue: service().map((r) =>
+          r.leg === 'delivery' ? { ...r, requestedTime: '08:30' } : r,
+        ),
+        quoted: null,
+        showErrors: true,
+      },
+    })
+    expect(wrapper.findAll('[role="alert"]').map((a) => a.text())).toEqual([
+      sk.deliveryChoice.timeRequiredError,
     ])
   })
 

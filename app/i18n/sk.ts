@@ -487,6 +487,9 @@ export const sk = {
       DeliveryAddressRequiredError: 'Doplňte, prosím, adresu pre dovoz alebo odvoz.',
       // D-74.
       DeliveryServiceIncompleteError: 'Dovoz a odvoz sa objednávajú spolu, na jednu adresu.',
+      // D-75.
+      DeliveryTimeRequiredError: 'Vyberte, prosím, čas dovozu aj odvozu.',
+      DeliveryTimeNotOfferedError: 'Zvolený čas dovozu alebo odvozu neponúkame. Vyberte iný.',
       DeliveryAddressNotFoundError:
         'Adresu sme na mape nenašli. Skontrolujte ju, alebo zvoľte „Zavolajte mi“.',
       DeliveryBeyondMaxDistanceError:
@@ -1232,13 +1235,14 @@ export const sk = {
   // D-74 (#268): Delivery and Collection are one service, priced from the road distance.
   deliveryChoice: {
     heading: 'Dovoz a odvoz',
+    optionalMark: 'nepovinné',
     rateNote: 'Náradie vám privezieme v prvý deň a odvezieme v posledný deň prenájmu za {rate} za kilometer cesty z našej prevádzky ({origin}).',
     flatFeeNote: 'K tomu paušál {amount}.',
     maxDistanceNote: 'Dovážame do {km} km.',
     phoneOnlyNote: 'Náradie vám privezieme v prvý deň a odvezieme v posledný deň prenájmu. Cenu vám povieme telefonicky.',
     phoneConfirmNote: 'Vzdialenosť a cenu vám potvrdíme telefonicky.',
     suggestionsLabel: 'Návrhy adries',
-    serviceLabel: 'Chcem dovoz a odvoz',
+    serviceLabel: 'Dovoz a odvoz až k vám',
     addressLabel: 'Adresa (ulica a číslo, obec)',
     addressHint: 'Cenu vypočítame podľa trasy, keď adresu dopíšete.',
     callMeHint: 'Cenu dohodneme telefonicky, zaplatíte ju vodičovi.',
@@ -1249,9 +1253,13 @@ export const sk = {
     beyondMaxDistance: 'Adresa je {km} km od nás, dovážame do {max} km. Zvoľte „Zavolajte mi“ a dohodneme sa.',
     distanceUnavailable: 'Cenu dovozu teraz nevieme vypočítať. Skúste to o chvíľu, alebo zvoľte „Zavolajte mi“.',
     unpricedError: 'Dovoz zatiaľ nemá cenu. Upravte adresu, alebo zvoľte „Zavolajte mi“.',
-    legs: { delivery: 'Dovoz v prvý deň prenájmu', collection: 'Odvoz v posledný deň prenájmu' },
-    windowLabel: 'kedy',
-    windows: { morning: 'Dopoludnia', afternoon: 'Popoludní' },
+    legs: { delivery: 'Čas dovozu', collection: 'Čas odvozu' },
+    legDays: { delivery: 'v prvý deň prenájmu', collection: 'v posledný deň prenájmu' },
+    // D-75 (#282).
+    timePlaceholder: 'Vyberte čas',
+    timeRequiredError: 'Vyberte, prosím, čas.',
+    timeNote: 'Ide o požadovaný čas, presne vám ho potvrdíme telefonicky.',
+    timeIncompleteError: 'Vyberte, prosím, čas dovozu aj odvozu.',
     incompleteError: 'Doplňte, prosím, adresu pre dovoz a odvoz.',
     feeIncluded: 'Doprava v cene: {amount}. Zľava za platbu online sa na dopravu nevzťahuje.',
     outsideZoneNote:
@@ -1284,6 +1292,8 @@ export const sk = {
     scheduleEmpty: 'Na najbližšie dva týždne nie je naplánovaný žiadny dovoz ani odvoz.',
     legs: { delivery: 'Dovoz', collection: 'Odvoz' },
     windows: { morning: 'dopoludnia', afternoon: 'popoludní' },
+    // D-75: the Customer's requested time, to confirm by phone.
+    requestedTime: 'o {time} (požadovaný)',
     inZoneFee: 'V zóne, {amount} — zaplatené spolu s nájomným.',
     mapPricedFee: 'Dovoz a odvoz: {km} km, {amount} — platí sa spolu s nájomným.',
     includedInService: 'V cene dovozu.',
