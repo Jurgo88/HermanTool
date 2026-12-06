@@ -1,14 +1,16 @@
 <script setup lang="ts">
 // S-02 AssetType detail (FR-02, FR-03, D-55, D-57, D-58, W1; issue #157).
 // A Visitor sees the D-55 content, day rate and deposit with equal weight
-// (FR-02), a month calendar of derived levels and the Accessories. The
-// period is picked first day, then last day. Before anything enters the
-// draft, the exact period is checked on the server for the principal and
-// every chosen Accessory at the chosen quantity. The calendar is advisory
+// (FR-02), a month calendar of derived levels and the Accessories. One
+// click picks a one-day period, a click on a later day its last day (#281).
+// Before anything enters the draft, the exact period is checked on the
+// server for the principal and every chosen Accessory at the chosen
+// quantity. The calendar is advisory
 // and D-33's hold at checkout remains the authority. Terms are accepted
 // at checkout (D-35), never here.
 import { sk } from '~/i18n/sk'
 import { formatCount, formatMoney, type MonetaryAmountView } from '~/utils/format'
+import { nextPickedPeriod } from '~/utils/period-pick'
 import type { CalendarMonth } from '~/components/AvailabilityCalendar.vue'
 import type { CompatibleAssetTypeView } from '~/components/CompatibleAssetTypes.vue'
 
@@ -101,19 +103,16 @@ onMounted(() => {
   else loadMonth()
 })
 
-// Period: first pick is the start, the second the end (the same day again
-// makes a one-day rental); a pick before the start restarts.
+// Period (#281): the first pick is a one-day rental at once; a later day
+// stretches it, an earlier day or a pick after a longer period restarts.
 const startDay = ref<string | null>(null)
 const endDay = ref<string | null>(null)
 
 function pick(day: string) {
   added.value = false
-  if (!startDay.value || endDay.value || day < startDay.value) {
-    startDay.value = day
-    endDay.value = null
-  } else {
-    endDay.value = day
-  }
+  const next = nextPickedPeriod({ startDay: startDay.value, endDay: endDay.value }, day)
+  startDay.value = next.startDay
+  endDay.value = next.endDay
 }
 
 const quantity = ref(1)
@@ -265,11 +264,9 @@ function pickAnother() {
   chosenAccessoryIds.value = []
 }
 
-const hint = computed(() => {
-  if (!startDay.value) return sk.assetTypeDetail.pickStartHint
-  if (!endDay.value) return sk.assetTypeDetail.pickEndHint
-  return null
-})
+const hint = computed(() => (startDay.value ? null : sk.assetTypeDetail.pickStartHint))
+// A one-day period is complete; say how to make it longer.
+const oneDayPicked = computed(() => startDay.value !== null && startDay.value === endDay.value)
 </script>
 
 <template>
@@ -462,6 +459,9 @@ const hint = computed(() => {
                   {{ sk.assetTypeDetail.addAction }}
                 </AppButton>
               </div>
+              <p v-if="oneDayPicked && rangeStatus !== 'checking'" class="detail__hint">
+                {{ sk.assetTypeDetail.extendPeriodHint }}
+              </p>
               <p v-if="rangeStatus === 'checking'" class="detail__hint" aria-busy="true">
                 {{ sk.assetTypeDetail.rangeChecking }}
               </p>
