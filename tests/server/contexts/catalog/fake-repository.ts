@@ -85,7 +85,7 @@ export function createFakeCatalogRepository(): CatalogRepository & {
         specifications: params.specifications ?? [],
         includedContents: params.includedContents ?? '',
         handlingNotice: params.handlingNotice ?? '',
-        imageFile: params.imageFile ?? null,
+        imageKeys: [],
         principalIds: [...(params.principalIds ?? [])].sort((a, b) => a - b),
         compatibleIds: [],
         createdByOperatorId: params.operatorId,
@@ -111,7 +111,6 @@ export function createFakeCatalogRepository(): CatalogRepository & {
       if (params.includedContents !== undefined)
         assetType.includedContents = params.includedContents
       if (params.handlingNotice !== undefined) assetType.handlingNotice = params.handlingNotice
-      if (params.imageFile !== undefined) assetType.imageFile = params.imageFile
       if (params.principalIds !== undefined) {
         assetType.principalIds = [...params.principalIds].sort((a, b) => a - b)
       }

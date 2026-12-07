@@ -28,7 +28,7 @@ describe('ToolRecommendation (S-01, D-64)', () => {
       matched: true,
       safetyNote: 'Používajte ochranné okuliare.',
       recommendations: [
-        { assetTypeId: 31, reason: 'Vŕta do betónu.', name: 'Vŕtacie kladivo', dayRate: { amount: 1500, currency: 'EUR' }, imageFile: null },
+        { assetTypeId: 31, reason: 'Vŕta do betónu.', name: 'Vŕtacie kladivo', dayRate: { amount: 1500, currency: 'EUR' }, imageUrl: null },
       ],
     }))
     await vi.waitFor(() => expect(view.text()).toContain('Vŕtacie kladivo'))

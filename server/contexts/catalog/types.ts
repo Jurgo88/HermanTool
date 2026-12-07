@@ -26,7 +26,10 @@ export interface AssetType {
   specifications: Specification[]
   includedContents: string
   handlingNotice: string
-  imageFile: string | null
+  // D-78: object keys of the confirmed CatalogImages, in position order;
+  // the first is the primary image. Read-only here: images change only
+  // through ./catalog-image.ts.
+  imageKeys: string[]
   // D-57: the AssetTypes this one is an Accessory of. Non-empty means it
   // is an Accessory: never listed on its own, offered on its principals.
   principalIds: number[]
@@ -130,13 +133,6 @@ export class InvalidSpecificationError extends CatalogError {
   }
 }
 
-// D-56: a file name under public/catalog/, never a path or URL. The
-// shipped-file manifest check arrives with the image pipeline (#153).
-export class InvalidImageFileError extends CatalogError {
-  constructor(imageFile: string) {
-    super(`"${imageFile}" is not a valid catalog image file name.`)
-  }
-}
 
 // D-57 keeps Accessory one level deep: a principal is never itself an
 // Accessory, and an Accessory has no Accessories of its own. Anything
@@ -173,5 +169,46 @@ export class InvalidHourlyRateError extends CatalogError {
     super(
       "The hourly rate must be a positive whole amount in minor units, in the day rate's currency.",
     )
+  }
+}
+
+// D-78: a photograph of an AssetType in the catalog-images bucket. Only a
+// confirmed image has a position and is ever listed or served (D-40);
+// position 0 is the primary image.
+export type CatalogImageStatus = 'pending' | 'confirmed'
+
+export interface CatalogImage {
+  id: string
+  tenantId: TenantId
+  assetTypeId: number
+  objectKey: string
+  status: CatalogImageStatus
+  position: number | null
+  byteSize: number | null
+  createdByOperatorId: string
+  createdAt: Date
+  confirmedAt: Date | null
+}
+
+export class CatalogImageNotFoundError extends CatalogError {
+  constructor(catalogImageId: string) {
+    super(`CatalogImage ${catalogImageId} does not exist for this AssetType.`)
+  }
+}
+
+export class CatalogImageLimitReachedError extends CatalogError {
+  readonly limit: number
+
+  constructor(limit: number) {
+    super(`An AssetType has at most ${limit} images.`)
+    this.limit = limit
+  }
+}
+
+// A reorder names every confirmed image of the AssetType exactly once,
+// as for ClassificationSequenceMismatchError.
+export class CatalogImageSequenceMismatchError extends CatalogError {
+  constructor() {
+    super('A reorder must list every image of the AssetType exactly once.')
   }
 }

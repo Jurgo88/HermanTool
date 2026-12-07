@@ -13,14 +13,14 @@ const drill: DraftReservationLine = {
   depositAmount: money(7500),
   period: { startDay: '2026-10-22', endDay: '2026-10-25' },
   quantity: 2,
-  imageFile: 'kladivo.webp',
+  imageUrl: '/catalog-img/t/1/kladivo.webp',
 }
 const bits: DraftReservationLine = {
   ...drill,
   assetTypeId: 9,
   assetTypeName: 'Sada vrtákov',
   quantity: 2,
-  imageFile: null,
+  imageUrl: null,
   principalAssetTypeId: 7,
 }
 
@@ -39,6 +39,6 @@ describe('DraftSummaryList (C-28)', () => {
     const images = list.findAll('img')
 
     expect(images).toHaveLength(1)
-    expect(images[0]!.attributes('src')).toBe('/catalog/kladivo.webp')
+    expect(images[0]!.attributes('src')).toBe('/catalog-img/t/1/kladivo.webp')
   })
 })

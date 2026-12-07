@@ -17,7 +17,7 @@ interface RecommendationView {
   reason: string
   name: string
   dayRate: MonetaryAmountView
-  imageFile: string | null
+  imageUrl: string | null
 }
 
 interface ResultView {
@@ -125,7 +125,7 @@ function askAgain() {
               :asset-type-id="entry.assetTypeId"
               :name="entry.name"
               :day-rate="entry.dayRate"
-              :image-file="entry.imageFile"
+              :image-url="entry.imageUrl"
             />
             <p class="recommend__reason">{{ entry.reason }}</p>
           </li>

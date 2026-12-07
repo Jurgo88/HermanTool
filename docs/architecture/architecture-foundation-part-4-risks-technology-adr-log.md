@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -331,7 +331,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-53** | **No third-party runtime assets in the browser. Fonts self-hosted.** | P4 §16.3 | accepted |
 | **D-54** | **Catalog classification by PowerSource (at most one) and UseArea (any number), Operator-maintained; OR within, AND across.** | P4 §16.4 | accepted |
 | **D-55** | **AssetType carries optional specifications, includedContents and handlingNotice as Catalog content; no domain rule reads them.** | P4 §16.4 | accepted |
-| **D-56** | **Catalog images are static files shipped with the build, one per AssetType, chosen in the admin surface.** | P4 §16.4 | accepted — trigger: owner-managed photos or a second Tenant; image rights open (OQ #30) |
+| **D-56** | **Catalog images are static files shipped with the build, one per AssetType, chosen in the admin surface.** | P4 §16.4 | superseded by D-78 (trigger met: owner-managed photos); image rights open (OQ #30) |
 | **D-57** | **An Accessory is its own AssetType linked to principal AssetTypes, reserved as its own Reservation in the principal's group and RentalPeriod.** | P4 §16.4 | accepted |
 | **D-58** | **`S-02` un-deferred; the catalog is browsed without dates; availability is a server-derived month calendar (free / last / none) on `S-02`.** | P4 §16.4 | accepted — closes `UIF-04` |
 | **D-59** | **Rent Star is the public surface's identity: blue tokens and a header gradient on the public surface only. Not per-Tenant branding.** | P4 §16.4 | accepted — resolves `UI-OQ-3` |
@@ -353,6 +353,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-76** | **Hourly rental built: the D-33 holds counter at 30-minute slots (48 per day), opening hours Mon–Fri 7:00–17:00 and Sat 8:00–12:00 as the initial Tenant setting, a 1-hour minimum, on-site pickup and payment only.** | P4 §16.12 | accepted — owner decision 7 Dec 2026; builds D-67 before launch; foundation built (#287) |
 | **D-77** | **The late return of an hourly Reservation: past the 10-minute tolerance, every started hour after the reserved end at the hourly rate, at most the day rate per started late day. The server computes it; the Operator attests it like an OnSitePayment; it is never taken from the deposit; Settlement is refused until it is attested. A settled hourly Asset rejoins the pool the same day.** | P4 §16.13 | accepted — owner decision 7 Dec 2026; built (#289) |
 | **D-75** | **The Customer picks a requested time for Delivery and for Collection: 08:00–17:00 in 30-minute steps, the same list for both legs. The Operator confirms it by phone and may agree another. The half-day (`time_window`) is derived from the time and kept for older legs.** | P4 §16.11 | accepted — owner decision 6 Dec 2026; closes D-74's open delivery time; built (#282) |
+| **D-78** | **Catalog images are uploaded by the Operator to a dedicated R2 bucket, several per AssetType (position 0 is primary), and served same-origin. The 44 shipped files migrate into it once.** | P4 §16.14 | accepted — owner decision 7 Dec 2026; supersedes D-56 |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -1044,6 +1045,34 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 - **The server decides (D-25):** a time outside the list is refused (`DeliveryTimeNotOfferedError`). A quote prices the address alone, so a time may still be missing there; a checkout refuses a leg without one (`DeliveryTimeRequiredError`), before anything is held.
 - **Data (D-30, expand):** `deliveries.requested_time` ("HH:MM", null for legs recorded before D-75). `time_window` stays and is derived by the server (before 12:00 = morning), so older legs and any reader of the half-day keep working. A later contract step may drop it.
 - **S-03:** Delivery and Collection become their own checkout step, a prominent tile with the terms, then the address and price, then the time per leg.
+
+## 16.14 Operator-uploaded catalog images (7 December 2026)
+
+### D-78 — Catalog images are uploaded by the Operator (supersedes D-56)
+
+**Context:** D-56 shipped catalog images as static files under `public/catalog/`, changed only by a developer commit. Its trigger to revisit, "the owner needs to change photographs without the developer", is met.
+
+**Considered:** D-56's own options (b) Operator upload into a third R2 bucket served same-origin, and (c) a public R2 bucket URL. Within (b): one image or a gallery per AssetType; image processing in the browser or on the server; keeping the shipped files alongside uploads or migrating them.
+
+**Trade-offs:**
+- (c) stays refused by D-53: a third-party request on every catalog page.
+- A gallery costs a table, an order and a thumbnail strip on `S-02`. The owner asked for it.
+- Server-side processing needs a native image library in the Netlify function and its CPU. The browser can produce the same output (fit into a white square, WebP), and the server only has to bound what it accepts.
+- Keeping static files beside uploads leaves two ways to add an image forever.
+
+**Decision:**
+- A third R2 bucket, `hermantool-catalog-images`, separate from `evidence` and `conditions` (D-27). Object key `{tenantId}/{assetTypeId}/{catalogImageId}.webp` (or `.jpg`, below). Keys are never reused.
+- **CatalogImage**: id, tenantId, assetTypeId, objectKey, position, status (`pending` | `confirmed`), byteSize, createdAt, createdBy. Position 0 is the primary image (the `S-01` card, the `S-02` main image). At most `MAX_CATALOG_IMAGES_PER_ASSET_TYPE` (8, placeholder) confirmed images per AssetType.
+- Upload: the browser fits the photograph into 800×800 WebP on white, the same output as the former `pnpm catalog:images`. Where the browser cannot encode WebP (Safari's canvas), it sends JPEG; the object key's extension follows the type. It asks for a presigned PUT, uploads, and confirms. Confirmation does the one HEAD check (D-40): the object exists and is at most `MAX_CATALOG_IMAGE_BYTES` (1 MB, placeholder). Only `confirmed` images are listed or served.
+- Serving: `GET /catalog-img/{objectKey}` streams the object from R2 with `Cache-Control: public, max-age=31536000, immutable`. No third-party request (D-53).
+- Delete removes the row and the object. Reorder rewrites positions in one transaction.
+- Pending images older than the upload URL lifetime are swept by the job-run mechanism, as for ConditionReport photographs.
+
+**Migration:** a one-off script (`--dry-run` supported) uploads every file in `public/catalog/` as the AssetType's confirmed position-0 image. Then `public/catalog/`, the shipped-file manifest, `scripts/convert-catalog-images.ts` and the admin select are removed. `asset_type.image_file` stops being read, and is dropped in a later contract migration (D-30).
+
+**Consequences:** one more bucket, a handful of routes and one sweep to operate. Images become per-Tenant content, which a second Tenant needs anyway.
+
+**Left open:** OQ #30, the right to publish manufacturer product photographs, is unchanged by this decision.
 
 ## Appendix — Open Questions
 

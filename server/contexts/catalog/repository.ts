@@ -13,7 +13,6 @@ export interface AssetTypeContent {
   specifications?: Specification[]
   includedContents?: string
   handlingNotice?: string
-  imageFile?: string | null
   // D-57: replaces the whole set of principals this AssetType is an
   // Accessory of. Empty makes it a normal, listed AssetType again.
   principalIds?: number[]
@@ -139,7 +138,7 @@ interface AssetTypeRow {
   specifications: Specification[]
   included_contents: string
   handling_notice: string
-  image_file: string | null
+  image_keys: string[]
   created_by_operator_id: string | null
   updated_by_operator_id: string | null
   updated_at: Date
@@ -163,7 +162,7 @@ function mapAssetType(row: AssetTypeRow): AssetType {
     specifications: row.specifications,
     includedContents: row.included_contents,
     handlingNotice: row.handling_notice,
-    imageFile: row.image_file,
+    imageKeys: row.image_keys,
     principalIds: row.principal_ids,
     compatibleIds: row.compatible_ids,
     createdByOperatorId: row.created_by_operator_id,
@@ -221,7 +220,12 @@ export function createPostgresCatalogRepository(
            where k.tenant_id = a.tenant_id and k.asset_type_b_id = a.id
          ) c),
         '{}'::integer[]
-      ) as compatible_ids
+      ) as compatible_ids, coalesce(
+        (select array_agg(i.object_key order by i.position)
+         from catalog_images i
+         where i.tenant_id = a.tenant_id and i.asset_type_id = a.id and i.status = 'confirmed'),
+        '{}'::text[]
+      ) as image_keys
       from asset_types a
       where ${where}
       order by a.name
@@ -318,14 +322,14 @@ export function createPostgresCatalogRepository(
           tenant_id, name, description,
           day_rate_amount, day_rate_currency,
           deposit_amount, deposit_currency,
-          power_source_id, specifications, included_contents, handling_notice, image_file,
+          power_source_id, specifications, included_contents, handling_notice,
           created_by_operator_id, updated_by_operator_id
         ) values (
           ${tenantId}, ${name}, ${description},
           ${dayRate.amount}, ${dayRate.currency},
           ${depositAmount.amount}, ${depositAmount.currency},
           ${params.powerSourceId ?? null}, ${sql.json(toJson(params.specifications ?? []))},
-          ${params.includedContents ?? ''}, ${params.handlingNotice ?? ''}, ${params.imageFile ?? null},
+          ${params.includedContents ?? ''}, ${params.handlingNotice ?? ''},
           ${operatorId}, ${operatorId}
         )
         returning id
@@ -341,10 +345,9 @@ export function createPostgresCatalogRepository(
 
     async updateAssetType(tenantId, assetTypeId, params) {
       const { operatorId, name, description, dayRate, depositAmount } = params
-      // coalesce() cannot express "set to null", so the two clearable
-      // columns carry an explicit "was this field given" flag.
+      // coalesce() cannot express "set to null", so the clearable
+      // column carries an explicit "was this field given" flag.
       const setPowerSource = params.powerSourceId !== undefined
-      const setImageFile = params.imageFile !== undefined
       const specifications =
         params.specifications === undefined ? null : sql.json(toJson(params.specifications))
       await sql`
@@ -360,7 +363,6 @@ export function createPostgresCatalogRepository(
           specifications = coalesce(${specifications}::jsonb, specifications),
           included_contents = coalesce(${params.includedContents ?? null}, included_contents),
           handling_notice = coalesce(${params.handlingNotice ?? null}, handling_notice),
-          image_file = case when ${setImageFile} then ${params.imageFile ?? null}::text else image_file end,
           updated_by_operator_id = ${operatorId},
           updated_at = now()
         where tenant_id = ${tenantId} and id = ${assetTypeId}

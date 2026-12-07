@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { MAX_QUESTION_LENGTH, RecommendationUnavailableError, recommendTools } from '../../contexts/tool-recommendation'
 import { createCatalogDeps } from '../../utils/catalog-deps'
+import { primaryCatalogImageUrl } from '../../utils/catalog-image-view'
 import { getTenantSettings } from '../../utils/tenant-settings'
 import { getSeededTenantId } from '../../utils/tenant'
 import {
@@ -61,7 +62,7 @@ export default defineEventHandler(async (event) => {
           reason,
           name: assetType.name,
           dayRate: assetType.dayRate,
-          imageFile: assetType.imageFile,
+          imageUrl: primaryCatalogImageUrl(assetType.imageKeys),
         }
       }),
     }

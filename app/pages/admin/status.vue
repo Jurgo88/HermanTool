@@ -27,6 +27,7 @@ type JobName =
   | 'unconfirmed_identity_evidence_sweep'
   | 'unconfirmed_condition_report_sweep'
   | 'customer_erasure'
+  | 'pending_catalog_image_sweep'
 
 interface JobRunView {
   startedAt: string

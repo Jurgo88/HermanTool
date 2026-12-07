@@ -18,15 +18,9 @@ import {
   CompatibleWithAccessoryError,
   CompatibleWithItselfError,
   InvalidHourlyRateError,
-  InvalidImageFileError,
   InvalidSpecificationError,
   type AssetType,
 } from './types'
-
-// D-56: a bare file name produced by the image pipeline — lowercase
-// kebab-case .webp, never a path, URL or anything that could escape
-// public/catalog/.
-const IMAGE_FILE_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*\.webp$/
 
 async function requireAssetType(
   repo: CatalogRepository,
@@ -75,10 +69,6 @@ async function validateContent(
   if (content.includedContents !== undefined)
     result.includedContents = content.includedContents.trim()
   if (content.handlingNotice !== undefined) result.handlingNotice = content.handlingNotice.trim()
-
-  if (content.imageFile != null && !IMAGE_FILE_PATTERN.test(content.imageFile)) {
-    throw new InvalidImageFileError(content.imageFile)
-  }
 
   if (content.principalIds !== undefined) {
     const unique = [...new Set(content.principalIds)]

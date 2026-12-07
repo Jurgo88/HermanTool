@@ -9,7 +9,7 @@ defineProps<{
   assetTypeId: number
   name: string
   dayRate: MonetaryAmountView
-  imageFile: string | null
+  imageUrl: string | null
 }>()
 </script>
 
@@ -17,8 +17,8 @@ defineProps<{
   <NuxtLink :to="`/naradie/${assetTypeId}`" class="asset-type-card">
     <div class="asset-type-card__image">
       <img
-        v-if="imageFile"
-        :src="`/catalog/${imageFile}`"
+        v-if="imageUrl"
+        :src="imageUrl"
         alt=""
         loading="lazy"
         width="400"

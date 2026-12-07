@@ -1,5 +1,6 @@
 import { listAssetTypes } from '../../../contexts/catalog'
 import { createCatalogDeps } from '../../../utils/catalog-deps'
+import { catalogImageUrls, primaryCatalogImageUrl } from '../../../utils/catalog-image-view'
 import { requireOperator } from '../../../utils/operator-session'
 
 // FR-37 admin surface: an Operator sees every AssetType, published or
@@ -10,7 +11,13 @@ export default defineEventHandler(async (event) => {
   const { repo, close } = createCatalogDeps(event)
 
   try {
-    return await listAssetTypes(repo, { tenantId: operator.tenantId })
+    const assetTypes = await listAssetTypes(repo, { tenantId: operator.tenantId })
+    // D-78: same-origin URLs for the admin list and pickers, primary first.
+    return assetTypes.map((assetType) => ({
+      ...assetType,
+      imageUrl: primaryCatalogImageUrl(assetType.imageKeys),
+      imageUrls: catalogImageUrls(assetType.imageKeys),
+    }))
   } finally {
     await close()
   }

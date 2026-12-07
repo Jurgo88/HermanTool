@@ -12,6 +12,9 @@ import {
   AccessoryOfItselfError,
   AssetTypeNameRequiredError,
   AssetTypeNotFoundError,
+  CatalogImageLimitReachedError,
+  CatalogImageNotFoundError,
+  CatalogImageSequenceMismatchError,
   ClassificationInUseError,
   CompatibleWithAccessoryError,
   CompatibleWithItselfError,
@@ -19,11 +22,14 @@ import {
   ClassificationLabelTakenError,
   ClassificationSequenceMismatchError,
   InvalidHourlyRateError,
-  InvalidImageFileError,
   InvalidSpecificationError,
   PowerSourceNotFoundError,
   UseAreaNotFoundError,
+  createPostgresCatalogImageRepository,
   createPostgresCatalogRepository,
+  createR2CatalogImageGateway,
+  type CatalogImageRepository,
+  type CatalogImageStorageGateway,
   type CatalogRepository,
   type ClassificationKind,
 } from '../contexts/catalog'
@@ -38,6 +44,37 @@ export function createCatalogDeps(
     sql,
     close: () => Promise.resolve(), // D-39: shared client, never ended per request
   }
+}
+
+// D-78: CatalogImage data access plus the catalog-images bucket.
+export function createCatalogImageDeps(event: H3Event): {
+  imageRepo: CatalogImageRepository
+  imageGateway: CatalogImageStorageGateway
+  sql: postgres.Sql
+} {
+  const config = useRuntimeConfig(event)
+  const sql = getSharedDatabaseClient(config.databaseUrl)
+  return {
+    imageRepo: createPostgresCatalogImageRepository(sql),
+    imageGateway: createR2CatalogImageGateway({
+      accessKeyId: config.r2AccessKeyId,
+      secretAccessKey: config.r2SecretAccessKey,
+      endpoint: config.r2Endpoint,
+      bucket: config.r2BucketCatalogImages,
+    }),
+    sql,
+  }
+}
+
+// CatalogImage ids are server-generated uuids (D-78).
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+export function getCatalogImageIdParam(event: H3Event): string {
+  const raw = getRouterParam(event, 'imageId') ?? ''
+  if (!UUID_PATTERN.test(raw)) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid CatalogImage id.' })
+  }
+  return raw.toLowerCase()
 }
 
 // AssetType ids are the `integer generated always as identity` primary
@@ -60,6 +97,7 @@ export function getAssetTypeIdParam(event: H3Event): number {
 export function translateCatalogError(err: unknown): never {
   if (
     err instanceof AssetTypeNotFoundError ||
+    err instanceof CatalogImageNotFoundError ||
     err instanceof PowerSourceNotFoundError ||
     err instanceof UseAreaNotFoundError
   ) {
@@ -71,13 +109,20 @@ export function translateCatalogError(err: unknown): never {
     err instanceof ClassificationLabelRequiredError ||
     err instanceof ClassificationSequenceMismatchError ||
     err instanceof InvalidSpecificationError ||
-    err instanceof InvalidImageFileError ||
+    err instanceof CatalogImageSequenceMismatchError ||
     err instanceof AccessoryChainError ||
     err instanceof AccessoryOfItselfError ||
     err instanceof CompatibleWithAccessoryError ||
     err instanceof CompatibleWithItselfError
   ) {
     throw createError({ statusCode: 400, statusMessage: err.message, data: { code: err.constructor.name } })
+  }
+  if (err instanceof CatalogImageLimitReachedError) {
+    throw createError({
+      statusCode: 409,
+      statusMessage: err.message,
+      data: { code: err.constructor.name, limit: err.limit },
+    })
   }
   if (err instanceof ClassificationLabelTakenError) {
     throw createError({ statusCode: 409, statusMessage: err.message, data: { code: err.constructor.name } })

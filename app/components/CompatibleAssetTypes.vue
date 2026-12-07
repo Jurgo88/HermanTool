@@ -16,7 +16,7 @@ export interface CompatibleAssetTypeView {
   name: string
   dayRate: MonetaryAmountView
   depositAmount: MonetaryAmountView
-  imageFile: string | null
+  imageUrl: string | null
 }
 
 interface Period {
@@ -116,8 +116,8 @@ function retry(entry: CompatibleAssetTypeView) {
         <NuxtLink :to="`/naradie/${entry.id}`" class="compatible__link">
           <span class="compatible__thumb" aria-hidden="true">
             <img
-              v-if="entry.imageFile"
-              :src="`/catalog/${entry.imageFile}`"
+              v-if="entry.imageUrl"
+              :src="entry.imageUrl"
               alt=""
               width="96"
               height="96"

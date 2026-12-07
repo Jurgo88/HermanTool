@@ -1,11 +1,12 @@
-<!-- S-19 AssetType editor (FR-37; D-54, D-55, D-56, D-57). Edits a copy
+<!-- S-19 AssetType editor (FR-37; D-54, D-55, D-57, D-78). Edits a copy
   and emits the PATCH body; the page sends it and owns the four states.
   Prices are entered in euros and sent in minor units with their currency
-  (D-21). The image is chosen from the files that shipped (D-56), never
-  uploaded. Becoming an Accessory hides the AssetType from S-01, and the
+  (D-21). Photographs are uploaded in their own section (D-78) and saved at
+  once, outside the PATCH body; the editor only relays the change. Becoming an Accessory hides the AssetType from S-01, and the
   form says so before saving. -->
 <script setup lang="ts">
 import { sk } from '~/i18n/sk'
+import type { CatalogImageView } from '~/components/CatalogImageGallery.vue'
 
 export interface EditableAssetType {
   id: number
@@ -18,7 +19,8 @@ export interface EditableAssetType {
   specifications: { label: string; value: string }[]
   includedContents: string
   handlingNotice: string
-  imageFile: string | null
+  // D-78: the primary image's same-origin URL, null without one.
+  imageUrl: string | null
   principalIds: number[]
   // D-62: symmetric links, read from either side.
   compatibleIds: number[]
@@ -28,7 +30,6 @@ const props = defineProps<{
   assetType: EditableAssetType
   powerSources: { id: number; label: string }[]
   useAreas: { id: number; label: string }[]
-  images: readonly string[]
   // AssetTypes that may be a principal: not this one, not an Accessory.
   principalCandidates: { id: number; name: string }[]
   // D-62: AssetTypes that may be linked as compatible — standalone ones,
@@ -39,6 +40,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   save: [body: Record<string, unknown>]
   'dirty-change': [dirty: boolean]
+  // D-78: the images were changed and are already saved.
+  'images-change': [images: CatalogImageView[]]
 }>()
 
 const toEuros = (amount: number) => (amount / 100).toFixed(2)
@@ -54,7 +57,6 @@ const initialForm = {
   specifications: props.assetType.specifications.map((spec) => ({ ...spec })),
   includedContents: props.assetType.includedContents,
   handlingNotice: props.assetType.handlingNotice,
-  imageFile: props.assetType.imageFile,
   principalIds: [...props.assetType.principalIds],
   compatibleIds: [...(props.assetType.compatibleIds ?? [])],
 }
@@ -138,7 +140,6 @@ const isDirty = computed(
     JSON.stringify(form.specifications) !== JSON.stringify(initialForm.specifications) ||
     form.includedContents !== initialForm.includedContents ||
     form.handlingNotice !== initialForm.handlingNotice ||
-    form.imageFile !== initialForm.imageFile ||
     JSON.stringify(form.principalIds) !== JSON.stringify(initialForm.principalIds) ||
     JSON.stringify([...form.compatibleIds].sort()) !==
       JSON.stringify([...initialForm.compatibleIds].sort()),
@@ -197,7 +198,6 @@ function save() {
     specifications: form.specifications,
     includedContents: form.includedContents,
     handlingNotice: form.handlingNotice,
-    imageFile: form.imageFile,
     principalIds: form.principalIds,
     // An Accessory takes part in no compatibility link (D-62), so becoming
     // one clears them in the same save.
@@ -579,20 +579,7 @@ function save() {
           <p>{{ sk.adminCatalog.editorSectionHints.image }}</p>
         </div>
       </div>
-      <div class="asset-type-editor__image-card">
-        <div class="asset-type-editor__image-preview">
-          <img v-if="form.imageFile" :src="`/catalog/${form.imageFile}`" alt="" />
-          <span v-else>{{ sk.adminCatalog.imagePreviewEmpty }}</span>
-        </div>
-        <AppField :label="sk.adminCatalog.fieldImage">
-          <template #default="slotProps">
-            <select :id="slotProps.id" v-model="form.imageFile">
-              <option :value="null">{{ sk.adminCatalog.noImage }}</option>
-              <option v-for="file in images" :key="file" :value="file">{{ file }}</option>
-            </select>
-          </template>
-        </AppField>
-      </div>
+      <CatalogImageGallery :asset-type-id="assetType.id" @change="emit('images-change', $event)" />
     </section>
   </form>
 </template>
@@ -693,8 +680,7 @@ function save() {
 }
 
 .asset-type-editor__fields,
-.asset-type-editor__card,
-.asset-type-editor__image-card {
+.asset-type-editor__card {
   min-width: 0;
   border: var(--ht-line-width) solid var(--ht-line);
   border-radius: var(--ht-radius-card);
@@ -885,36 +871,6 @@ function save() {
   outline-offset: var(--ht-focus-ring-offset);
 }
 
-.asset-type-editor__image-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  align-items: center;
-  gap: var(--ht-space-5);
-}
-
-.asset-type-editor__image-preview {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  overflow: hidden;
-  border-radius: var(--ht-radius-card);
-  background: var(--ht-surface-sunk);
-  color: var(--ht-ink-muted);
-  text-align: center;
-}
-
-/* Safari: a percentage height inside an aspect-ratio box is indefinite, so the
- * image falls back to its intrinsic size and stretches. Pin it absolutely. */
-.asset-type-editor__image-preview img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
 @media (max-width: 719px) {
   .asset-type-editor__tabs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -922,10 +878,6 @@ function save() {
 
   .asset-type-editor__fields,
   .asset-type-editor__price-fields,
-  .asset-type-editor__image-card {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .asset-type-editor__checks--accessories {
     grid-template-columns: minmax(0, 1fr);
   }

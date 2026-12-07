@@ -113,11 +113,11 @@ describe('applyPilotImport (D-60, FR-25, FR-34)', () => {
     const plan = planPilotImport(rows, await readExistingCatalog(catalog, tenantId))
     return applyPilotImport(
       { catalog, assetRegistry },
-      { tenantId, operatorId, rows, plan, shippedImages: ['hammer.webp'], publish: true },
+      { tenantId, operatorId, rows, plan, publish: true },
     )
   }
 
-  it('creates classification, priced AssetTypes, images, the Accessory link and tagged Assets, attributed', async () => {
+  it('creates classification, priced AssetTypes, the Accessory link and tagged Assets, attributed', async () => {
     const result = await run([hammer, bits, mower])
 
     expect(result).toEqual({ createdAssetTypes: 3, registeredAssets: 4 })
@@ -127,11 +127,9 @@ describe('applyPilotImport (D-60, FR-25, FR-34)', () => {
     expect(byName.get('Bosch GBH')).toMatchObject({
       dayRate: { amount: 1500, currency: 'EUR' },
       depositAmount: { amount: 7500, currency: 'EUR' },
-      imageFile: 'hammer.webp',
       published: true,
       createdByOperatorId: operatorId,
     })
-    expect(byName.get('STIGA')?.imageFile).toBeNull()
     expect(byName.get('Sada vrtákov')?.principalIds).toEqual([byName.get('Bosch GBH')!.id])
     expect(
       (await listClassification(catalog, { tenantId, kind: 'useArea' })).map((e) => e.label),

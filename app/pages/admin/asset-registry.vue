@@ -22,7 +22,7 @@ definePageMeta({ layout: 'admin' })
 interface AssetTypeOption {
   id: number
   name: string
-  imageFile: string | null
+  imageUrl: string | null
 }
 
 interface UnitRef {
@@ -393,8 +393,8 @@ await load()
           <div class="registry__type-row">
             <span class="registry__thumb" aria-hidden="true">
               <img
-                v-if="row.type.imageFile"
-                :src="`/catalog/${row.type.imageFile}`"
+                v-if="row.type.imageUrl"
+                :src="row.type.imageUrl"
                 alt=""
                 width="96"
                 height="96"
@@ -474,7 +474,7 @@ await load()
 
         <div v-if="picked" class="registry__picked">
           <span class="registry__thumb" aria-hidden="true">
-            <img v-if="picked.imageFile" :src="`/catalog/${picked.imageFile}`" alt="" width="96" height="96" />
+            <img v-if="picked.imageUrl" :src="picked.imageUrl" alt="" width="96" height="96" />
           </span>
           <span class="registry__type-text">
             <span class="registry__muted">{{ sk.adminAssetRegistry.pickedLabel }}</span>
@@ -498,7 +498,7 @@ await load()
             <li v-for="type in pickMatches" :key="type.id">
               <button type="button" class="registry__match" @click="pick(type.id)">
                 <span class="registry__thumb registry__thumb--small" aria-hidden="true">
-                  <img v-if="type.imageFile" :src="`/catalog/${type.imageFile}`" alt="" width="64" height="64" />
+                  <img v-if="type.imageUrl" :src="type.imageUrl" alt="" width="64" height="64" />
                 </span>
                 {{ type.name }}
               </button>
@@ -626,8 +626,8 @@ await load()
           <header class="registry__group-head">
             <span class="registry__thumb" aria-hidden="true">
               <img
-                v-if="typeById.get(group.assetTypeId)?.imageFile"
-                :src="`/catalog/${typeById.get(group.assetTypeId)!.imageFile}`"
+                v-if="typeById.get(group.assetTypeId)?.imageUrl"
+                :src="typeById.get(group.assetTypeId)!.imageUrl"
                 alt=""
                 width="96"
                 height="96"
