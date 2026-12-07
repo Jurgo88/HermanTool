@@ -376,6 +376,9 @@ export const sk = {
   // that is fine, that is what the fallback is for.
   errors: {
     operator: {
+      // S-30.
+      InvalidReservationListQueryError:
+        'Zvolený rozsah sa nedá zobraziť. Skontrolujte dátumy (najviac 92 dní).',
       // D-67, D-77 (#289).
       LateReturnSurchargeNotSettledError:
         'Najprv potvrďte prijatie doplatku za neskoré vrátenie, potom dokončite vyúčtovanie zálohy.',
@@ -538,6 +541,7 @@ export const sk = {
     navLabel: 'Správa',
     catalogLink: 'Katalóg',
     statisticsLink: 'Štatistiky',
+    reservationsLink: 'Rezervácie',
     settingsLink: 'Nastavenia',
     deliveryLink: 'Dovoz',
     assetRegistryLink: 'Kusy a štítky',
@@ -1337,6 +1341,51 @@ export const sk = {
       'Dovoz na telefonickú dohodu: rezervácia sa dokončí normálne, zavoláme vám a dohodneme cenu. Platí sa vodičovi.',
   },
   // S-29 (D-66): the Operator's Delivery and Collection surface.
+  adminReservations: {
+    title: 'Rezervácie',
+    filtersHeading: 'Filter',
+    windowLabel: 'Obdobie',
+    windows: {
+      upcoming: 'Nadchádzajúce (30 dní)',
+      current: 'Prebiehajúce dnes',
+      custom: 'Vlastný rozsah',
+    },
+    fromLabel: 'Od',
+    toLabel: 'Do',
+    statesLabel: 'Stav',
+    searchLabel: 'Zákazník (meno alebo telefón)',
+    applyAction: 'Zobraziť',
+    rangeSummary: '{from} – {to}',
+    loadError: 'Rezervácie sa nepodarilo načítať. Skúste to znova.',
+    retryAction: 'Skúsiť znova',
+    empty: 'Pre zvolený filter nie sú žiadne rezervácie.',
+    truncated: 'Zobrazených je prvých {count} rezervácií. Zúžte filter.',
+    loading: 'Načítavam…',
+    states: {
+      pending: 'Čaká na potvrdenie',
+      confirmed: 'Potvrdená',
+      cancelled: 'Zrušená',
+      expired: 'Vypršaná',
+    },
+    pendingUntil: 'Drží termín do {time}',
+    paymentMethods: {
+      online: 'Platba online',
+      on_site: 'Platba na mieste',
+    },
+    deliveryBadge: 'S dovozom',
+    unknownCustomer: 'Zákazník neuvedený',
+    erasedCustomer: 'Údaje zákazníka vymazané',
+    expectedLabel: 'Rezervované',
+    actualLabel: 'Skutočnosť',
+    possession: {
+      not_handed_out: 'nevydané',
+      with_customer: 'u zákazníka',
+      returned: 'vrátené',
+      lost: 'nahlásené ako stratené',
+    },
+    handOverAction: 'Vydať na pulte',
+    callCustomerAction: 'Zavolať {phone}',
+  },
   adminDelivery: {
     title: 'Dovoz a odvoz',
     loadError: 'Údaje o dovoze sa nepodarilo načítať.',

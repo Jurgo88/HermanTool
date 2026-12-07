@@ -71,6 +71,13 @@ await load()
           {{ sk.operatorBar.statisticsLink }}
         </NuxtLink>
         <NuxtLink
+          to="/admin/reservations"
+          class="operator-bar__link"
+          active-class="operator-bar__link--active"
+        >
+          {{ sk.operatorBar.reservationsLink }}
+        </NuxtLink>
+        <NuxtLink
           to="/admin/catalog"
           class="operator-bar__link"
           active-class="operator-bar__link--active"
