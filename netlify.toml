@@ -20,3 +20,10 @@
 [build]
   command = "pnpm build"
   publish = "dist"
+
+# D-78: the catalog-images bucket name is not a secret — it is named in
+# CLAUDE.md and Part 4 §16.14. Netlify's secret scan fails the build when
+# a variable's value appears in the repository, so this one is left out of
+# the scan. The R2 keys themselves stay scanned.
+[build.environment]
+  SECRETS_SCAN_OMIT_KEYS = "NUXT_R2_BUCKET_CATALOG_IMAGES"
