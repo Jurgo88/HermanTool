@@ -376,6 +376,11 @@ export const sk = {
   // that is fine, that is what the fallback is for.
   errors: {
     operator: {
+      // D-27, D-40: storage at the counter (identity document, condition photos).
+      StorageNotConfiguredError:
+        'Úložisko fotografií nie je nastavené, fotku sa nedá nahrať. Dajte vedieť správcovi systému.',
+      StorageUploadFailedError:
+        'Fotku sa nepodarilo nahrať do úložiska. Skontrolujte pripojenie a skúste to znova.',
       // S-30.
       InvalidReservationListQueryError:
         'Zvolený rozsah sa nedá zobraziť. Skontrolujte dátumy (najviac 92 dní).',
@@ -1206,6 +1211,8 @@ export const sk = {
     captureFallbackHeading: 'Odfotiť doklad na pulte',
     evidenceTakeAction: 'Odfotiť doklad',
     evidenceRetakeAction: 'Odfotiť znova',
+    evidenceChooseAction: 'Vybrať fotku zo zariadenia',
+    evidenceChooseOtherAction: 'Vybrať inú fotku',
     evidencePreviewAlt: 'Fotografia dokladu pred nahratím',
     uploadAction: 'Nahrať',
     uploading: 'Nahrávam…',
