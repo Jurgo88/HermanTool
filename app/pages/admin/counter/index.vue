@@ -132,8 +132,15 @@ async function loadWorklist() {
   }
 }
 
+// The PUT goes straight to storage (D-40), so a failure there carries no
+// server code of its own; it gets one here, so the Operator reads what
+// failed rather than "something went wrong".
 async function uploadFile(url: string, file: File): Promise<void> {
-  await $fetch(url, { method: 'PUT', body: file, headers: { 'content-type': file.type } })
+  try {
+    await $fetch(url, { method: 'PUT', body: file, headers: { 'content-type': file.type } })
+  } catch {
+    throw { data: { code: 'StorageUploadFailedError' } }
+  }
 }
 
 await loadWorklist()
@@ -773,18 +780,34 @@ async function confirmSettlement(pin: string) {
           class="counter-capture__preview"
         />
         <!-- The whole label is the counter-size target; the input inside is
-          visually hidden but keeps its focus and its camera capture. -->
-        <label class="counter-capture" :class="{ 'counter-capture--retake': evidenceFile }">
-          <input
-            type="file"
-            accept="image/*"
-            capture="environment"
-            class="counter-capture__input"
-            :disabled="uploadingEvidence"
-            @change="onEvidenceFileChange"
-          />
-          {{ evidenceFile ? sk.adminCounter.evidenceRetakeAction : sk.adminCounter.evidenceTakeAction }}
-        </label>
+          visually hidden but keeps its focus. Two sources: the camera
+          (capture opens it straight away on a phone) and a photo already on
+          the device — a gallery on a phone, the disk on a computer. -->
+        <div class="counter-capture-sources">
+          <label class="counter-capture" :class="{ 'counter-capture--retake': evidenceFile }">
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              class="counter-capture__input"
+              :disabled="uploadingEvidence"
+              @change="onEvidenceFileChange"
+            />
+            {{ evidenceFile ? sk.adminCounter.evidenceRetakeAction : sk.adminCounter.evidenceTakeAction }}
+          </label>
+          <label class="counter-capture counter-capture--retake">
+            <input
+              type="file"
+              accept="image/*"
+              class="counter-capture__input"
+              :disabled="uploadingEvidence"
+              @change="onEvidenceFileChange"
+            />
+            {{
+              evidenceFile ? sk.adminCounter.evidenceChooseOtherAction : sk.adminCounter.evidenceChooseAction
+            }}
+          </label>
+        </div>
         <AppButton
           v-if="evidenceFile"
           variant="primary"
@@ -989,6 +1012,11 @@ async function confirmSettlement(pin: string) {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   cursor: pointer;
+}
+
+.counter-capture-sources {
+  display: grid;
+  gap: var(--ht-space-2);
 }
 
 .counter-capture--retake {

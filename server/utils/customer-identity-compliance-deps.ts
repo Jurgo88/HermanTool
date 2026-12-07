@@ -8,6 +8,7 @@ import { createError, getRouterParam, type H3Event } from 'h3'
 import { useRuntimeConfig } from '#imports'
 import type postgres from 'postgres'
 import { getSharedDatabaseClient } from './db'
+import { guardStorageGateway, type StorageConfig } from './storage-config'
 import {
   createPostgresCustomerIdentityComplianceRepository,
   createR2IdentityEvidenceGateway,
@@ -35,7 +36,7 @@ export function createCustomerIdentityComplianceDeps(event: H3Event): {
   const sql = getSharedDatabaseClient(config.databaseUrl)
   return {
     repo: createPostgresCustomerIdentityComplianceRepository(sql),
-    gateway: createR2IdentityEvidenceGateway({
+    gateway: storageGateway(createR2IdentityEvidenceGateway, {
       accessKeyId: config.r2AccessKeyId,
       secretAccessKey: config.r2SecretAccessKey,
       endpoint: config.r2Endpoint,
@@ -105,4 +106,19 @@ export function translateCustomerIdentityComplianceError(err: unknown): never {
     throw createError({ statusCode: 400, statusMessage: err.message, data: { code: err.constructor.name } })
   }
   throw err
+}
+
+// Refuses with StorageNotConfiguredError instead of an unhandled SDK error
+// when R2 configuration is missing (./storage-config.ts).
+function storageGateway<T extends object>(
+  create: (config: StorageConfig) => T,
+  config: StorageConfig,
+): T {
+  return guardStorageGateway(create(config), config, (missing) => {
+    throw createError({
+      statusCode: 503,
+      statusMessage: `Storage is not configured (missing: ${missing.join(', ')}).`,
+      data: { code: 'StorageNotConfiguredError' },
+    })
+  })
 }
