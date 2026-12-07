@@ -6,7 +6,14 @@
 // Dependency direction (Part 1 §4 context map): Catalog is upstream of
 // Availability & Reservation. It must never import from it — this file
 // is the only surface other contexts may import from.
-export type { AssetType, ClassificationEntry, ClassificationKind, Specification } from './types'
+export type {
+  AssetType,
+  CatalogImage,
+  CatalogImageStatus,
+  ClassificationEntry,
+  ClassificationKind,
+  Specification,
+} from './types'
 
 // Error classes are exported as values (not `export type`) so callers
 // can use `instanceof` — they are thrown, not just typed, by
@@ -23,11 +30,13 @@ export {
   ClassificationInUseError,
   ClassificationSequenceMismatchError,
   InvalidSpecificationError,
-  InvalidImageFileError,
   AccessoryChainError,
   AccessoryOfItselfError,
   CompatibleWithAccessoryError,
   CompatibleWithItselfError,
+  CatalogImageNotFoundError,
+  CatalogImageLimitReachedError,
+  CatalogImageSequenceMismatchError,
 } from './types'
 
 export type {
@@ -59,3 +68,23 @@ export {
   reorderClassification,
   removeClassificationEntry,
 } from './classification'
+
+// D-78: Operator-uploaded catalog images.
+export type { CatalogImageRepository, NewPendingCatalogImage } from './catalog-image-repository'
+export { createPostgresCatalogImageRepository } from './catalog-image-repository'
+export type { CatalogImageContentType } from './catalog-image'
+export type { CatalogImageStorageGateway, CatalogImageObject, CatalogImageObjectStat } from './r2-gateway'
+export { createR2CatalogImageGateway, CATALOG_IMAGE_UPLOAD_URL_TTL_SECONDS } from './r2-gateway'
+export {
+  MAX_CATALOG_IMAGES_PER_ASSET_TYPE,
+  MAX_CATALOG_IMAGE_BYTES,
+  CATALOG_IMAGE_CONTENT_TYPES,
+  catalogImageObjectKey,
+  catalogImageUrl,
+  listCatalogImages,
+  requestCatalogImageUpload,
+  confirmCatalogImageUpload,
+  removeCatalogImage,
+  reorderCatalogImages,
+  sweepPendingCatalogImages,
+} from './catalog-image'

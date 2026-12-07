@@ -31,7 +31,7 @@ interface AccessoryView {
   depositAmount: MonetaryAmountView
   // D-67: null = this Accessory is rented by the day only.
   hourlyRate: MonetaryAmountView | null
-  imageFile: string | null
+  imageUrl: string | null
 }
 
 interface AssetTypeDetailView {
@@ -48,7 +48,9 @@ interface AssetTypeDetailView {
   specifications: { label: string; value: string }[]
   includedContents: string
   handlingNotice: string
-  imageFile: string | null
+  imageUrl: string | null
+  // D-78: every image, primary first.
+  imageUrls: string[]
   accessories: AccessoryView[]
   // D-62: standalone AssetTypes suggested alongside this one.
   compatible: CompatibleAssetTypeView[]
@@ -121,6 +123,12 @@ const endDay = ref<string | null>(null)
 // hourly rate. In hours, one day is picked and then a start and an end.
 const mode = ref<'days' | 'hours'>('days')
 const hourlyOffered = computed(() => assetType.value?.hourlyRate != null)
+
+// D-78: the gallery — the selected image is shown large, the others as
+// thumbnails under it.
+const selectedImage = ref(0)
+const galleryUrls = computed(() => assetType.value?.imageUrls ?? [])
+const shownImageUrl = computed(() => galleryUrls.value[selectedImage.value] ?? assetType.value?.imageUrl ?? null)
 const startTime = ref<string | null>(null)
 const endTime = ref<string | null>(null)
 
@@ -273,7 +281,7 @@ function reserve() {
     depositAmount: assetType.value.depositAmount,
     period,
     quantity: quantity.value,
-    imageFile: assetType.value.imageFile,
+    imageUrl: assetType.value.imageUrl,
   })
   for (const accessory of assetType.value.accessories) {
     if (!chosenAccessoryIds.value.includes(accessory.id)) continue
@@ -285,7 +293,7 @@ function reserve() {
       period,
       quantity: quantity.value,
       principalAssetTypeId: assetType.value.id,
-      imageFile: accessory.imageFile,
+      imageUrl: accessory.imageUrl,
     })
   }
   added.value = true
@@ -301,7 +309,7 @@ function addCompatible(entry: CompatibleAssetTypeView, period: { startDay: strin
     depositAmount: entry.depositAmount,
     period: { ...period },
     quantity: 1,
-    imageFile: entry.imageFile,
+    imageUrl: entry.imageUrl,
   })
 }
 
@@ -374,16 +382,30 @@ const modeGroupId = useId()
         (display: contents), so its children take part in the page order. -->
       <div v-else-if="assetType" class="detail__layout">
         <section class="detail__intro">
-          <div class="detail__image" :class="{ 'detail__image--empty': !assetType.imageFile }">
+          <div class="detail__image" :class="{ 'detail__image--empty': !shownImageUrl }">
             <img
-              v-if="assetType.imageFile"
-              :src="`/catalog/${assetType.imageFile}`"
-              alt=""
+              v-if="shownImageUrl"
+              :src="shownImageUrl"
+              :alt="galleryUrls.length > 1 ? sk.publicCatalog.imageOf.replace('{n}', String(selectedImage + 1)).replace('{total}', String(galleryUrls.length)) : ''"
               width="800"
               height="800"
             />
             <span v-else>{{ sk.publicCatalog.imagePlaceholder }}</span>
           </div>
+
+          <ul v-if="galleryUrls.length > 1" class="detail__thumbs" :aria-label="sk.publicCatalog.galleryLabel">
+            <li v-for="(url, index) in galleryUrls" :key="url">
+              <button
+                type="button"
+                class="detail__thumb"
+                :aria-pressed="index === selectedImage"
+                :aria-label="sk.publicCatalog.showImage.replace('{n}', String(index + 1))"
+                @click="selectedImage = index"
+              >
+                <img :src="url" alt="" width="96" height="96" loading="lazy" />
+              </button>
+            </li>
+          </ul>
 
           <ul v-if="highlights.length > 0" class="detail__highlights">
             <li v-for="spec in highlights" :key="spec.label">
@@ -479,11 +501,11 @@ const modeGroupId = useId()
                   :disabled="rangeStatus !== 'ok' || !accessoryFits[accessory.id]"
                 />
                 <span
-                  v-if="accessory.imageFile"
+                  v-if="accessory.imageUrl"
                   class="detail__accessory-thumb"
                   aria-hidden="true"
                 >
-                  <img :src="`/catalog/${accessory.imageFile}`" alt="" width="96" height="96" />
+                  <img :src="accessory.imageUrl" alt="" width="96" height="96" />
                 </span>
                 <span class="detail__accessory-text">
                   <span class="detail__accessory-name">{{ accessory.name }}</span>
@@ -770,6 +792,43 @@ const modeGroupId = useId()
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+.detail__thumbs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ht-space-2);
+}
+
+.detail__thumb {
+  display: block;
+  width: 4.5rem;
+  height: 4.5rem;
+  padding: var(--ht-space-1);
+  border: var(--ht-line-width) solid var(--ht-line);
+  border-radius: var(--ht-radius-plate);
+  background: var(--ht-surface);
+  cursor: pointer;
+}
+
+.detail__thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.detail__thumb[aria-pressed='true'] {
+  border-color: var(--ht-signal-deep);
+  outline: 2px solid var(--ht-signal);
+}
+
+.detail__thumb:focus-visible {
+  outline: var(--ht-focus-ring-width) solid var(--ht-signal-deep);
+  outline-offset: var(--ht-focus-ring-offset);
 }
 
 .detail__image--empty {

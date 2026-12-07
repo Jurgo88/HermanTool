@@ -53,6 +53,12 @@ NORMATIVE. Read it before implementing anything non-trivial.
   day rate per started late day; attested like an OnSitePayment, never from
   the deposit; Settlement refused until attested; same-day return to pool
 
+- Part 4 §16.14 — catalog images uploaded by the Operator (D-78,
+  supersedes D-56): `catalog_images` table, up to 8 per AssetType, position
+  0 primary; browser fits 800×800 WebP (JPEG on Safari), presigned PUT to
+  the `hermantool-catalog-images` bucket, HEAD-confirmed (D-40), served by
+  `server/routes/catalog-img/`; `asset_types.image_file` no longer read
+
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)
 2. Part 4 §16.3 interface-design decisions (D-43…D-53) — for
@@ -113,7 +119,9 @@ PowerSource, UseArea, Accessory.
 - DB + auth: Supabase — direct Postgres connection plus Auth. NOT 
   used: Data API/PostgREST (disabled), client-side supabase-js, 
   RLS-as-logic, Edge Functions (D-25, D-31).
-- Storage: Cloudflare R2, two buckets (evidence unbacked, conditions backed)
+- Storage: Cloudflare R2, EU jurisdiction (D-71): evidence (unbacked),
+  conditions (backed), catalog-images (Operator-uploaded, served
+  same-origin via /catalog-img/, D-78)
 - Payments: Stripe, Tenant's own account, hosted checkout
 - Email: Resend
 - Error tracking: Sentry Developer, PII scrubbed in SDK

@@ -1,5 +1,6 @@
 import { listBrowsableAssetTypes } from '../../contexts/catalog'
 import { createCatalogDeps } from '../../utils/catalog-deps'
+import { primaryCatalogImageUrl } from '../../utils/catalog-image-view'
 import { getSeededTenantId } from '../../utils/tenant'
 
 // FR-02, W1, P2 §7: a Visitor browses published AssetTypes without
@@ -25,7 +26,7 @@ export default defineEventHandler(async (event) => {
       depositAmount: assetType.depositAmount,
       powerSourceId: assetType.powerSourceId,
       useAreaIds: assetType.useAreaIds,
-      imageFile: assetType.imageFile,
+      imageUrl: primaryCatalogImageUrl(assetType.imageKeys),
     }))
   } finally {
     await close()

@@ -9,14 +9,14 @@ const washer = {
   name: 'Vysokotlakový čistič',
   dayRate: { amount: 2500, currency: 'EUR' },
   depositAmount: { amount: 12500, currency: 'EUR' },
-  imageFile: null,
+  imageUrl: null,
 }
 const busy = {
   id: 8,
   name: 'Rotačná kefa',
   dayRate: { amount: 1500, currency: 'EUR' },
   depositAmount: { amount: 7500, currency: 'EUR' },
-  imageFile: null,
+  imageUrl: null,
 }
 
 registerEndpoint('/api/public/asset-types/7/availability', () => ({

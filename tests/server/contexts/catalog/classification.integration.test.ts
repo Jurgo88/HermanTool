@@ -100,7 +100,6 @@ describe.skipIf(!databaseUrl)('Catalog classification migration (integration)', 
         { label: 'Max. rýchlosť reťaze', value: '8 m/s' },
       ],
       includedContents: '1× batéria',
-      imageFile: 'aku-retazova-pila-ppaghs-20-li-a1.webp',
     })
 
     const reread = await repo.getAssetType(tenantA, created.id)
@@ -112,7 +111,7 @@ describe.skipIf(!databaseUrl)('Catalog classification migration (integration)', 
         { label: 'Max. rýchlosť reťaze', value: '8 m/s' },
       ],
       includedContents: '1× batéria',
-      imageFile: 'aku-retazova-pila-ppaghs-20-li-a1.webp',
+      imageKeys: [],
     })
 
     const cleared = await updateAssetType(repo, {
@@ -120,10 +119,9 @@ describe.skipIf(!databaseUrl)('Catalog classification migration (integration)', 
       assetTypeId: created.id,
       operatorId,
       powerSourceId: null,
-      imageFile: null,
       useAreaIds: [garden.id],
     })
-    expect(cleared).toMatchObject({ powerSourceId: null, imageFile: null, useAreaIds: [garden.id] })
+    expect(cleared).toMatchObject({ powerSourceId: null, useAreaIds: [garden.id] })
   })
 
   it('refuses a cross-Tenant link at the schema level (FR-33)', async () => {

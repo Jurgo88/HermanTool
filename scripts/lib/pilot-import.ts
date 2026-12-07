@@ -1,8 +1,8 @@
 // The pilot catalog bootstrap (D-60, FR-25; issue #154). planPilotImport
 // is pure — it decides what is missing — and applyPilotImport carries the
 // plan out through the Catalog and Asset Registry domain operations, so
-// every rule those enforce (tenant scope, attribution, Accessory depth,
-// image manifest) applies to the import exactly as to the admin surface.
+// every rule those enforce (tenant scope, attribution, Accessory depth)
+// applies to the import exactly as to the admin surface.
 //
 // Idempotent by name within the Tenant: an AssetType, PowerSource or
 // UseArea whose name already exists is skipped, never updated, and gets
@@ -112,12 +112,11 @@ export async function applyPilotImport(
     operatorId: string
     rows: PilotCatalogRow[]
     plan: PilotImportPlan
-    shippedImages: readonly string[]
     publish: boolean
   },
 ): Promise<PilotImportResult> {
   const { catalog, assetRegistry } = deps
-  const { tenantId, operatorId, rows, plan, shippedImages, publish } = params
+  const { tenantId, operatorId, rows, plan, publish } = params
 
   for (const [kind, labels] of [
     ['powerSource', plan.powerSources],
@@ -144,7 +143,6 @@ export async function applyPilotImport(
 
   let registeredAssets = 0
   for (const row of plan.assetTypes) {
-    const imageFile = `${row.key}.webp`
     const principalId = row.principalKey ? assetTypeIdByKey.get(row.principalKey) : undefined
     if (row.principalKey && principalId === undefined) {
       throw new Error(`${row.key}: principal "${row.principalKey}" was not imported.`)
@@ -162,7 +160,6 @@ export async function applyPilotImport(
       specifications: row.specifications,
       includedContents: row.includedContents,
       handlingNotice: row.handlingNotice,
-      imageFile: shippedImages.includes(imageFile) ? imageFile : null,
       principalIds: principalId === undefined ? [] : [principalId],
     })
     assetTypeIdByKey.set(row.key, assetType.id)

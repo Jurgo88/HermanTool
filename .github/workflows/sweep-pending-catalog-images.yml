@@ -1,0 +1,25 @@
+# Sweep pending catalog images (D-78). Mirrors
+# ./sweep-unconfirmed-condition-reports.yml, same reasoning, different
+# bucket/context.
+name: Sweep pending catalog images
+
+on:
+  schedule:
+    - cron: '7 * * * *'
+  workflow_dispatch: {}
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the sweep-pending-images endpoint
+        run: |
+          http_status=$(curl -sS -o /tmp/sweep-response.json -w "%{http_code}" \
+            -X POST "${{ vars.SWEEP_SITE_URL }}/api/internal/catalog/sweep-pending-images" \
+            -H "Authorization: Bearer ${{ secrets.SWEEP_JOB_SECRET }}")
+          echo "HTTP status: $http_status"
+          cat /tmp/sweep-response.json
+          if [ "$http_status" -ge 400 ]; then
+            echo "::error::Sweep endpoint returned HTTP $http_status"
+            exit 1
+          fi

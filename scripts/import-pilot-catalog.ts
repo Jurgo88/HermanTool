@@ -11,7 +11,6 @@
 import { existsSync } from 'node:fs'
 import { createDatabaseClient } from '../server/utils/db'
 import { getSeededTenantId } from '../server/utils/tenant'
-import { CATALOG_IMAGE_FILES } from '../server/utils/catalog-image-manifest'
 import { createPostgresCatalogRepository } from '../server/contexts/catalog'
 import { createPostgresAssetRegistryRepository } from '../server/contexts/asset-registry'
 import { readPilotCatalog } from './lib/pilot-catalog-csv'
@@ -72,7 +71,7 @@ async function main() {
 
     const result = await applyPilotImport(
       { catalog, assetRegistry: createPostgresAssetRegistryRepository(sql) },
-      { tenantId, operatorId, rows, plan, shippedImages: CATALOG_IMAGE_FILES, publish },
+      { tenantId, operatorId, rows, plan, publish },
     )
     console.log(
       `\nCreated ${result.createdAssetTypes} AssetTypes and registered ${result.registeredAssets} Assets.`,

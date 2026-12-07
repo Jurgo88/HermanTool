@@ -17,6 +17,7 @@ import { formatMoney } from '~/utils/format'
 import { loginLocation } from '~/utils/operator-redirect'
 import { getErrorCode } from '~/utils/error-code'
 import type { EditableAssetType } from '~/components/AssetTypeEditor.vue'
+import type { CatalogImageView } from '~/components/CatalogImageGallery.vue'
 
 definePageMeta({ layout: 'admin' })
 
@@ -43,7 +44,6 @@ const router = useRouter()
 const assetTypes = ref<AssetTypeView[]>([])
 const powerSources = ref<Entry[]>([])
 const useAreas = ref<Entry[]>([])
-const images = ref<readonly string[]>([])
 const errorCode = ref<string | null>(null)
 const savedId = ref<number | null>(null)
 
@@ -68,10 +68,9 @@ async function load() {
 
 async function loadEditorOptions() {
   try {
-    ;[powerSources.value, useAreas.value, images.value] = await Promise.all([
+    ;[powerSources.value, useAreas.value] = await Promise.all([
       requestFetch<Entry[]>('/api/catalog/classification/power-sources'),
       requestFetch<Entry[]>('/api/catalog/classification/use-areas'),
-      requestFetch<string[]>('/api/catalog/images'),
     ])
   } catch (err: unknown) {
     await handleFetchError(err)
@@ -253,6 +252,13 @@ function requestClosePanel() {
 
 function discardPanelChanges() {
   closePanel()
+}
+
+// D-78: images are saved by the gallery itself; only the list's thumbnail
+// needs to follow.
+function onImagesChange(id: number, images: CatalogImageView[]) {
+  const assetType = assetTypes.value.find((a) => a.id === id)
+  if (assetType) assetType.imageUrl = images[0]?.url ?? null
 }
 
 async function saveEdit(body: Record<string, unknown>) {
@@ -532,8 +538,8 @@ await Promise.all([load(), loadEditorOptions()])
         <li v-for="assetType in visible" :key="assetType.id" class="admin-catalog__row">
           <span class="admin-catalog__thumb" aria-hidden="true">
             <img
-              v-if="assetType.imageFile"
-              :src="`/catalog/${assetType.imageFile}`"
+              v-if="assetType.imageUrl"
+              :src="assetType.imageUrl"
               alt=""
               width="96"
               height="96"
@@ -790,10 +796,10 @@ await Promise.all([load(), loadEditorOptions()])
           :asset-type="editing"
           :power-sources="powerSources"
           :use-areas="useAreas"
-          :images="images"
           :principal-candidates="principalCandidates"
           @save="saveEdit"
           @dirty-change="editorDirty = $event"
+          @images-change="onImagesChange(editing.id, $event)"
         />
       </template>
       <template #footer>

@@ -405,8 +405,8 @@ async function pay() {
           >
             <span class="checkout__thumb" aria-hidden="true">
               <img
-                v-if="line.imageFile"
-                :src="`/catalog/${line.imageFile}`"
+                v-if="line.imageUrl"
+                :src="line.imageUrl"
                 alt=""
                 width="96"
                 height="96"

@@ -20,7 +20,7 @@ interface AssetTypeView {
   dayRate: MonetaryAmountView
   powerSourceId: number | null
   useAreaIds: number[]
-  imageFile: string | null
+  imageUrl: string | null
 }
 
 interface ClassificationView {
@@ -91,7 +91,7 @@ function clearSelection() {
           :asset-type-id="assetType.id"
           :name="assetType.name"
           :day-rate="assetType.dayRate"
-          :image-file="assetType.imageFile"
+          :image-url="assetType.imageUrl"
         />
       </li>
     </ul>

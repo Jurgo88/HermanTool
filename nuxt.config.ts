@@ -134,12 +134,14 @@ export default defineNuxtConfig({
     // server/contexts/customer-identity-compliance/r2-gateway.ts
     // (r2BucketEvidence, unbacked, D-27) and
     // server/contexts/handover-possession/r2-gateway.ts
-    // (r2BucketConditions, backed up, D-27).
+    // (r2BucketConditions, backed up, D-27), and
+    // server/contexts/catalog/r2-gateway.ts (r2BucketCatalogImages, D-78).
     r2AccessKeyId: '',
     r2SecretAccessKey: '',
     r2Endpoint: '',
     r2BucketEvidence: '',
     r2BucketConditions: '',
+    r2BucketCatalogImages: '',
 
     // AI tool recommendation (D-64; #214) — see
     // server/contexts/tool-recommendation/model-gateway.ts, the one file

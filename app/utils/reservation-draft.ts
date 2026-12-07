@@ -93,7 +93,7 @@ export function parseStoredDraft(raw: string | null): DraftReservationLine[] {
       Number.isInteger(line.quantity) &&
       line.quantity > 0 &&
       (line.principalAssetTypeId === undefined || Number.isInteger(line.principalAssetTypeId)) &&
-      (line.imageFile === undefined || line.imageFile === null || typeof line.imageFile === 'string'),
+      (line.imageUrl === undefined || line.imageUrl === null || typeof line.imageUrl === 'string'),
   )
   return valid ? (data as DraftReservationLine[]) : []
 }

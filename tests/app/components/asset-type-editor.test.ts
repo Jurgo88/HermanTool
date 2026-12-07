@@ -13,7 +13,7 @@ const assetType = {
   specifications: [],
   includedContents: '',
   handlingNotice: '',
-  imageFile: null,
+  imageUrl: null,
   principalIds: [],
   compatibleIds: [],
 }

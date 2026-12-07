@@ -12,6 +12,7 @@ import { applyOnlinePaymentDiscount } from '../../../contexts/payments'
 import { getSeededTenantId } from '../../../utils/tenant'
 import { getTenantSettings } from '../../../utils/tenant-settings'
 import { isOnlinePaymentEnabled } from '../../../utils/online-payment'
+import { catalogImageUrls, primaryCatalogImageUrl } from '../../../utils/catalog-image-view'
 
 // S-02 (D-58), FR-02: one published AssetType with its D-55 content and
 // its D-57 Accessories and D-62 CompatibleAssetTypes, for a Visitor — no session, nothing written, same
@@ -50,21 +51,23 @@ export default defineEventHandler(async (event) => {
       specifications: assetType.specifications,
       includedContents: assetType.includedContents,
       handlingNotice: assetType.handlingNotice,
-      imageFile: assetType.imageFile,
+      // D-78: same-origin URLs, primary first.
+      imageUrl: primaryCatalogImageUrl(assetType.imageKeys),
+      imageUrls: catalogImageUrls(assetType.imageKeys),
       accessories: accessories.map((accessory) => ({
         id: accessory.id,
         name: accessory.name,
         dayRate: accessory.dayRate,
         depositAmount: accessory.depositAmount,
         hourlyRate: accessory.hourlyRate,
-        imageFile: accessory.imageFile,
+        imageUrl: primaryCatalogImageUrl(accessory.imageKeys),
       })),
       compatible: compatible.map((other) => ({
         id: other.id,
         name: other.name,
         dayRate: other.dayRate,
         depositAmount: other.depositAmount,
-        imageFile: other.imageFile,
+        imageUrl: primaryCatalogImageUrl(other.imageKeys),
       })),
     }
   } catch (err) {

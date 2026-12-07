@@ -26,6 +26,8 @@ export type JobName =
   | 'tool_recommendation_purge'
   // D-69, IR-07 (#75), migration 20261203090000.
   | 'customer_erasure'
+  // D-78, migration 20261207160000.
+  | 'pending_catalog_image_sweep'
 
 export type JobOutcome = 'success' | 'failure'
 
@@ -142,6 +144,7 @@ const ALL_JOB_NAMES: JobName[] = [
   'unconfirmed_condition_report_sweep',
   // D-69, IR-07: a retention promise, so the owner sees it like evidence_erasure.
   'customer_erasure',
+  'pending_catalog_image_sweep',
 ]
 
 // FR-40/FR-44: one entry per known job, even one that has never run

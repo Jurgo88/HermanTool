@@ -9,7 +9,6 @@ import {
 import { createClassificationEntry } from '../../../../server/contexts/catalog/classification'
 import {
   AssetTypeNotFoundError,
-  InvalidImageFileError,
   InvalidSpecificationError,
   PowerSourceNotFoundError,
   UseAreaNotFoundError,
@@ -47,7 +46,7 @@ describe('AssetType classification (D-54)', () => {
       specifications: [],
       includedContents: '',
       handlingNotice: '',
-      imageFile: null,
+      imageKeys: [],
     })
   })
 
@@ -138,22 +137,6 @@ describe('AssetType presentation content (D-55, D-56)', () => {
     ).rejects.toThrow(InvalidSpecificationError)
   })
 
-  it('accepts a bare kebab-case .webp file name and nothing else', async () => {
-    await expect(
-      createAssetType(repo, { ...base, imageFile: 'kotucova-pila-pphks-1800-a1.webp' }),
-    ).resolves.toMatchObject({ imageFile: 'kotucova-pila-pphks-1800-a1.webp' })
-    for (const bad of [
-      '../secret.webp',
-      'https://cdn.example/x.webp',
-      'Pila.webp',
-      'pila.png',
-      'a/b.webp',
-    ]) {
-      await expect(createAssetType(repo, { ...base, imageFile: bad })).rejects.toThrow(
-        InvalidImageFileError,
-      )
-    }
-  })
 })
 
 describe('getPublishedAssetType (S-02, FR-02)', () => {
