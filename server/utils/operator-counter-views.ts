@@ -43,6 +43,15 @@ export interface TodaysReturn {
 
 // Exported for server/utils/overdue-noshow-views.ts's own reuse — same
 // lookup, same composition-root reasoning, no reason to duplicate it.
+// Day Reservations first (no time), then hourly ones by their time; stable.
+function byTime<T extends { period: { startMinute?: number; endMinute?: number } }>(
+  reservations: T[],
+  edge: 'start' | 'end',
+): T[] {
+  const key = (r: T) => (edge === 'start' ? r.period.startMinute : r.period.endMinute) ?? -1
+  return [...reservations].sort((a, b) => key(a) - key(b))
+}
+
 export async function describeReservation(
   deps: Pick<OperatorCounterViewsDeps, 'catalogRepo' | 'identityRepo'>,
   tenantId: TenantId,
@@ -75,7 +84,8 @@ export async function listTodaysPickups(
   params: { tenantId: TenantId; today: string },
 ): Promise<TodaysPickup[]> {
   const { tenantId, today } = params
-  const reservations = await deps.availabilityRepo.listReservationsStartingOn(tenantId, today)
+  // D-67 (#289): hourly pickups in time order, after the day ones.
+  const reservations = byTime(await deps.availabilityRepo.listReservationsStartingOn(tenantId, today), 'start')
 
   const pickups: TodaysPickup[] = []
   for (const reservation of reservations) {
@@ -96,7 +106,7 @@ export async function listTodaysReturns(
   params: { tenantId: TenantId; today: string },
 ): Promise<TodaysReturn[]> {
   const { tenantId, today } = params
-  const reservations = await deps.availabilityRepo.listReservationsEndingOn(tenantId, today)
+  const reservations = byTime(await deps.availabilityRepo.listReservationsEndingOn(tenantId, today), 'end')
 
   const returns: TodaysReturn[] = []
   for (const reservation of reservations) {

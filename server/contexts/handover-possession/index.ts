@@ -111,6 +111,26 @@ export {
   currentOnSitePayment,
 } from './on-site-payment'
 
+// D-67, D-77 (#289): the late return of an hourly Reservation.
+export type {
+  LateReturn,
+  LateReturnSurchargePayment,
+  LateReturnSurchargeRepository,
+} from './late-return'
+export {
+  LATE_RETURN_TOLERANCE_MINUTES,
+  LateReturnSurchargeAlreadyAttestedError,
+  LateReturnSurchargeCorrectionError,
+  LateReturnSurchargeNotDueError,
+  LateReturnSurchargeNotSettledError,
+  assertLateReturnSurchargeSettled,
+  attestLateReturnSurcharge,
+  createPostgresLateReturnSurchargeRepository,
+  currentLateReturnSurchargePayment,
+  intraDayEndInstant,
+  lateReturnOf,
+} from './late-return'
+
 export type { PerformHandoverOutDeps, PerformHandoverOutParams, PerformHandoverOutResult } from './handover-out'
 export { performHandoverOut } from './handover-out'
 

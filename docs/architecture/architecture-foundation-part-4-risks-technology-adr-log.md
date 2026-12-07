@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -351,6 +351,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-73** | **The pilot launches without online payment: every Reservation is paid on site (D-65). Stripe stays built behind a switch, `NUXT_PUBLIC_ONLINE_PAYMENT_ENABLED`, off by default and enforced by the server.** | P4 §16.9 | accepted — owner decision 4 Dec 2026 |
 | **D-74** | **Delivery and Collection are one service, priced from the road distance: (flat fee, if set) + one-way road km from the Tenant's origin × per-km rate, computed by Mapy.com at checkout. A Tenant-set maximum distance replaces the municipality zone. Beyond it, or when the price cannot be computed, the Customer asks to be called (D-66's outside-zone path, priced once per service).** | P4 §16.10 | accepted — owner decision 4 Dec 2026; supersedes D-66's zone pricing and "no maps provider"; built (#268) |
 | **D-76** | **Hourly rental built: the D-33 holds counter at 30-minute slots (48 per day), opening hours Mon–Fri 7:00–17:00 and Sat 8:00–12:00 as the initial Tenant setting, a 1-hour minimum, on-site pickup and payment only.** | P4 §16.12 | accepted — owner decision 7 Dec 2026; builds D-67 before launch; foundation built (#287) |
+| **D-77** | **The late return of an hourly Reservation: past the 10-minute tolerance, every started hour after the reserved end at the hourly rate, at most the day rate per started late day. The server computes it; the Operator attests it like an OnSitePayment; it is never taken from the deposit; Settlement is refused until it is attested. A settled hourly Asset rejoins the pool the same day.** | P4 §16.13 | accepted — owner decision 7 Dec 2026; built (#289) |
 | **D-75** | **The Customer picks a requested time for Delivery and for Collection: 08:00–17:00 in 30-minute steps, the same list for both legs. The Operator confirms it by phone and may agree another. The half-day (`time_window`) is derived from the time and kept for older legs.** | P4 §16.11 | accepted — owner decision 6 Dec 2026; closes D-74's open delivery time; built (#282) |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
@@ -1012,7 +1013,22 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 - **Read side:** a day's availability for a day rental is the pool less its busiest slot; the S-02 hourly picker lists start and end times with a free unit in every slot up to the end plus the buffer, as "HH:MM" from the server (D-51).
 - **Data (D-30, expand):** `reservations.start_minute`, `end_minute`, `hold_end_minute` (null for day Reservations; a check keeps an intra-day one on one day, on 30-minute steps); `asset_types.hourly_rate_amount`/`_currency`; `tenant_settings.opening_hours`, `hourly_buffer_minutes`, `hourly_min_minutes`. `asset_type_day_holds` stays, mirrored into slots by a trigger during the deploy; a contract step drops both.
 - **Price:** started hours × hourly rate, capped at the day rate (D-67); deposit = day deposit.
-- **Still to build:** S-02 and S-03 for the Customer (#288), the counter: HandoverOut/HandoverIn of an hourly Reservation, the 10-minute tolerance and the late-return surcharge (#289).
+- **Still to build:** S-02 and S-03 for the Customer (#288, built #291), the counter: HandoverOut/HandoverIn of an hourly Reservation, the 10-minute tolerance and the late-return surcharge (#289, built — §16.13, D-77).
+
+## 16.13 Late return of an hourly Reservation (7 December 2026)
+
+### D-77 — The late-return surcharge, attested at the counter; Settlement waits for it
+
+**Decided by the owner on 7 December 2026** (#289), building D-67's tolerance and surcharge.
+
+- **Late (derived, FR-28):** the RentalAgreement's HandoverIn instant against the Reservation's reserved end, in the Tenant's zone (an end of 24:00 is the next midnight). Up to 10 minutes after the end is on time (D-67). Past that, **every started hour counted from the reserved end** is charged at the AssetType's hourly rate — 11:15 for an 11:00 end is one hour, 12:05 is two.
+- **Cap (owner):** at most the **day rate for each started late day** — a late hourly return never costs more than renting by the day. Without an hourly rate (removed since), each started late day costs the day rate.
+- **Nothing stored but the attestation:** the amount is recomputed by the server whenever it is asked for and never taken from the request. The Operator takes it through the Tenant's eKasa and attests method and amount, PIN-resolved (D-48, FR-34), in `late_return_surcharge_payments` — append-only, a correction supersedes the attestation in force with a reason (P1, D-10), one original per RentalAgreement enforced by a unique index. A separate table, like `delivery_fee_payments`, so D-65's one rental fee per ReservationGroup stays untouched.
+- **Never from the deposit:** the deposit is for damage with paired ConditionReports (FR-20); the surcharge is a separate payment.
+- **Settlement waits (owner):** completing Settlement (the deposit return) is refused with `LateReturnSurchargeNotSettledError` while a surcharge is due and not attested; S-10 disables the control and shows the surcharge panel.
+- **Back to the pool the same day:** D-67 supersedes D-09 for hourly Reservations — the slot holds already keep the buffer after the reserved end, so a settled hourly Asset returns to Rentable at once and another hourly rental may follow the same day.
+- **Counter views:** today's pickups and returns are ordered by time; an hourly Reservation is Overdue once its end plus the tolerance has passed (S-12 shows how late, in minutes and hours) and is not a NoShow before its start time. Day Reservations keep D-17.
+- **Data (D-30, expand):** `late_return_surcharge_payments` (Tenant, RentalAgreement, amount with currency, method, Operator, `supersedes_id`, `correction_reason`), RLS on, no policies.
 
 ## 16.11 The requested delivery time (6 December 2026)
 

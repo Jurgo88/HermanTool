@@ -20,7 +20,7 @@
 // only HandoverOut and HandoverIn are the two named repairs (Finding 9).
 import { randomUUID } from 'node:crypto'
 import { markAssetRentable, type AssetRegistryRepository } from '../asset-registry'
-import type { AvailabilityReservationRepository } from '../availability-reservation'
+import { isIntraDay, type AvailabilityReservationRepository } from '../availability-reservation'
 import {
   reanchorRetentionDeadlineForCustomer,
   RetentionWindowNotConfiguredError,
@@ -275,8 +275,13 @@ export async function markAssetReturnedToPool(
   // Unreachable via FK integrity — kept as a checked invariant.
   if (!reservation) throw new RentalAgreementNotFoundError(rentalAgreementId)
 
-  const readyDay = addOneDay(reservation.period.endDay)
-  if (formatDay(today) < readyDay) throw new AssetNotYetReturnableError(agreement.assetId, readyDay)
+  // D-67 supersedes D-09 for hourly Reservations: the slot holds already
+  // keep the buffer after the reserved end, so the Asset rejoins the pool
+  // once it is settled, the same day — another hourly rental may follow.
+  if (!isIntraDay(reservation.period)) {
+    const readyDay = addOneDay(reservation.period.endDay)
+    if (formatDay(today) < readyDay) throw new AssetNotYetReturnableError(agreement.assetId, readyDay)
+  }
 
   await markAssetRentable(assetRegistryRepo, { tenantId, assetId: agreement.assetId, operatorId })
 

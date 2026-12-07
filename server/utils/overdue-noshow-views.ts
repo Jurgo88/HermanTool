@@ -11,10 +11,20 @@
 // half of FR-29) is issue #36 (Milestone 8, Notification — not built).
 // This file only answers the query; nothing here sends anything.
 import type { AssetRegistryRepository } from '../contexts/asset-registry'
-import type { AvailabilityReservationRepository, Reservation } from '../contexts/availability-reservation'
+import {
+  isIntraDay,
+  wholeMinutesBetween,
+  type AvailabilityReservationRepository,
+  type Reservation,
+} from '../contexts/availability-reservation'
 import type { CatalogRepository } from '../contexts/catalog'
 import type { CustomerIdentityComplianceRepository } from '../contexts/customer-identity-compliance'
-import type { HandoverPossessionRepository, RentalAgreement } from '../contexts/handover-possession'
+import {
+  LATE_RETURN_TOLERANCE_MINUTES,
+  intraDayEndInstant,
+  type HandoverPossessionRepository,
+  type RentalAgreement,
+} from '../contexts/handover-possession'
 import type { TenantId } from '../contexts/_shared'
 import { describeReservation } from './operator-counter-views'
 
@@ -30,6 +40,10 @@ export interface OverdueEntry {
   reservation: Reservation
   rentalAgreement: RentalAgreement
   daysOverdue: number
+  // D-67 (#289): for an hourly Reservation, the minutes since its reserved
+  // end (it is Overdue once the 10-minute tolerance has passed); null for
+  // a day Reservation.
+  lateMinutes: number | null
   // Finding 12's fix for FR-29: the earliest day this Asset's continued
   // absence makes confirmed demand exceed Rentable supply for its
   // AssetType. Null means "unaffected" within the scan horizon —
@@ -45,6 +59,25 @@ export interface NoShowEntry {
   assetTypeName: string
   customerName: string
   customerPhone: string | null
+}
+
+// D-67: minutes since an hourly Reservation's reserved end, or null when it
+// is not past the tolerance (or is a day Reservation). `any` keeps a past
+// end even inside the tolerance, for showing an entry already listed.
+function lateMinutesOf(reservation: Reservation, now: Date, any = false): number | null {
+  const end = intraDayEndInstant(reservation.period)
+  if (!end) return null
+  const minutes = wholeMinutesBetween(end, now)
+  if (any) return Math.max(0, minutes)
+  return minutes > LATE_RETURN_TOLERANCE_MINUTES ? minutes : null
+}
+
+function hasNotStartedYet(reservation: Reservation, now: Date): boolean {
+  const { period } = reservation
+  if (!isIntraDay(period)) return false
+  const end = intraDayEndInstant(period)!
+  const start = end.getTime() - (period.endMinute - period.startMinute) * 60_000
+  return now.getTime() < start
 }
 
 function addOneDay(day: string): string {
@@ -90,10 +123,18 @@ async function findShortfallDay(
 // explicitly rejects as the ranking key.
 export async function listOverdue(
   deps: OverdueNoShowViewsDeps,
-  params: { tenantId: TenantId; today: string },
+  params: { tenantId: TenantId; today: string; now?: Date },
 ): Promise<OverdueEntry[]> {
-  const { tenantId, today } = params
-  const candidates = await deps.availabilityRepo.listReservationsEndedBefore(tenantId, today)
+  const { tenantId, today, now = new Date() } = params
+  // D-67 (#289): an hourly Reservation ending today is Overdue too, once its
+  // end plus the tolerance has passed — derived from the clock, never stored.
+  const endingToday = (await deps.availabilityRepo.listReservationsEndingOn(tenantId, today)).filter(
+    (reservation) => lateMinutesOf(reservation, now) !== null,
+  )
+  const candidates = [
+    ...(await deps.availabilityRepo.listReservationsEndedBefore(tenantId, today)),
+    ...endingToday,
+  ]
 
   const entries: OverdueEntry[] = []
   const shortfallByAssetType = new Map<number, string | null>()
@@ -114,6 +155,7 @@ export async function listOverdue(
       reservation,
       rentalAgreement,
       daysOverdue: daysBetween(reservation.period.endDay, today),
+      lateMinutes: isIntraDay(reservation.period) ? lateMinutesOf(reservation, now, true) : null,
       shortfallDay: shortfallByAssetType.get(reservation.assetTypeId)!,
       assetTypeName,
       customerName,
@@ -136,10 +178,13 @@ export async function listOverdue(
 // launch-blocking, untouched here).
 export async function listNoShows(
   deps: Pick<OverdueNoShowViewsDeps, 'availabilityRepo' | 'handoverRepo' | 'catalogRepo' | 'identityRepo'>,
-  params: { tenantId: TenantId; today: string },
+  params: { tenantId: TenantId; today: string; now?: Date },
 ): Promise<NoShowEntry[]> {
-  const { tenantId, today } = params
-  const candidates = await deps.availabilityRepo.listReservationsStartedOnOrBefore(tenantId, today)
+  const { tenantId, today, now = new Date() } = params
+  // D-67 (#289): an hourly Reservation is not a NoShow before its start time.
+  const candidates = (await deps.availabilityRepo.listReservationsStartedOnOrBefore(tenantId, today)).filter(
+    (reservation) => !hasNotStartedYet(reservation, now),
+  )
 
   const entries: NoShowEntry[] = []
   for (const reservation of candidates) {

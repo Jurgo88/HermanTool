@@ -527,6 +527,8 @@ async function confirmHandoverIn(pin: string) {
   }
 }
 
+// D-77 (#289): Settlement waits for an attested late-return surcharge.
+const lateReturnBlocking = ref(false)
 const returnedAmountEuros = ref('')
 const deductionReason = ref('')
 const submittingSettlement = ref(false)
@@ -912,6 +914,11 @@ async function confirmSettlement(pin: string) {
         }}
       </p>
       <p v-if="!pairedEvidenceComplete">{{ sk.adminCounter.pairedEvidenceIncompleteNote }}</p>
+      <LateReturnSurcharge
+        v-if="settlingAgreementId"
+        :rental-agreement-id="settlingAgreementId"
+        @status="lateReturnBlocking = $event.blocking"
+      />
       <form @submit.prevent="showSettlementPinPrompt = true">
         <AppField :label="sk.adminCounter.returnedAmountLabel">
           <template #default="slotProps">
@@ -937,7 +944,7 @@ async function confirmSettlement(pin: string) {
             />
           </template>
         </AppField>
-        <AppButton type="submit" size="counter" class="counter-submit">{{
+        <AppButton type="submit" size="counter" class="counter-submit" :disabled="lateReturnBlocking">{{
           sk.adminCounter.submitSettlementAction
         }}</AppButton>
       </form>

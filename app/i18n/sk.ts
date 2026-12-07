@@ -376,6 +376,11 @@ export const sk = {
   // that is fine, that is what the fallback is for.
   errors: {
     operator: {
+      // D-67, D-77 (#289).
+      LateReturnSurchargeNotSettledError:
+        'Najprv potvrďte prijatie doplatku za neskoré vrátenie, potom dokončite vyúčtovanie zálohy.',
+      LateReturnSurchargeAlreadyAttestedError: 'Doplatok za neskoré vrátenie je už potvrdený.',
+      LateReturnSurchargeNotDueError: 'Náradie bolo vrátené včas, doplatok sa neplatí.',
       // D-67, D-76 (#287).
       InvalidHourlyRentalSettingsError:
         'Nastavenia hodinového prenájmu sa nedajú uložiť. Skontrolujte otváracie hodiny, rezervu a najkratší prenájom.',
@@ -1104,6 +1109,19 @@ export const sk = {
     incomplete: 'Vyplňte, kedy sa to naozaj stalo, a dôvod dodatočného záznamu.',
   },
   // S-10 (D-65): the counter attests the rental fee taken through eKasa.
+  // D-67, D-77 (#289): the late-return surcharge of an hourly rental.
+  lateReturn: {
+    heading: 'Doplatok za neskoré vrátenie',
+    loading: 'Zisťujem, či bolo vrátenie včas…',
+    loadError: 'Nepodarilo sa zistiť, či bolo vrátenie včas.',
+    retryAction: 'Skúsiť znova',
+    late: 'Vrátené {late} po dohodnutom čase · začatých hodín: {hours}.',
+    capped: 'Účtuje sa najviac cena za deň za každý začatý deň.',
+    due: 'Prijmite na mieste {amount}',
+    attestAction: 'Potvrdiť prijatie doplatku',
+    requiredHint: 'Doplatok sa nestrháva zo zálohy. Kým ho nepotvrdíte, vyúčtovanie zálohy sa nedá dokončiť.',
+    attested: 'Doplatok prijatý {amount} ({method}), {time}.',
+  },
   onSitePayment: {
     heading: 'Nájomné',
     loading: 'Zisťujem stav platby…',
@@ -1272,6 +1290,8 @@ export const sk = {
     noShortfall: 'Momentálne neohrozuje inú rezerváciu',
     actualValueOverdue: 'u zákazníka, po termíne',
     daysOverdueLabel: 'Dní po termíne',
+    // D-67 (#289): an hourly Reservation past its end time.
+    lateLabel: 'Po čase vrátenia',
     viewAssetAction: 'Karta náradia',
   },
   adminCounterNoShows: {

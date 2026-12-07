@@ -469,6 +469,25 @@ describe('performHandoverIn / completeSettlement / markAssetReturnedToPool', () 
       expect(asset?.status).toBe('under_inspection')
     })
 
+    it("returns an hourly Reservation's Asset to Rentable the same day (D-67 supersedes D-09)", async () => {
+      const { rentalAgreement } = await handInAndSettle()
+      const hourlyView = {
+        ...availabilityRepo,
+        async getReservation(tenantId: TenantId, id: number) {
+          const r = await availabilityRepo.getReservation(tenantId, id)
+          return r && { ...r, period: { startDay: '2026-03-07', endDay: '2026-03-07', startMinute: 540, endMinute: 660 } }
+        },
+      }
+
+      await markAssetReturnedToPool(
+        { repo: handoverRepo, assetRegistryRepo: assetRegistry, availabilityRepo: hourlyView },
+        { tenantId: tenantA, rentalAgreementId: rentalAgreement.id, operatorId, today: new Date('2026-03-07T12:00:00.000Z') },
+      )
+
+      const asset = await assetRegistry.getAsset(tenantA, rentalAgreement.assetId)
+      expect(asset?.status).toBe('rentable')
+    })
+
     it('returns the Asset to Rentable on the day after the RentalPeriod ends (D-09)', async () => {
       const { rentalAgreement } = await handInAndSettle()
 

@@ -113,6 +113,14 @@ export function formatRentalPeriod(period: RentalPeriodView): string {
   return `${formatDay(period.startDay)}, ${start} – ${end}`
 }
 
+// D-67 (#289): how late an hourly return is — "25 min", "2 h 5 min".
+export function formatLateMinutes(minutes: number): string {
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  if (hours === 0) return `${rest} min`
+  return rest === 0 ? `${hours} h` : `${hours} h ${rest} min`
+}
+
 export function isIntraDayPeriod(period: RentalPeriodView): boolean {
   return (
     (period.startTime != null && period.endTime != null) ||

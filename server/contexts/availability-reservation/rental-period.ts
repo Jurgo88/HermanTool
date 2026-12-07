@@ -75,6 +75,18 @@ export function validateRentalPeriod(period: RentalPeriod): void {
   }
 }
 
+// D-67 (#289): whole minutes from one instant to a later one (negative when
+// `to` is earlier). Instant arithmetic stays here (D-12).
+export function wholeMinutesBetween(from: Date, to: Date): number {
+  return Math.floor((to.getTime() - from.getTime()) / 60_000)
+}
+
+// D-77 (#289): how many days a span of minutes starts — 1 minute to 24 h is
+// one, a minute more is two. Day arithmetic stays here (D-12).
+export function startedDaysOfMinutes(minutes: number): number {
+  return Math.ceil(minutes / MINUTES_PER_DAY)
+}
+
 // D-67: a RentalPeriod inside one day, with a start and an end time.
 export function isIntraDay(
   period: RentalPeriod,
