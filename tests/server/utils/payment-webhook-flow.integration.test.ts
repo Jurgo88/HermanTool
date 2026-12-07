@@ -39,7 +39,7 @@ describe.skipIf(!databaseUrl)('applyProviderWebhookEvent concurrency (IR-11, int
     sql = createDatabaseClient(databaseUrl)
 
     await sql`truncate table payments restart identity cascade`
-    await sql`truncate table reservations, reservation_groups, asset_type_day_holds restart identity cascade`
+    await sql`truncate table reservations, reservation_groups, asset_type_day_holds, asset_type_slot_holds restart identity cascade`
     await sql`truncate table asset_status_events, asset_tags, assets, asset_types restart identity cascade`
 
     const [{ id: seededTenantId }] = await sql<{ id: string }[]>`

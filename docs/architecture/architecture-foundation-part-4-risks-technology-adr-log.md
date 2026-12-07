@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -350,6 +350,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-72** | **Declaring an Asset lost re-anchors its Customer's retention clock to 3 years after the declaration. ConditionReport photos and the Delivery address are erased with the Customer, on the Customer's deadline.** | P4 §16.8 | accepted — owner decision 4 Dec 2026; built (#262) |
 | **D-73** | **The pilot launches without online payment: every Reservation is paid on site (D-65). Stripe stays built behind a switch, `NUXT_PUBLIC_ONLINE_PAYMENT_ENABLED`, off by default and enforced by the server.** | P4 §16.9 | accepted — owner decision 4 Dec 2026 |
 | **D-74** | **Delivery and Collection are one service, priced from the road distance: (flat fee, if set) + one-way road km from the Tenant's origin × per-km rate, computed by Mapy.com at checkout. A Tenant-set maximum distance replaces the municipality zone. Beyond it, or when the price cannot be computed, the Customer asks to be called (D-66's outside-zone path, priced once per service).** | P4 §16.10 | accepted — owner decision 4 Dec 2026; supersedes D-66's zone pricing and "no maps provider"; built (#268) |
+| **D-76** | **Hourly rental built: the D-33 holds counter at 30-minute slots (48 per day), opening hours Mon–Fri 7:00–17:00 and Sat 8:00–12:00 as the initial Tenant setting, a 1-hour minimum, on-site pickup and payment only.** | P4 §16.12 | accepted — owner decision 7 Dec 2026; builds D-67 before launch; foundation built (#287) |
 | **D-75** | **The Customer picks a requested time for Delivery and for Collection: 08:00–17:00 in 30-minute steps, the same list for both legs. The Operator confirms it by phone and may agree another. The half-day (`time_window`) is derived from the time and kept for older legs.** | P4 §16.11 | accepted — owner decision 6 Dec 2026; closes D-74's open delivery time; built (#282) |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
@@ -996,6 +997,22 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 - **Gateway:** `server/contexts/logistics-delivery/mapy-gateway.ts` is the one file that calls Mapy.com. The key `NUXT_MAPY_API_KEY` belongs to the Tenant's own Mapy.com project and travels in a header.
 - **Privacy notice:** art. 6 and 11 of `sk.draft.privacy` name Mapy.com. Counsel confirms with the rest of the notice.
 - ~~**Still open:** the delivery time. The client asked for a time, D-66 has morning or afternoon. Morning or afternoon stays until decided.~~ — decided by D-75 (§16.11).
+
+## 16.12 Hourly rental, built (7 December 2026)
+
+### D-76 — The holds counter by 30-minute slots; the owner's settings for hourly rental
+
+**Decided by the owner on 7 December 2026** (#287): D-67 is built now, before launch, not after it. Initial opening hours Mon–Fri 7:00–17:00, Sat 8:00–12:00, Sunday closed (the client's statement in D-67, now confirmed); buffer 30 minutes (D-67); shortest hourly Reservation **1 hour**; **no Delivery or Collection** for an hourly Reservation, picked up and paid on site only. Hourly rates are set per AssetType in admin; none is invented (OQ #33 stays the Tenant's to fill).
+
+**Considered for D-08 under intervals:** (a) keep the per-day counter and add a second, per-slot counter for hourly days, guarded by locking the day row; (b) one counter per 30-minute slot for every Reservation.
+
+**Decision: (b).** It keeps D-33's mechanism exactly — the same atomic conditional UPSERT, per row — and only makes the row finer. (a) would add a lock-based mechanism beside D-33, which D-33 forbids without an ADR.
+- **Slots:** `asset_type_slot_holds` (AssetType, RentalDay, slot 0–47). A day Reservation holds all 48 slots of each of its days (D-09 unchanged: a day return consumes the day). An intra-day one holds its slots from its start to its **hold end** = end + buffer, capped at midnight. The hold end is stored on the Reservation (`hold_end_minute`), so changing the buffer later never makes a release decrement other slots than the hold took.
+- **All or nothing per day:** one statement increments every slot of a day with the per-row guard; when any slot is full, the ones it incremented are taken back before the reap-on-contention retry. The whole checkout stays one transaction. The OQ #23 concurrency proof is extended to overlapping intervals.
+- **Read side:** a day's availability for a day rental is the pool less its busiest slot; the S-02 hourly picker lists start and end times with a free unit in every slot up to the end plus the buffer, as "HH:MM" from the server (D-51).
+- **Data (D-30, expand):** `reservations.start_minute`, `end_minute`, `hold_end_minute` (null for day Reservations; a check keeps an intra-day one on one day, on 30-minute steps); `asset_types.hourly_rate_amount`/`_currency`; `tenant_settings.opening_hours`, `hourly_buffer_minutes`, `hourly_min_minutes`. `asset_type_day_holds` stays, mirrored into slots by a trigger during the deploy; a contract step drops both.
+- **Price:** started hours × hourly rate, capped at the day rate (D-67); deposit = day deposit.
+- **Still to build:** S-02 and S-03 for the Customer (#288), the counter: HandoverOut/HandoverIn of an hourly Reservation, the 10-minute tolerance and the late-return surcharge (#289).
 
 ## 16.11 The requested delivery time (6 December 2026)
 

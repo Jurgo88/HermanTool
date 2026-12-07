@@ -54,6 +54,9 @@ export interface Reservation {
   // the composition root hands it over from Catalog. Null for rows
   // created before it was recorded.
   dayRate: MonetaryAmount | null
+  // D-76: where an intra-day Reservation's hold ends (its end plus the
+  // buffer in force at checkout); null for a day Reservation.
+  holdEndMinute: number | null
 }
 
 export class AvailabilityReservationError extends Error {

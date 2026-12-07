@@ -22,6 +22,8 @@ definePageMeta({ layout: 'admin' })
 
 interface AssetTypeView extends EditableAssetType {
   published: boolean
+  // D-67 (#287): null = not offered by the hour.
+  hourlyRate: { amount: number; currency: string } | null
 }
 
 interface Entry {
@@ -331,9 +333,13 @@ async function confirmUnpublish() {
 
 // --- Prices: every day rate and deposit in one table, saved together ---
 
-const priceDraft = reactive<Record<number, { dayRate: string | number; deposit: string | number }>>(
-  {},
-)
+// D-67 (#287): an empty hourly rate means "not offered by the hour".
+const priceDraft = reactive<
+  Record<
+    number,
+    { dayRate: string | number; deposit: string | number; hourlyRate: string | number }
+  >
+>({})
 const savingPrices = ref(false)
 const pricesSavedCount = ref<number | null>(null)
 const pricesPartialSavedCount = ref<number | null>(null)
@@ -350,6 +356,7 @@ function resetPrices() {
     priceDraft[assetType.id] = {
       dayRate: toEuros(assetType.dayRate.amount),
       deposit: toEuros(assetType.depositAmount.amount),
+      hourlyRate: assetType.hourlyRate ? toEuros(assetType.hourlyRate.amount) : '',
     }
   }
   clearPriceSaveFeedback()
@@ -361,7 +368,20 @@ const isValidEuros = (value: string | number) =>
   Number(value) >= 0 &&
   Number.isInteger(Number(value) * 100)
 
-function priceChanged(assetType: AssetTypeView): boolean {
+// Empty, or a positive amount (D-67: a zero hourly rate would rent for free).
+const isValidHourlyRate = (value: string | number) =>
+  String(value).trim() === '' || (isValidEuros(value) && Number(value) > 0)
+const hourlyRateOf = (value: string | number) =>
+  String(value).trim() === '' ? null : toMinorUnits(value)
+
+function hourlyRateChanged(assetType: AssetTypeView): boolean {
+  const draft = priceDraft[assetType.id]
+  if (!draft) return false
+  if (!isValidHourlyRate(draft.hourlyRate)) return true
+  return hourlyRateOf(draft.hourlyRate) !== (assetType.hourlyRate?.amount ?? null)
+}
+
+function dayPriceChanged(assetType: AssetTypeView): boolean {
   const draft = priceDraft[assetType.id]
   if (!draft) return false
   if (!isValidEuros(draft.dayRate) || !isValidEuros(draft.deposit)) return true
@@ -371,10 +391,17 @@ function priceChanged(assetType: AssetTypeView): boolean {
   )
 }
 
+function priceChanged(assetType: AssetTypeView): boolean {
+  return dayPriceChanged(assetType) || hourlyRateChanged(assetType)
+}
+
 const changedPrices = computed(() => assetTypes.value.filter(priceChanged))
 const pricesInvalid = computed(() =>
   changedPrices.value.some(
-    (a) => !isValidEuros(priceDraft[a.id]!.dayRate) || !isValidEuros(priceDraft[a.id]!.deposit),
+    (a) =>
+      !isValidEuros(priceDraft[a.id]!.dayRate) ||
+      !isValidEuros(priceDraft[a.id]!.deposit) ||
+      !isValidHourlyRate(priceDraft[a.id]!.hourlyRate),
   ),
 )
 
@@ -394,13 +421,28 @@ async function savePrices() {
       const draft = priceDraft[assetType.id]!
       const dayRateAmount = toMinorUnits(draft.dayRate)
       const depositAmount = toMinorUnits(draft.deposit)
-      await $fetch(`/api/catalog/asset-types/${assetType.id}`, {
-        method: 'PATCH',
-        body: {
-          dayRate: { amount: dayRateAmount, currency: assetType.dayRate.currency },
-          depositAmount: { amount: depositAmount, currency: assetType.depositAmount.currency },
-        },
-      })
+      const hourlyAmount = hourlyRateOf(draft.hourlyRate)
+      if (dayPriceChanged(assetType)) {
+        await $fetch(`/api/catalog/asset-types/${assetType.id}`, {
+          method: 'PATCH',
+          body: {
+            dayRate: { amount: dayRateAmount, currency: assetType.dayRate.currency },
+            depositAmount: { amount: depositAmount, currency: assetType.depositAmount.currency },
+          },
+        })
+      }
+      // D-67 (#287): its own endpoint, so it can be cleared.
+      if (hourlyRateChanged(assetType)) {
+        await $fetch(`/api/catalog/asset-types/${assetType.id}/hourly-rate`, {
+          method: 'PUT',
+          body: {
+            hourlyRate:
+              hourlyAmount === null
+                ? null
+                : { amount: hourlyAmount, currency: assetType.dayRate.currency },
+          },
+        })
+      }
       const index = assetTypes.value.findIndex((current) => current.id === assetType.id)
       const current = assetTypes.value[index]
       if (current) {
@@ -408,6 +450,10 @@ async function savePrices() {
           ...current,
           dayRate: { ...current.dayRate, amount: dayRateAmount },
           depositAmount: { ...current.depositAmount, amount: depositAmount },
+          hourlyRate:
+            hourlyAmount === null
+              ? null
+              : { amount: hourlyAmount, currency: current.dayRate.currency },
         }
       }
       saved += 1
@@ -569,6 +615,7 @@ await Promise.all([load(), loadEditorOptions()])
           <span>{{ sk.adminCatalog.columnName }}</span>
           <span>{{ sk.adminCatalog.fieldDayRate }}</span>
           <span>{{ sk.adminCatalog.fieldDeposit }}</span>
+          <span>{{ sk.adminCatalog.fieldHourlyRate }}</span>
         </div>
         <div
           v-for="assetType in priceRows"
@@ -610,6 +657,26 @@ await Promise.all([load(), loadEditorOptions()])
               step="0.01"
               :aria-label="sk.adminCatalog.depositFor.replace('{name}', assetType.name)"
               :aria-invalid="!isValidEuros(priceDraft[assetType.id]!.deposit) ? 'true' : undefined"
+              :disabled="savingPrices"
+              @input="clearPriceSaveFeedback"
+            />
+          </label>
+          <!-- D-67 (#287): empty = not rented by the hour. -->
+          <label class="admin-catalog__price-cell">
+            <span class="admin-catalog__price-label" aria-hidden="true">{{
+              sk.adminCatalog.fieldHourlyRate
+            }}</span>
+            <input
+              v-model="priceDraft[assetType.id]!.hourlyRate"
+              type="number"
+              inputmode="decimal"
+              min="0.01"
+              step="0.01"
+              :placeholder="sk.adminCatalog.hourlyRateNotOffered"
+              :aria-label="sk.adminCatalog.hourlyRateFor.replace('{name}', assetType.name)"
+              :aria-invalid="
+                !isValidHourlyRate(priceDraft[assetType.id]!.hourlyRate) ? 'true' : undefined
+              "
               :disabled="savingPrices"
               @input="clearPriceSaveFeedback"
             />
@@ -1113,7 +1180,7 @@ await Promise.all([load(), loadEditorOptions()])
 .admin-catalog__prices-head,
 .admin-catalog__price-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(156px, 208px));
+  grid-template-columns: minmax(0, 1fr) repeat(3, minmax(132px, 188px));
   align-items: center;
   gap: var(--ht-space-3);
   padding: var(--ht-space-2) var(--ht-space-4);

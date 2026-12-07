@@ -14,6 +14,7 @@ function assetType(id: number, dayRate: number, deposit: number): AssetType {
     description: '',
     dayRate: createMonetaryAmount(dayRate),
     depositAmount: createMonetaryAmount(deposit),
+    hourlyRate: null,
     published: true,
     createdByOperatorId: null,
     updatedByOperatorId: null,
@@ -117,5 +118,49 @@ describe('online-payment discount in the quote (D-65)', () => {
     const quote = await quoteReservationLines(lines, lookup)
     expect(quote.onlineRentalFeeTotal).toEqual(quote.rentalFeeTotal)
     expect(quote.onlineDiscount).toEqual(createMonetaryAmount(0))
+  })
+})
+
+describe('quoteReservationLines — hourly lines (D-67, #287)', () => {
+  const hourlyCatalog = new Map([
+    [1, { ...assetType(1, 2000, 10000), hourlyRate: createMonetaryAmount(600) }],
+    [2, { ...assetType(2, 2000, 10000), hourlyRate: null }],
+  ])
+  const hourlyLookup = async (id: number) => hourlyCatalog.get(id) ?? null
+  const period = (startMinute: number, endMinute: number) => ({
+    startDay: '2026-12-14',
+    endDay: '2026-12-14',
+    startMinute,
+    endMinute,
+  })
+
+  it('charges every started hour at the hourly rate, per unit; the deposit is the day deposit', async () => {
+    // 9:00–11:30 is 2.5 h, so 3 started hours.
+    const quote = await quoteReservationLines(
+      [{ assetTypeId: 1, period: period(540, 690), quantity: 2 }],
+      hourlyLookup,
+    )
+    expect(quote.lines[0]).toMatchObject({ hours: 3, cappedAtDayRate: false, days: 1 })
+    expect(quote.rentalFeeTotal).toEqual(createMonetaryAmount(600 * 3 * 2))
+    expect(quote.depositTotal).toEqual(createMonetaryAmount(10000 * 2))
+  })
+
+  it('charges the day rate when the hours would cost more', async () => {
+    // 8:00–13:00 is 5 h × 6 € = 30 € > 20 € day rate.
+    const quote = await quoteReservationLines(
+      [{ assetTypeId: 1, period: period(480, 780), quantity: 1 }],
+      hourlyLookup,
+    )
+    expect(quote.lines[0]).toMatchObject({ hours: 5, cappedAtDayRate: true })
+    expect(quote.rentalFeeTotal).toEqual(createMonetaryAmount(2000))
+  })
+
+  it('refuses an hourly line for an AssetType without an hourly rate', async () => {
+    await expect(
+      quoteReservationLines(
+        [{ assetTypeId: 2, period: period(540, 660), quantity: 1 }],
+        hourlyLookup,
+      ),
+    ).rejects.toMatchObject({ name: 'IntraDayPeriodNotBookableError', reason: 'not_offered' })
   })
 })

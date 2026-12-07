@@ -61,7 +61,7 @@ describe.skipIf(!databaseUrl)('Availability & Reservation migration (integration
   beforeEach(async () => {
     sql = createDatabaseClient(databaseUrl)
 
-    await sql`truncate table reservations, reservation_groups, asset_type_day_holds restart identity cascade`
+    await sql`truncate table reservations, reservation_groups, asset_type_day_holds, asset_type_slot_holds restart identity cascade`
     await sql`truncate table asset_status_events, asset_tags, assets, asset_types restart identity cascade`
 
     const [{ id: seededTenantId }] = await sql<
@@ -93,17 +93,17 @@ describe.skipIf(!databaseUrl)('Availability & Reservation migration (integration
     // its own via beforeEach), nothing to close here.
   })
 
-  it('has RLS enabled with no policies on all three new tables', async () => {
+  it('has RLS enabled with no policies on the reservation tables, slot holds included (D-76)', async () => {
     const rows = await sql<{ relrowsecurity: boolean; relname: string }[]>`
       select relname, relrowsecurity from pg_class
-      where relname in ('reservation_groups', 'reservations', 'asset_type_day_holds')
+      where relname in ('reservation_groups', 'reservations', 'asset_type_day_holds', 'asset_type_slot_holds')
     `
-    expect(rows).toHaveLength(3)
+    expect(rows).toHaveLength(4)
     expect(rows.every((r) => r.relrowsecurity)).toBe(true)
 
     const policyCount = await sql<{ count: string }[]>`
       select count(*)::text as count from pg_policies
-      where tablename in ('reservation_groups', 'reservations', 'asset_type_day_holds')
+      where tablename in ('reservation_groups', 'reservations', 'asset_type_day_holds', 'asset_type_slot_holds')
     `
     expect(policyCount[0]?.count).toBe('0')
   })
@@ -179,7 +179,7 @@ describe.skipIf(!databaseUrl)('Availability & Reservation migration (integration
       expect(reservations).toHaveLength(1)
 
       const holds = await sql<{ held_count: number }[]>`
-        select held_count from asset_type_day_holds
+        select max(held_count)::int as held_count from asset_type_slot_holds
         where tenant_id = ${tenantId} and asset_type_id = ${hammerTypeId} and rental_day = ${day}
       `
       expect(holds[0]?.held_count).toBe(1)
@@ -187,6 +187,83 @@ describe.skipIf(!databaseUrl)('Availability & Reservation migration (integration
       await sqlA.end()
       await sqlB.end()
     }
+  })
+
+  it('D-76 — two concurrent overlapping hourly attempts on the last unit: exactly one succeeds, no slot over capacity', async () => {
+    await seedRentableAssets(hammerTypeId, 1)
+
+    const day = '2026-03-05'
+    let unblockA!: () => void
+    const aGate = new Promise<void>((resolve) => {
+      unblockA = resolve
+    })
+    const sqlA = createDatabaseClient(databaseUrl)
+    const sqlB = createDatabaseClient(databaseUrl)
+    const repoA = createPostgresAvailabilityReservationRepository(sqlA)
+    const repoB = createPostgresAvailabilityReservationRepository(sqlB)
+
+    try {
+      // A wants 09:00–11:00, B 10:00–12:00: they share 10:00–11:00.
+      const attemptA = checkoutReservationGroup(repoA, {
+        tenantId,
+        lines: [{ assetTypeId: hammerTypeId, period: { startDay: day, endDay: day, startMinute: 540, endMinute: 660 } }],
+        intraDay: { bufferMinutes: 30 },
+        hooks: { afterCapacityRead: () => aGate },
+      })
+      await new Promise((resolve) => setTimeout(resolve, 50))
+
+      const resultB = await checkoutReservationGroup(repoB, {
+        tenantId,
+        lines: [{ assetTypeId: hammerTypeId, period: { startDay: day, endDay: day, startMinute: 600, endMinute: 720 } }],
+        intraDay: { bufferMinutes: 30 },
+      })
+      expect(resultB.reservations[0]).toMatchObject({
+        period: { startMinute: 600, endMinute: 720 },
+        holdEndMinute: 750,
+      })
+
+      unblockA()
+      const resultA = await attemptA.then(
+        (value) => ({ ok: true as const, value }),
+        (err) => ({ ok: false as const, err }),
+      )
+      expect(resultA.ok).toBe(false)
+      if (!resultA.ok) expect(resultA.err).toBeInstanceOf(AssetTypeUnavailableError)
+
+      // A's partial increments were taken back: only B's slots are held.
+      const slots = await sql<{ slot: number; held_count: number }[]>`
+        select slot, held_count from asset_type_slot_holds
+        where tenant_id = ${tenantId} and asset_type_id = ${hammerTypeId} and rental_day = ${day}
+          and held_count > 0
+        order by slot
+      `
+      expect(slots).toEqual([20, 21, 22, 23, 24].map((slot) => ({ slot, held_count: 1 })))
+    } finally {
+      await sqlA.end()
+      await sqlB.end()
+    }
+  })
+
+  it('D-76 — hourly rentals of one unit at different times share a day; a day rental then cannot', async () => {
+    await seedRentableAssets(hammerTypeId, 1)
+    const repo = createPostgresAvailabilityReservationRepository(sql)
+    const day = '2026-03-05'
+    const book = (period: { startDay: string; endDay: string; startMinute?: number; endMinute?: number }) =>
+      checkoutReservationGroup(repo, {
+        tenantId,
+        lines: [{ assetTypeId: hammerTypeId, period }],
+        intraDay: { bufferMinutes: 30 },
+      })
+
+    await book({ startDay: day, endDay: day, startMinute: 480, endMinute: 600 })
+    await book({ startDay: day, endDay: day, startMinute: 630, endMinute: 720 })
+    await expect(book({ startDay: day, endDay: day })).rejects.toThrow(AssetTypeUnavailableError)
+
+    const [row] = await sql<{ start_minute: number; end_minute: number; hold_end_minute: number }[]>`
+      select start_minute, end_minute, hold_end_minute from reservations
+      where tenant_id = ${tenantId} and start_minute = 630
+    `
+    expect(row).toEqual({ start_minute: 630, end_minute: 720, hold_end_minute: 750 })
   })
 
   it('reaps a stale unswept Pending before refusing a contended day, against real Postgres (D-33, D-25)', async () => {
@@ -211,7 +288,7 @@ describe.skipIf(!databaseUrl)('Availability & Reservation migration (integration
     expect(staleRow[0]?.state).toBe('expired')
 
     const holds = await sql<{ held_count: number }[]>`
-      select held_count from asset_type_day_holds
+      select max(held_count)::int as held_count from asset_type_slot_holds
       where tenant_id = ${tenantId} and asset_type_id = ${hammerTypeId} and rental_day = ${day}
     `
     expect(holds[0]?.held_count).toBe(1)
@@ -230,7 +307,7 @@ describe.skipIf(!databaseUrl)('Availability & Reservation migration (integration
     await cancelReservation(repo, { tenantId, reservationId: reservations[0]!.id })
 
     const holdsAfterCancel = await sql<{ held_count: number }[]>`
-      select held_count from asset_type_day_holds
+      select max(held_count)::int as held_count from asset_type_slot_holds
       where tenant_id = ${tenantId} and asset_type_id = ${hammerTypeId} and rental_day = ${day}
     `
     expect(holdsAfterCancel[0]?.held_count).toBe(0)
@@ -260,10 +337,11 @@ describe.skipIf(!databaseUrl)('Availability & Reservation migration (integration
     const groups = await sql`select id from reservation_groups where tenant_id = ${tenantId}`
     expect(groups).toHaveLength(0)
     const holds = await sql<{ held_count: number }[]>`
-      select held_count from asset_type_day_holds
+      select max(held_count)::int as held_count from asset_type_slot_holds
       where tenant_id = ${tenantId} and asset_type_id = ${hammerTypeId} and rental_day = '2026-03-05'
     `
-    expect(holds).toHaveLength(0)
+    // D-76: no slot row at all — max() over none is null.
+    expect(holds[0]?.held_count ?? null).toBeNull()
   })
 
   it('D-38 (IR-01): an InPossession Asset still counts toward capacity — a HandoverOut must not reduce availability for other days', async () => {
@@ -354,7 +432,7 @@ describe.skipIf(!databaseUrl)('Availability & Reservation migration (integration
 
     expect(confirmed[0]!.state).toBe('confirmed')
     const holds = await sql<{ held_count: number }[]>`
-      select held_count from asset_type_day_holds
+      select max(held_count)::int as held_count from asset_type_slot_holds
       where tenant_id = ${tenantId} and asset_type_id = ${hammerTypeId} and rental_day = ${day}
     `
     expect(holds[0]?.held_count).toBe(1)
@@ -378,7 +456,7 @@ describe.skipIf(!databaseUrl)('Availability & Reservation migration (integration
     expect(swept[0]!.state).toBe('expired')
 
     const holds = await sql<{ held_count: number }[]>`
-      select held_count from asset_type_day_holds
+      select max(held_count)::int as held_count from asset_type_slot_holds
       where tenant_id = ${tenantId} and asset_type_id = ${hammerTypeId} and rental_day = ${day}
     `
     expect(holds[0]?.held_count).toBe(0)

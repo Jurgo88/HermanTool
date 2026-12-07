@@ -1,4 +1,4 @@
-import { checkoutReservationGroup } from '../../contexts/availability-reservation'
+import { IntraDayPeriodNotBookableError, checkoutReservationGroup } from '../../contexts/availability-reservation'
 import {
   assertNoActiveOnSiteGroupForContact,
   createCustomer,
@@ -26,6 +26,7 @@ import {
 } from '../../contexts/logistics-delivery'
 import { listActiveOnSiteContacts } from '../../utils/on-site-payment'
 import { deliverySettingsOf, getTenantSettings } from '../../utils/tenant-settings'
+import { assertIntraDayLinesBookable } from '../../utils/intra-day-requests'
 import { getSeededTenantId } from '../../utils/tenant'
 import {
   createDeliveryDistanceGateway,
@@ -75,10 +76,19 @@ export default defineEventHandler(async (event) => {
     // BEFORE anything is held, afresh here (D-25: a quoted price the
     // browser saw is never trusted).
     const logistics = createPostgresLogisticsDeliveryRepository(availability.sql)
+    const settings = await getTenantSettings(availability.sql, tenantId)
+    // D-67, D-76: an hourly line is checked before anything is held — inside
+    // opening hours, at least the minimum, not begun, on site, no Delivery.
+    const intraDayPolicy = assertIntraDayLinesBookable({
+      periods: body.lines.map((line) => line.period),
+      settings,
+      deliveryLegs: body.deliveries.length,
+      paymentMethod: body.paymentMethod,
+    })
     // D-75: each leg names its requested time.
     assertDeliveryTimesChosen(body.deliveries)
     const { quoted: quotedDeliveries } = await quoteDeliveryRequests({
-      settings: deliverySettingsOf(await getTenantSettings(availability.sql, tenantId)),
+      settings: deliverySettingsOf(settings),
       requests: body.deliveries,
       gateway: body.deliveries.length > 0 ? createDeliveryDistanceGateway(event) : null,
     })
@@ -87,18 +97,24 @@ export default defineEventHandler(async (event) => {
     // revenue split survives a later change of rates (OQ #29). Read from
     // Catalog here, at the root (D-02); A&R only stores it.
     const assetTypeIds = [...new Set(body.lines.map((line) => line.assetTypeId))]
-    const dayRates = new Map(
+    const assetTypes = new Map(
       await Promise.all(
-        assetTypeIds.map(
-          async (id) => [id, (await catalog.repo.getAssetType(tenantId, id))?.dayRate] as const,
-        ),
+        assetTypeIds.map(async (id) => [id, await catalog.repo.getAssetType(tenantId, id)] as const),
       ),
     )
+    const dayRates = new Map([...assetTypes].map(([id, assetType]) => [id, assetType?.dayRate]))
+    // D-67: only an AssetType with an hourly rate is rented by the hour.
+    for (const line of body.lines) {
+      if (line.period.startMinute !== undefined && !assetTypes.get(line.assetTypeId)?.hourlyRate) {
+        throw new IntraDayPeriodNotBookableError('not_offered')
+      }
+    }
 
     const { group, reservations } = await checkoutReservationGroup(availability.repo, {
       tenantId,
       lines: body.lines.map((line) => ({ ...line, dayRate: dayRates.get(line.assetTypeId) })),
       paymentMethod: body.paymentMethod,
+      ...(intraDayPolicy ? { intraDay: { bufferMinutes: intraDayPolicy.bufferMinutes } } : {}),
     })
     const customer = await createCustomer(customerIdentity.repo, {
       tenantId,

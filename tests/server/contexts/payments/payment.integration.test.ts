@@ -24,7 +24,7 @@ describe.skipIf(!databaseUrl)('Payments migration (integration)', () => {
     sql = createDatabaseClient(databaseUrl)
 
     await sql`truncate table payments restart identity cascade`
-    await sql`truncate table reservations, reservation_groups, asset_type_day_holds restart identity cascade`
+    await sql`truncate table reservations, reservation_groups, asset_type_day_holds, asset_type_slot_holds restart identity cascade`
 
     const [{ id: seededTenantId }] = await sql<{ id: string }[]>`
       select id from tenants order by created_at limit 1

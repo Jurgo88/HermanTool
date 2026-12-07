@@ -2,11 +2,36 @@
 // FR-06, FR-09, D-35). Validation happens here, not in Vue components
 // (D-25) — imported only by server/api/reservations/* route handlers.
 import { z } from 'zod'
+import {
+  InvalidRentalPeriodError,
+  parseClockMinute,
+  type RentalPeriod,
+} from '../contexts/availability-reservation'
 
-const rentalPeriodSchema = z.object({
+// D-67 (#287): an intra-day period also carries "HH:MM" start and end
+// times; the server turns them into minutes (D-51). Both or neither.
+export const rentalPeriodSchema = z.object({
   startDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   endDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  startTime: z
+    .string()
+    .regex(/^\d{2}:\d{2}$/)
+    .optional(),
+  endTime: z
+    .string()
+    .regex(/^\d{2}:\d{2}$/)
+    .optional(),
 })
+
+export function toRentalPeriod(input: z.infer<typeof rentalPeriodSchema>): RentalPeriod {
+  const { startDay, endDay, startTime, endTime } = input
+  if (startTime === undefined && endTime === undefined) return { startDay, endDay }
+  const startMinute = startTime === undefined ? null : parseClockMinute(startTime)
+  const endMinute = endTime === undefined ? null : parseClockMinute(endTime)
+  if (startMinute === null || endMinute === null)
+    throw new InvalidRentalPeriodError({ startDay, endDay })
+  return { startDay, endDay, startMinute, endMinute }
+}
 
 // D-14, W1: "the Visitor becomes a Customer" at checkout commitment —
 // name/email/phone are collected here because this is the earliest (and,
@@ -44,7 +69,7 @@ export const checkoutReservationGroupBodySchema = z.object({
     .array(
       z.object({
         assetTypeId: z.number().int().positive(),
-        period: rentalPeriodSchema,
+        period: rentalPeriodSchema.transform(toRentalPeriod),
       }),
     )
     .min(1),

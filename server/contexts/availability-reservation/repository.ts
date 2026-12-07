@@ -25,6 +25,15 @@ export interface NewReservation {
   pendingExpiresAt: Date
   // #238: recorded as given; null when the caller has none.
   dayRate: MonetaryAmount | null
+  // D-76: the hold end of an intra-day Reservation; null for a day one.
+  holdEndMinute: number | null
+}
+
+// D-76 read side: what is active on one AssetType per day — the number of
+// day Reservations, and each intra-day Reservation's held interval.
+export interface DayActivity {
+  dayReservations: number
+  intraDay: { startMinute: number; holdEndMinute: number }[]
 }
 
 export interface AvailabilityReservationRepository {
@@ -67,13 +76,25 @@ export interface AvailabilityReservationRepository {
   // assetTypeId, day). `capacity` must be read from Asset Registry's
   // published interface bound to the SAME transaction as this call (see
   // `transaction` below and ./reservation.ts).
-  tryIncrementHold(tenantId: TenantId, assetTypeId: number, day: string, capacity: number): Promise<boolean>
+  //
+  // D-76: per 30-minute slot. Increments every given slot of `day` by one,
+  // each with the same per-row guard; succeeds only if every slot was
+  // below `capacity`. When any slot is full, the slots it did increment
+  // are taken back before returning false, so a retry after reaping
+  // starts from the same counts.
+  tryIncrementHolds(
+    tenantId: TenantId,
+    assetTypeId: number,
+    day: string,
+    slots: number[],
+    capacity: number,
+  ): Promise<boolean>
 
-  // Releases one day's hold (Cancelled/Expired release, D-33). Never
-  // takes held_count below zero — the migration's check constraint is
-  // the backstop, but callers should never call this more than once per
-  // day per Reservation.
-  decrementHold(tenantId: TenantId, assetTypeId: number, day: string): Promise<void>
+  // Releases one day's held slots (Cancelled/Expired release, D-33, D-76).
+  // Never takes held_count below zero — the migration's check constraint
+  // is the backstop, but callers should never call this more than once
+  // per day per Reservation.
+  decrementHolds(tenantId: TenantId, assetTypeId: number, day: string, slots: number[]): Promise<void>
 
   // D-33 reap-on-contention: finds a Pending Reservation covering `day`
   // whose pending_expires_at has already passed — a candidate to reap
@@ -108,6 +129,15 @@ export interface AvailabilityReservationRepository {
     startDay: string,
     endDay: string,
   ): Promise<Map<string, number>>
+
+  // D-76: the active day and intra-day Reservations per day of [startDay,
+  // endDay], same lazy expiry. A day with nothing active is absent.
+  listActivityPerDay(
+    tenantId: TenantId,
+    assetTypeId: number,
+    startDay: string,
+    endDay: string,
+  ): Promise<Map<string, DayActivity>>
 
   // The D-38 pool for a display read (S-02 calendar, FR-03), on the plain
   // connection. Never the capacity bound of a hold: that one must come from
@@ -195,6 +225,10 @@ interface ReservationRow {
   state_changed_at: Date
   day_rate_cents: number | null
   day_rate_currency: MonetaryAmount['currency'] | null
+  // D-76; undefined on a database one expand step behind (D-30).
+  start_minute?: number | null
+  end_minute?: number | null
+  hold_end_minute?: number | null
 }
 
 function mapReservation(row: ReservationRow): Reservation {
@@ -203,7 +237,13 @@ function mapReservation(row: ReservationRow): Reservation {
     tenantId: row.tenant_id as TenantId,
     reservationGroupId: row.reservation_group_id,
     assetTypeId: row.asset_type_id,
-    period: { startDay: formatRentalDay(row.start_day), endDay: formatRentalDay(row.end_day) },
+    period: {
+      startDay: formatRentalDay(row.start_day),
+      endDay: formatRentalDay(row.end_day),
+      ...(row.start_minute != null && row.end_minute != null
+        ? { startMinute: row.start_minute, endMinute: row.end_minute }
+        : {}),
+    },
     state: row.state,
     pendingExpiresAt: row.pending_expires_at,
     createdAt: row.created_at,
@@ -212,6 +252,7 @@ function mapReservation(row: ReservationRow): Reservation {
       row.day_rate_cents === null || row.day_rate_currency === null
         ? null
         : { amount: row.day_rate_cents, currency: row.day_rate_currency },
+    holdEndMinute: row.hold_end_minute ?? null,
   }
 }
 
@@ -260,15 +301,19 @@ export function createPostgresAvailabilityReservationRepository(
       return rows[0] ? mapReservation(rows[0]) : null
     },
 
-    async insertReservation(tenantId, { reservationGroupId, assetTypeId, period, pendingExpiresAt, dayRate }) {
+    async insertReservation(
+      tenantId,
+      { reservationGroupId, assetTypeId, period, pendingExpiresAt, dayRate, holdEndMinute },
+    ) {
       const rows = await sql<ReservationRow[]>`
         insert into reservations (
           tenant_id, reservation_group_id, asset_type_id, start_day, end_day, pending_expires_at,
-          day_rate_cents, day_rate_currency
+          day_rate_cents, day_rate_currency, start_minute, end_minute, hold_end_minute
         ) values (
           ${tenantId}, ${reservationGroupId}, ${assetTypeId},
           ${period.startDay}, ${period.endDay}, ${pendingExpiresAt},
-          ${dayRate?.amount ?? null}, ${dayRate?.currency ?? null}
+          ${dayRate?.amount ?? null}, ${dayRate?.currency ?? null},
+          ${period.startMinute ?? null}, ${period.endMinute ?? null}, ${holdEndMinute}
         )
         returning *
       `
@@ -285,32 +330,44 @@ export function createPostgresAvailabilityReservationRepository(
       return rows[0] ? mapReservation(rows[0]) : null
     },
 
-    async tryIncrementHold(tenantId, assetTypeId, day, capacity) {
-      // The `select ... where 0 < capacity` guards the no-existing-row
-      // path (a plain `values (...)` insert would ignore capacity
-      // entirely on first touch); the `on conflict ... where` guards the
-      // existing-row path. Together they make this correct whether or
-      // not a holds row already exists for (tenantId, assetTypeId, day) —
-      // verified against real Postgres for both paths before writing
-      // this (Part 4 §16 D-33, Finding 4).
-      const rows = await sql<{ held_count: number }[]>`
-        insert into asset_type_day_holds (tenant_id, asset_type_id, rental_day, held_count)
-        select ${tenantId}, ${assetTypeId}, ${day}, 1
+    async tryIncrementHolds(tenantId, assetTypeId, day, slots, capacity) {
+      if (slots.length === 0) return true
+      // D-33's guard, unchanged, per slot row (D-76). The `select ... where
+      // 0 < capacity` guards the no-existing-row path (a plain `values`
+      // insert would ignore capacity on first touch); the `on conflict ...
+      // where` guards the existing-row path. A slot whose guard fails is
+      // simply not returned.
+      const rows = await sql<{ slot: number }[]>`
+        insert into asset_type_slot_holds (tenant_id, asset_type_id, rental_day, slot, held_count)
+        select ${tenantId}, ${assetTypeId}, ${day}, s.slot, 1
+        from unnest(${slots}::smallint[]) as s(slot)
         where 0 < ${capacity}
-        on conflict (tenant_id, asset_type_id, rental_day)
-        do update set held_count = asset_type_day_holds.held_count + 1
-        where asset_type_day_holds.held_count < ${capacity}
-        returning held_count
+        on conflict (tenant_id, asset_type_id, rental_day, slot)
+        do update set held_count = asset_type_slot_holds.held_count + 1
+        where asset_type_slot_holds.held_count < ${capacity}
+        returning slot
       `
-      return rows.length > 0
+      if (rows.length === slots.length) return true
+      // Some slot was full: take back the ones this call incremented.
+      const taken = rows.map((row) => row.slot)
+      if (taken.length > 0) {
+        await sql`
+          update asset_type_slot_holds
+          set held_count = held_count - 1
+          where tenant_id = ${tenantId} and asset_type_id = ${assetTypeId} and rental_day = ${day}
+            and slot = any(${taken}::smallint[]) and held_count > 0
+        `
+      }
+      return false
     },
 
-    async decrementHold(tenantId, assetTypeId, day) {
+    async decrementHolds(tenantId, assetTypeId, day, slots) {
+      if (slots.length === 0) return
       await sql`
-        update asset_type_day_holds
+        update asset_type_slot_holds
         set held_count = held_count - 1
         where tenant_id = ${tenantId} and asset_type_id = ${assetTypeId} and rental_day = ${day}
-          and held_count > 0
+          and slot = any(${slots}::smallint[]) and held_count > 0
       `
     },
 
@@ -355,6 +412,27 @@ export function createPostgresAvailabilityReservationRepository(
         group by g.ts
       `
       return new Map(rows.map((row) => [row.day, Number(row.count)]))
+    },
+
+    async listActivityPerDay(tenantId, assetTypeId, startDay, endDay) {
+      const rows = await sql<
+        { day: string; start_minute: number | null; hold_end_minute: number | null }[]
+      >`
+        select g.ts::date::text as day, r.start_minute, r.hold_end_minute
+        from generate_series(${startDay}::date, ${endDay}::date, interval '1 day') as g(ts)
+        join reservations r
+          on r.start_day <= g.ts::date and r.end_day >= g.ts::date
+        where r.tenant_id = ${tenantId} and r.asset_type_id = ${assetTypeId}
+          and (r.state = 'confirmed' or (r.state = 'pending' and r.pending_expires_at > now()))
+      `
+      const activity = new Map<string, DayActivity>()
+      for (const row of rows) {
+        const entry = activity.get(row.day) ?? { dayReservations: 0, intraDay: [] }
+        if (row.start_minute == null || row.hold_end_minute == null) entry.dayReservations += 1
+        else entry.intraDay.push({ startMinute: row.start_minute, holdEndMinute: row.hold_end_minute })
+        activity.set(row.day, entry)
+      }
+      return activity
     },
 
     readRentablePoolCount: (tenantId, assetTypeId) =>

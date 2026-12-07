@@ -18,7 +18,21 @@
 // re-acquire (confirmReservationGroup, below) reuses the identical path.
 import type { MonetaryAmount, TenantId } from '../_shared'
 import type { AvailabilityReservationRepository, CapacitySource } from './repository'
-import { eachDayOfPeriod, validateRentalPeriod, type RentalPeriod } from './rental-period'
+import {
+  eachDayOfPeriod,
+  heldSlotsByDay,
+  holdEndMinuteOf,
+  isIntraDay,
+  validateRentalPeriod,
+  type RentalPeriod,
+} from './rental-period'
+import {
+  availableForDayRental,
+  bookableIntraDayTimes,
+  slotUsage,
+  type BookableStart,
+  type IntraDayPolicy,
+} from './intra-day'
 import {
   AccessoryWithoutPrincipalError,
   AssetTypeUnavailableError,
@@ -53,6 +67,12 @@ export interface ReservationLine {
   dayRate?: MonetaryAmount
 }
 
+// D-67, D-76: what a checkout with intra-day lines needs — the buffer in
+// force, kept on each Reservation as its hold end.
+export interface IntraDayCheckoutPolicy {
+  bufferMinutes: number
+}
+
 // Test-only instrumentation seam (OQ #23). No-op in production. Exists
 // so the concurrency test can force genuine interleaving between two
 // acquisition attempts — pausing one after it has read capacity but
@@ -62,24 +82,53 @@ export interface AcquisitionHooks {
   afterCapacityRead?: (params: { assetTypeId: number; day: string; capacity: number }) => Promise<void> | void
 }
 
+// D-76: one day's slots of a Reservation, acquired all-or-nothing with the
+// D-33 guard per slot and the same reap-on-contention retry.
 async function acquireDayHold(
   repo: AvailabilityReservationRepository,
   getRentablePoolCount: CapacitySource,
-  params: { tenantId: TenantId; assetTypeId: number; day: string; hooks?: AcquisitionHooks },
+  params: { tenantId: TenantId; assetTypeId: number; day: string; slots: number[]; hooks?: AcquisitionHooks },
 ): Promise<void> {
-  const { tenantId, assetTypeId, day, hooks } = params
+  const { tenantId, assetTypeId, day, slots, hooks } = params
   const capacity = await getRentablePoolCount(tenantId, assetTypeId)
   await hooks?.afterCapacityRead?.({ assetTypeId, day, capacity })
 
-  if (await repo.tryIncrementHold(tenantId, assetTypeId, day, capacity)) return
+  if (await repo.tryIncrementHolds(tenantId, assetTypeId, day, slots, capacity)) return
 
   const stale = await repo.findStalePendingReservationForDay(tenantId, assetTypeId, day)
   if (stale) {
     await reapReservation(repo, { tenantId, reservation: stale })
-    if (await repo.tryIncrementHold(tenantId, assetTypeId, day, capacity)) return
+    if (await repo.tryIncrementHolds(tenantId, assetTypeId, day, slots, capacity)) return
   }
 
   throw new AssetTypeUnavailableError(assetTypeId, day)
+}
+
+async function acquirePeriodHolds(
+  repo: AvailabilityReservationRepository,
+  getRentablePoolCount: CapacitySource,
+  params: {
+    tenantId: TenantId
+    assetTypeId: number
+    period: RentalPeriod
+    holdEndMinute: number | null
+    hooks?: AcquisitionHooks
+  },
+): Promise<void> {
+  const { tenantId, assetTypeId, period, holdEndMinute, hooks } = params
+  for (const { day, slots } of heldSlotsByDay(period, holdEndMinute)) {
+    await acquireDayHold(repo, getRentablePoolCount, { tenantId, assetTypeId, day, slots, hooks })
+  }
+}
+
+async function releasePeriodHolds(
+  repo: AvailabilityReservationRepository,
+  params: { tenantId: TenantId; reservation: Reservation },
+): Promise<void> {
+  const { tenantId, reservation } = params
+  for (const { day, slots } of heldSlotsByDay(reservation.period, reservation.holdEndMinute)) {
+    await repo.decrementHolds(tenantId, reservation.assetTypeId, day, slots)
+  }
 }
 
 // Transitions a Pending Reservation to Expired and releases every day it
@@ -101,9 +150,7 @@ async function reapReservation(
   })
   if (!transitioned) return null
 
-  for (const day of eachDayOfPeriod(reservation.period)) {
-    await repo.decrementHold(tenantId, reservation.assetTypeId, day)
-  }
+  await releasePeriodHolds(repo, { tenantId, reservation })
 
   return transitioned
 }
@@ -117,7 +164,8 @@ export function assertAccessoriesAccompanied(
   principalsByAccessory: ReadonlyMap<number, readonly number[]>,
 ): void {
   const units = new Map<string, number>()
-  const key = (assetTypeId: number, period: RentalPeriod) => `${assetTypeId}|${period.startDay}|${period.endDay}`
+  const key = (assetTypeId: number, period: RentalPeriod) =>
+    `${assetTypeId}|${period.startDay}|${period.endDay}|${period.startMinute ?? ''}|${period.endMinute ?? ''}`
   for (const line of lines) {
     const k = key(line.assetTypeId, line.period)
     units.set(k, (units.get(k) ?? 0) + 1)
@@ -153,11 +201,18 @@ export async function checkoutReservationGroup(
     // D-65: an on-site group holds capacity exactly like an online one —
     // Pending until confirmed, released by the same expiry (D-08, D-33).
     paymentMethod?: PaymentMethod
+    // D-67, D-76: required when any line is intra-day.
+    intraDay?: IntraDayCheckoutPolicy
   },
 ): Promise<{ group: ReservationGroup; reservations: Reservation[] }> {
-  const { tenantId, lines, now = new Date(), hooks, paymentMethod = 'online' } = params
+  const { tenantId, lines, now = new Date(), hooks, paymentMethod = 'online', intraDay } = params
   if (lines.length === 0) throw new EmptyReservationGroupError()
   for (const line of lines) validateRentalPeriod(line.period)
+  const holdEndOf = (period: RentalPeriod): number | null => {
+    if (!isIntraDay(period)) return null
+    if (!intraDay) throw new Error('An intra-day line needs the intra-day checkout policy (D-76).')
+    return holdEndMinuteOf(period, intraDay.bufferMinutes)
+  }
   const assetTypeIds = [...new Set(lines.map((line) => line.assetTypeId))]
   assertAccessoriesAccompanied(lines, await repo.getAccessoryPrincipals(tenantId, assetTypeIds))
 
@@ -168,9 +223,14 @@ export async function checkoutReservationGroup(
     const reservations: Reservation[] = []
 
     for (const line of lines) {
-      for (const day of eachDayOfPeriod(line.period)) {
-        await acquireDayHold(trx, getRentablePoolCount, { tenantId, assetTypeId: line.assetTypeId, day, hooks })
-      }
+      const holdEndMinute = holdEndOf(line.period)
+      await acquirePeriodHolds(trx, getRentablePoolCount, {
+        tenantId,
+        assetTypeId: line.assetTypeId,
+        period: line.period,
+        holdEndMinute,
+        hooks,
+      })
       reservations.push(
         await trx.insertReservation(tenantId, {
           reservationGroupId: group.id,
@@ -178,6 +238,7 @@ export async function checkoutReservationGroup(
           period: line.period,
           pendingExpiresAt,
           dayRate: line.dayRate ?? null,
+          holdEndMinute,
         }),
       )
     }
@@ -280,13 +341,13 @@ export async function confirmReservationGroup(
           await reapReservation(trx, { tenantId, reservation: current })
         }
 
-        for (const day of eachDayOfPeriod(current.period)) {
-          await acquireDayHold(trx, getRentablePoolCount, {
-            tenantId,
-            assetTypeId: current.assetTypeId,
-            day,
-          })
-        }
+        // D-76: the same slots it held, from its recorded hold end.
+        await acquirePeriodHolds(trx, getRentablePoolCount, {
+          tenantId,
+          assetTypeId: current.assetTypeId,
+          period: current.period,
+          holdEndMinute: current.holdEndMinute,
+        })
 
         const transitioned = await trx.transitionReservationState(tenantId, reservation.id, {
           from: 'expired',
@@ -335,9 +396,7 @@ export async function cancelReservation(
     })
     if (!transitioned) throw new ReservationNotActiveError(reservationId, reservation.state)
 
-    for (const day of eachDayOfPeriod(reservation.period)) {
-      await trx.decrementHold(tenantId, reservation.assetTypeId, day)
-    }
+    await releasePeriodHolds(trx, { tenantId, reservation })
 
     return transitioned
   })
@@ -386,11 +445,12 @@ export async function getAvailableCount(
   params: { tenantId: TenantId; assetTypeId: number; day: string },
 ): Promise<number> {
   const { tenantId, assetTypeId, day } = params
-  const [rentable, active] = await Promise.all([
-    getRentablePoolCount(tenantId, assetTypeId),
-    repo.countActiveReservations(tenantId, assetTypeId, day),
-  ])
-  return Math.max(0, rentable - active)
+  const counts = await getAvailableCountsForPeriod(repo, getRentablePoolCount, {
+    tenantId,
+    assetTypeId,
+    period: { startDay: day, endDay: day },
+  })
+  return counts[0]!.available
 }
 
 // getAvailableCount for every day of a period, with one pool read and one
@@ -402,9 +462,43 @@ export async function getAvailableCountsForPeriod(
 ): Promise<{ day: string; available: number }[]> {
   const { tenantId, assetTypeId, period } = params
   const days = eachDayOfPeriod(period)
-  const [pool, active] = await Promise.all([
+  const [pool, activity] = await Promise.all([
     getRentablePoolCount(tenantId, assetTypeId),
-    repo.countActiveReservationsPerDay(tenantId, assetTypeId, period.startDay, period.endDay),
+    repo.listActivityPerDay(tenantId, assetTypeId, period.startDay, period.endDay),
   ])
-  return days.map((day) => ({ day, available: Math.max(0, pool - (active.get(day) ?? 0)) }))
+  // D-76: for a day period, a day's units are the pool less its busiest
+  // slot; for an intra-day period, less its busiest slot among the ones it
+  // would hold. Hourly Reservations at other times of the day don't count.
+  return days.map((day) => {
+    const entry = activity.get(day)
+    const usage = slotUsage(entry?.dayReservations ?? 0, entry?.intraDay ?? [])
+    if (!isIntraDay(period)) return { day, available: availableForDayRental(pool, usage) }
+    const slots = heldSlotsByDay(period, period.endMinute)[0]!.slots
+    return { day, available: Math.max(0, pool - Math.max(0, ...slots.map((slot) => usage[slot]!))) }
+  })
+}
+
+// D-67, D-76 read side (S-02 hourly picker): the start and end times a new
+// intra-day Reservation could take on `day`, as "HH:MM". Display only —
+// the checkout's slot holds decide (D-33).
+export async function getBookableIntraDayTimes(
+  repo: AvailabilityReservationRepository,
+  getRentablePoolCount: CapacitySource,
+  params: {
+    tenantId: TenantId
+    assetTypeId: number
+    day: string
+    policy: IntraDayPolicy
+    clock: { today: string; nowMinute: number }
+  },
+): Promise<BookableStart[]> {
+  const { tenantId, assetTypeId, day, policy, clock } = params
+  validateRentalPeriod({ startDay: day, endDay: day })
+  const [pool, activity] = await Promise.all([
+    getRentablePoolCount(tenantId, assetTypeId),
+    repo.listActivityPerDay(tenantId, assetTypeId, day, day),
+  ])
+  const entry = activity.get(day)
+  const usage = slotUsage(entry?.dayReservations ?? 0, entry?.intraDay ?? [])
+  return bookableIntraDayTimes({ day, policy, pool, usage, clock })
 }

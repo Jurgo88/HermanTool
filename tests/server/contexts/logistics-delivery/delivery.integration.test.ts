@@ -42,7 +42,7 @@ describe.skipIf(!databaseUrl)('Delivery fee correction (integration, #237)', () 
   beforeEach(async () => {
     sql = createDatabaseClient(databaseUrl)
     await sql`truncate table delivery_fee_payments, deliveries restart identity cascade`
-    await sql`truncate table reservations, reservation_groups, asset_type_day_holds restart identity cascade`
+    await sql`truncate table reservations, reservation_groups, asset_type_day_holds, asset_type_slot_holds restart identity cascade`
 
     const [tenant] = await sql<{ id: string }[]>`select id from tenants order by created_at limit 1`
     tenantId = tenant!.id as TenantId
@@ -254,7 +254,7 @@ describe.skipIf(!databaseUrl)('Delivery priced from the map (integration, D-74)'
   beforeEach(async () => {
     sql = createDatabaseClient(databaseUrl)
     await sql`truncate table delivery_fee_payments, deliveries restart identity cascade`
-    await sql`truncate table reservations, reservation_groups, asset_type_day_holds restart identity cascade`
+    await sql`truncate table reservations, reservation_groups, asset_type_day_holds, asset_type_slot_holds restart identity cascade`
     const [tenant] = await sql<{ id: string }[]>`select id from tenants order by created_at limit 1`
     tenantId = tenant!.id as TenantId
     const [operator] = await sql<{ id: string }[]>`select id from operators order by created_at limit 1`
