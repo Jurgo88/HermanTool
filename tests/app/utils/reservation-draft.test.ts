@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  isHourlyPeriod,
   orderForDisplay,
+  samePeriod,
   parseStoredDraft,
   parseStoredGroupId,
   toCheckoutLines,
@@ -118,5 +120,39 @@ describe('parseStoredGroupId (#190)', () => {
   it('reads a positive integer and nothing else', () => {
     expect(parseStoredGroupId('42')).toBe(42)
     for (const raw of [null, '', '0', '-3', '4.5', 'abc']) expect(parseStoredGroupId(raw)).toBeNull()
+  })
+})
+
+describe('hourly draft lines (D-67, #288)', () => {
+  const hourly: DraftReservationLine = {
+    ...hammer,
+    period: { startDay: '2026-12-14', endDay: '2026-12-14', startTime: '09:00', endTime: '11:00' },
+    quantity: 1,
+  }
+
+  it('tells an hourly period from a day period on the same day', () => {
+    const day = { startDay: '2026-12-14', endDay: '2026-12-14' }
+    expect(isHourlyPeriod(hourly.period)).toBe(true)
+    expect(isHourlyPeriod(day)).toBe(false)
+    expect(samePeriod(hourly.period, day)).toBe(false)
+    expect(samePeriod(hourly.period, { ...hourly.period })).toBe(true)
+    expect(samePeriod(hourly.period, { ...hourly.period, endTime: '12:00' })).toBe(false)
+  })
+
+  it('sends the times with each checkout and quote line', () => {
+    expect(toCheckoutLines([hourly])).toEqual([{ assetTypeId: 7, period: hourly.period }])
+    expect(toQuoteLines([hourly])[0]!.period).toEqual(hourly.period)
+  })
+
+  it('keeps a stored hourly line, and drops one with only a start time', () => {
+    expect(parseStoredDraft(JSON.stringify([hourly]))).toEqual([hourly])
+    const broken = { ...hourly, period: { startDay: '2026-12-14', endDay: '2026-12-14', startTime: '09:00' } }
+    expect(parseStoredDraft(JSON.stringify([broken]))).toEqual([])
+  })
+
+  it('removes an Accessory only with the principal of the same hours', () => {
+    const accessory = { ...hourly, assetTypeId: 8, principalAssetTypeId: 7 }
+    const otherHours = { ...accessory, period: { ...hourly.period, startTime: '13:00', endTime: '14:00' } }
+    expect(withoutLine([hourly, accessory, otherHours], 0)).toEqual([otherHours])
   })
 })

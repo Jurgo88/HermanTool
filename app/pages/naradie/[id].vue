@@ -8,9 +8,14 @@
 // quantity. The calendar is advisory
 // and D-33's hold at checkout remains the authority. Terms are accepted
 // at checkout (D-35), never here.
+//
+// D-67, D-76 (#288): an AssetType with an hourly rate also rents by the
+// hour. "Na hodiny" picks one day, then a start and an end the server lists
+// as free; hourly rentals are picked up and paid on site, with no Delivery.
 import { sk } from '~/i18n/sk'
 import { formatCount, formatMoney, type MonetaryAmountView } from '~/utils/format'
 import { nextPickedPeriod } from '~/utils/period-pick'
+import type { DraftPeriod } from '~/utils/reservation-draft'
 import type { CalendarMonth } from '~/components/AvailabilityCalendar.vue'
 import type { CompatibleAssetTypeView } from '~/components/CompatibleAssetTypes.vue'
 
@@ -24,6 +29,8 @@ interface AccessoryView {
   name: string
   dayRate: MonetaryAmountView
   depositAmount: MonetaryAmountView
+  // D-67: null = this Accessory is rented by the day only.
+  hourlyRate: MonetaryAmountView | null
   imageFile: string | null
 }
 
@@ -36,6 +43,8 @@ interface AssetTypeDetailView {
   // Tenant has set no discount.
   onlineDayRate: MonetaryAmountView | null
   depositAmount: MonetaryAmountView
+  // D-67 (#288): null = day rental only.
+  hourlyRate: MonetaryAmountView | null
   specifications: { label: string; value: string }[]
   includedContents: string
   handlingNotice: string
@@ -108,12 +117,56 @@ onMounted(() => {
 const startDay = ref<string | null>(null)
 const endDay = ref<string | null>(null)
 
+// D-67 (#288): "days" or "hours"; hours only for an AssetType with an
+// hourly rate. In hours, one day is picked and then a start and an end.
+const mode = ref<'days' | 'hours'>('days')
+const hourlyOffered = computed(() => assetType.value?.hourlyRate != null)
+const startTime = ref<string | null>(null)
+const endTime = ref<string | null>(null)
+
 function pick(day: string) {
   added.value = false
+  if (mode.value === 'hours') {
+    if (startDay.value !== day) {
+      startTime.value = null
+      endTime.value = null
+    }
+    startDay.value = day
+    endDay.value = day
+    return
+  }
   const next = nextPickedPeriod({ startDay: startDay.value, endDay: endDay.value }, day)
   startDay.value = next.startDay
   endDay.value = next.endDay
 }
+
+function setMode(next: 'days' | 'hours') {
+  if (mode.value === next) return
+  mode.value = next
+  added.value = false
+  startDay.value = null
+  endDay.value = null
+  startTime.value = null
+  endTime.value = null
+  chosenAccessoryIds.value = []
+}
+
+function setTimes(value: { startTime: string | null; endTime: string | null }) {
+  added.value = false
+  startTime.value = value.startTime
+  endTime.value = value.endTime
+}
+
+// The period as the server takes it; null until it is complete.
+const pickedPeriod = computed<DraftPeriod | null>(() => {
+  if (!startDay.value || !endDay.value) return null
+  if (mode.value === 'days') return { startDay: startDay.value, endDay: endDay.value }
+  if (!startTime.value || !endTime.value) return null
+  return { startDay: startDay.value, endDay: endDay.value, startTime: startTime.value, endTime: endTime.value }
+})
+
+// D-67: in hours, only Accessories with an hourly rate can come along.
+const accessoryOfferedNow = (accessory: AccessoryView) => mode.value === 'days' || accessory.hourlyRate !== null
 
 const quantity = ref(1)
 const chosenAccessoryIds = ref<number[]>([])
@@ -123,10 +176,7 @@ type RangeStatus = 'idle' | 'checking' | 'ok' | 'unavailable' | 'error'
 const rangeStatus = ref<RangeStatus>('idle')
 const accessoryFits = ref<Record<number, boolean>>({})
 
-async function minAvailable(
-  id: number,
-  period: { startDay: string; endDay: string },
-): Promise<number> {
+async function minAvailable(id: number, period: DraftPeriod): Promise<number> {
   const result = await $fetch<{ days: { available: number }[] }>(
     `/api/public/asset-types/${id}/availability`,
     {
@@ -137,21 +187,23 @@ async function minAvailable(
 }
 
 async function checkRange() {
-  if (!assetType.value || !startDay.value || !endDay.value) {
+  const period = pickedPeriod.value
+  if (!assetType.value || !period) {
     rangeStatus.value = 'idle'
     return
   }
-  const period = { startDay: startDay.value, endDay: endDay.value }
   rangeStatus.value = 'checking'
   try {
     const [principal, ...accessories] = await Promise.all([
       minAvailable(assetType.value.id, period),
-      ...assetType.value.accessories.map((accessory) => minAvailable(accessory.id, period)),
+      ...assetType.value.accessories.map((accessory) =>
+        accessoryOfferedNow(accessory) ? minAvailable(accessory.id, period) : Promise.resolve(0),
+      ),
     ])
     accessoryFits.value = Object.fromEntries(
       assetType.value.accessories.map((accessory, i) => [
         accessory.id,
-        (accessories[i] ?? 0) >= quantity.value,
+        accessoryOfferedNow(accessory) && (accessories[i] ?? 0) >= quantity.value,
       ]),
     )
     chosenAccessoryIds.value = chosenAccessoryIds.value.filter((id) => accessoryFits.value[id])
@@ -161,13 +213,13 @@ async function checkRange() {
   }
 }
 
-watch([startDay, endDay, quantity], checkRange)
+watch([pickedPeriod, quantity], checkRange)
 
 // The sum for the picked period, principal and chosen Accessories, from the
 // same server quote checkout and Stripe use (#164) — this page counts no
 // days and multiplies no rates (D-51).
 interface PeriodQuote {
-  lines: { days: number }[]
+  lines: { days: number; hours?: number; cappedAtDayRate?: boolean }[]
   rentalFeeTotal: MonetaryAmountView
   depositTotal: MonetaryAmountView
 }
@@ -176,11 +228,11 @@ let quoteRequest = 0
 
 async function loadPeriodQuote() {
   const request = ++quoteRequest
-  if (!assetType.value || !startDay.value || !endDay.value || rangeStatus.value !== 'ok') {
+  const period = pickedPeriod.value
+  if (!assetType.value || !period || rangeStatus.value !== 'ok') {
     periodQuote.value = null
     return
   }
-  const period = { startDay: startDay.value, endDay: endDay.value }
   const ids = [assetType.value.id, ...chosenAccessoryIds.value]
   try {
     const quote = await $fetch<PeriodQuote>('/api/public/reservation-quote', {
@@ -201,6 +253,9 @@ const highlights = computed(() => assetType.value?.specifications.slice(0, 4) ??
 const quantityId = useId()
 
 const periodDays = computed(() => periodQuote.value?.lines[0]?.days ?? null)
+// D-67: the started hours of an hourly pick, and whether the day rate caps them.
+const periodHours = computed(() => periodQuote.value?.lines[0]?.hours ?? null)
+const cappedAtDayRate = computed(() => periodQuote.value?.lines[0]?.cappedAtDayRate === true)
 
 // After adding, the bar offers the next step instead of the same button, so
 // a second tap cannot add the same period twice. Any change starts over.
@@ -209,8 +264,8 @@ watch([quantity, chosenAccessoryIds], () => (added.value = false), { deep: true 
 const { addLine } = useReservationDraft()
 
 function reserve() {
-  if (!assetType.value || !startDay.value || !endDay.value || rangeStatus.value !== 'ok') return
-  const period = { startDay: startDay.value, endDay: endDay.value }
+  const period = pickedPeriod.value
+  if (!assetType.value || !period || rangeStatus.value !== 'ok') return
   addLine({
     assetTypeId: assetType.value.id,
     assetTypeName: assetType.value.name,
@@ -261,12 +316,21 @@ function pickAnother() {
   added.value = false
   startDay.value = null
   endDay.value = null
+  startTime.value = null
+  endTime.value = null
   chosenAccessoryIds.value = []
 }
 
-const hint = computed(() => (startDay.value ? null : sk.assetTypeDetail.pickStartHint))
+const hint = computed(() => {
+  if (!startDay.value) return mode.value === 'hours' ? sk.assetTypeDetail.pickHourlyDayHint : sk.assetTypeDetail.pickStartHint
+  if (mode.value === 'hours' && !pickedPeriod.value) return sk.assetTypeDetail.pickTimeHint
+  return null
+})
 // A one-day period is complete; say how to make it longer.
-const oneDayPicked = computed(() => startDay.value !== null && startDay.value === endDay.value)
+const oneDayPicked = computed(
+  () => mode.value === 'days' && startDay.value !== null && startDay.value === endDay.value,
+)
+const modeGroupId = useId()
 </script>
 
 <template>
@@ -289,6 +353,9 @@ const oneDayPicked = computed(() => startDay.value !== null && startDay.value ==
                 )
               }}
             </template>
+          </span>
+          <span v-if="assetType.hourlyRate" class="detail__chip detail__chip--rate">
+            {{ sk.assetTypeDetail.hourlyRateChip.replace('{amount}', formatMoney(assetType.hourlyRate)) }}
           </span>
           <span class="detail__chip">
             {{ sk.assetTypeDetail.depositChip.replace('{amount}', formatMoney(assetType.depositAmount)) }}
@@ -335,13 +402,49 @@ const oneDayPicked = computed(() => startDay.value !== null && startDay.value ==
             <h2 id="detail-reserve-heading" class="detail__card-heading">
               {{ sk.assetTypeDetail.reserveHeading }}
             </h2>
+            <!-- D-67 (#288): days or hours, only where an hourly rate is set. -->
+            <div
+              v-if="hourlyOffered"
+              class="detail__mode"
+              role="group"
+              :aria-labelledby="modeGroupId"
+            >
+              <span :id="modeGroupId" class="detail__mode-label">{{ sk.assetTypeDetail.modeLabel }}</span>
+              <button
+                type="button"
+                class="detail__mode-option"
+                :class="{ 'detail__mode-option--chosen': mode === 'days' }"
+                :aria-pressed="mode === 'days'"
+                @click="setMode('days')"
+              >
+                {{ sk.assetTypeDetail.modeDays }}
+              </button>
+              <button
+                type="button"
+                class="detail__mode-option"
+                :class="{ 'detail__mode-option--chosen': mode === 'hours' }"
+                :aria-pressed="mode === 'hours'"
+                @click="setMode('hours')"
+              >
+                {{ sk.assetTypeDetail.modeHours }}
+              </button>
+            </div>
             <AvailabilityCalendar
               :month="calendar"
               :status="calendarStatus"
               :start-day="startDay"
               :end-day="endDay"
+              :allow-full-days="mode === 'hours'"
               @pick="pick"
               @navigate="loadMonth"
+            />
+            <HourlyTimePicker
+              v-if="mode === 'hours'"
+              :asset-type-id="assetType.id"
+              :day="startDay"
+              :start-time="startTime"
+              :end-time="endTime"
+              @change="setTimes"
             />
 
             <div class="detail__quantity">
@@ -386,10 +489,15 @@ const oneDayPicked = computed(() => startDay.value !== null && startDay.value ==
                   <span class="detail__accessory-name">{{ accessory.name }}</span>
                   <span class="detail__accessory-meta">
                     {{
-                      sk.assetTypeDetail.accessoryPrice.replace(
-                        '{amount}',
-                        formatMoney(accessory.dayRate),
-                      )
+                      mode === 'hours' && accessory.hourlyRate
+                        ? sk.assetTypeDetail.accessoryHourlyPrice.replace(
+                            '{amount}',
+                            formatMoney(accessory.hourlyRate),
+                          )
+                        : sk.assetTypeDetail.accessoryPrice.replace(
+                            '{amount}',
+                            formatMoney(accessory.dayRate),
+                          )
                     }}
                     ·
                     {{
@@ -399,7 +507,10 @@ const oneDayPicked = computed(() => startDay.value !== null && startDay.value ==
                       )
                     }}
                   </span>
-                  <small v-if="rangeStatus !== 'ok'" class="detail__reason">
+                  <small v-if="!accessoryOfferedNow(accessory)" class="detail__reason">
+                    {{ sk.assetTypeDetail.accessoryDaysOnly }}
+                  </small>
+                  <small v-else-if="rangeStatus !== 'ok'" class="detail__reason">
                     {{ sk.assetTypeDetail.accessoryPickPeriodFirst }}
                   </small>
                   <small v-else-if="!accessoryFits[accessory.id]" class="detail__reason">
@@ -435,10 +546,18 @@ const oneDayPicked = computed(() => startDay.value !== null && startDay.value ==
               <div class="detail__action-row">
                 <div class="detail__summary">
                   <p v-if="hint" class="detail__hint">{{ hint }}</p>
-                  <template v-else-if="startDay && endDay">
+                  <template v-else-if="pickedPeriod">
                     <span class="detail__summary-period">
-                      <DayRange :start-day="startDay" :end-day="endDay" />
-                      <template v-if="periodDays !== null">
+                      <DayRange
+                        :start-day="pickedPeriod.startDay"
+                        :end-day="pickedPeriod.endDay"
+                        :start-time="pickedPeriod.startTime"
+                        :end-time="pickedPeriod.endTime"
+                      />
+                      <template v-if="periodHours !== null">
+                        · {{ formatCount(periodHours, sk.assetTypeDetail.hourCount) }}
+                      </template>
+                      <template v-else-if="periodDays !== null">
                         · {{ formatCount(periodDays, sk.assetTypeDetail.dayCount) }}
                       </template>
                     </span>
@@ -474,13 +593,19 @@ const oneDayPicked = computed(() => startDay.value !== null && startDay.value ==
                 v-else-if="rangeStatus === 'error'"
                 :message="sk.assetTypeDetail.rangeError"
               />
+              <p v-else-if="mode === 'hours'" class="detail__note">
+                <template v-if="cappedAtDayRate">{{ sk.assetTypeDetail.cappedAtDayRate }} </template>
+                {{ sk.assetTypeDetail.hourlyNote }}
+              </p>
               <p v-else class="detail__note">
                 {{ onlinePaymentEnabled ? sk.assetTypeDetail.paymentNote : sk.assetTypeDetail.paymentNoteOnSiteOnly }}
               </p>
             </template>
           </div>
 
+          <!-- D-62 suggestions and joint periods are day rentals. -->
           <CompatibleAssetTypes
+            v-if="mode === 'days'"
             :asset-type-id="assetType.id"
             :suggestions="assetType.compatible ?? []"
             :start-day="startDay"
@@ -706,6 +831,50 @@ const oneDayPicked = computed(() => startDay.value !== null && startDay.value ==
 .detail__card-heading {
   margin: 0;
   font-size: var(--ht-text-4);
+}
+
+.detail__mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ht-space-2);
+}
+
+.detail__mode-label {
+  margin-right: var(--ht-space-1);
+  font-weight: 600;
+}
+
+.detail__mode-option {
+  min-height: var(--ht-hit-min);
+  padding: 0 var(--ht-space-4);
+  border: var(--ht-line-width) solid var(--ht-line);
+  border-radius: var(--ht-radius-pill);
+  background: var(--ht-surface);
+  color: var(--ht-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--ht-motion),
+    border-color var(--ht-motion);
+}
+
+@media (hover: hover) {
+  .detail__mode-option:hover {
+    border-color: var(--ht-brand);
+  }
+}
+
+.detail__mode-option:focus-visible {
+  outline: 3px solid var(--ht-signal-deep);
+  outline-offset: 2px;
+}
+
+.detail__mode-option--chosen {
+  border-color: var(--ht-brand);
+  background: var(--ht-brand);
+  color: var(--ht-on-brand);
 }
 
 .detail__quantity {

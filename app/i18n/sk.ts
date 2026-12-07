@@ -594,6 +594,19 @@ export const sk = {
     unavailable: 'Poradenstvo teraz nie je k dispozícii. Použite, prosím, filtre nižšie.',
   },
   // S-02 (D-55, D-57, D-58).
+  // D-67, D-76 (#288): S-02 hourly time picker.
+  hourlyPicker: {
+    pickDay: 'Najprv vyberte deň v kalendári.',
+    loading: 'Hľadám voľné časy…',
+    loadError: 'Voľné časy sa nepodarilo načítať. Skúste vybrať deň znova.',
+    closed: 'V tento deň máme zatvorené. Vyberte iný deň.',
+    noTimes: 'V tento deň už nie je voľný čas. Vyberte iný deň.',
+    openingHours: 'Otvorené {open} – {close}',
+    rate: '{amount} / hod.',
+    startLabel: 'Od',
+    endLabel: 'Do',
+    note: 'Ponúkame len časy, keď je náradie voľné. Po vrátení ho pripravujeme pre ďalšieho zákazníka.',
+  },
   assetTypeDetail: {
     backToCatalog: '‹ Späť do katalógu',
     loading: 'Načítavam…',
@@ -611,6 +624,18 @@ export const sk = {
     paymentNoteOnSiteOnly: 'Nájomné zaplatíte pri prevzatí, zálohu v hotovosti.',
     pickStartHint: 'Vyberte v kalendári deň prenájmu.',
     extendPeriodHint: 'Na viac dní kliknite v kalendári na posledný deň prenájmu.',
+    // D-67, D-76 (#288).
+    hourlyRateChip: '{amount} / hod.',
+    modeLabel: 'Prenájom',
+    modeDays: 'Na dni',
+    modeHours: 'Na hodiny',
+    pickHourlyDayHint: 'Vyberte v kalendári deň a potom čas.',
+    pickTimeHint: 'Vyberte, od kedy do kedy náradie potrebujete.',
+    hourCount: { one: '{count} hodina', few: '{count} hodiny', many: '{count} hodín' },
+    accessoryHourlyPrice: '+{amount} / hod.',
+    accessoryDaysOnly: 'Toto príslušenstvo sa požičiava len na dni.',
+    cappedAtDayRate: 'Za tento čas účtujeme cenu za deň, je nižšia.',
+    hourlyNote: 'Na hodiny len s osobným odberom. Nájomné zaplatíte pri prevzatí, zálohu v hotovosti.',
     quantityLabel: 'Počet kusov',
     quantityDecrease: 'Menej kusov',
     quantityIncrease: 'Viac kusov',
@@ -668,6 +693,17 @@ export const sk = {
   },
   checkout: {
     title: 'Dokončenie rezervácie',
+    // D-67, D-76 (#288): why an hourly line cannot be booked.
+    hourlyNotBookable: {
+      default: 'Tento čas sa nedá rezervovať. Vyberte, prosím, iný.',
+      closed: 'V tento deň máme zatvorené. Vyberte iný deň.',
+      outside_opening_hours: 'Čas je mimo otváracích hodín. Vyberte iný.',
+      too_short: 'Hodinový prenájom je kratší, ako je možné. Predĺžte ho.',
+      in_past: 'Tento čas už začal. Odstráňte ho a vyberte nový.',
+      not_offered: 'Toto náradie sa na hodiny nepožičiava. Vyberte prenájom na dni.',
+      delivery_not_offered: 'Pri prenájme na hodiny nie je dovoz a odvoz.',
+      online_payment_not_offered: 'Prenájom na hodiny sa platí pri prevzatí.',
+    },
     lead: 'Skontrolujte náradie, zadajte svoje údaje a zaplaťte prenájom kartou.',
     leadOnSiteOnly: 'Skontrolujte náradie, zadajte svoje údaje a rezervujte. Nájomné zaplatíte pri prevzatí.',
     restoring: 'Načítavam váš výber…',
@@ -1248,6 +1284,9 @@ export const sk = {
   deliveryChoice: {
     heading: 'Dovoz a odvoz',
     optionalMark: 'nepovinné',
+    // D-76 (#288).
+    notForHourly:
+      'Náradie požičané na hodiny si vyzdvihnete a vrátite osobne. Dovoz a odvoz pri ňom neponúkame.',
     rateNote: 'Náradie vám privezieme v prvý deň a odvezieme v posledný deň prenájmu za {rate} za kilometer cesty z našej prevádzky ({origin}).',
     flatFeeNote: 'K tomu paušál {amount}.',
     maxDistanceNote: 'Dovážame do {km} km.',

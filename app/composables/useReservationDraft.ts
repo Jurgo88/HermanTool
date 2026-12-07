@@ -15,14 +15,15 @@
 // Deliberately not named "cart" anywhere (CLAUDE.md's banned-terms list)
 // — this models the same pre-commitment browsing state W1 describes, it
 // just isn't a domain aggregate, so it gets no domain-sounding name either.
-import { withoutLine } from '~/utils/reservation-draft'
+import { samePeriod, withoutLine, type DraftPeriod } from '~/utils/reservation-draft'
 
 export interface DraftReservationLine {
   assetTypeId: number
   assetTypeName: string
   dayRate: { amount: number; currency: string }
   depositAmount: { amount: number; currency: string }
-  period: { startDay: string; endDay: string }
+  // D-67 (#288): an hourly line also has "HH:MM" start and end times.
+  period: DraftPeriod
   quantity: number
   // The catalog photo, for the checkout list; absent on drafts stored before it.
   imageFile?: string | null
@@ -43,7 +44,7 @@ export function useReservationDraft() {
 
   function addLine(line: Omit<DraftReservationLine, 'quantity'> & { quantity: number }) {
     const existing = lines.value.find(
-      (l) => l.assetTypeId === line.assetTypeId && l.period.startDay === line.period.startDay && l.period.endDay === line.period.endDay,
+      (l) => l.assetTypeId === line.assetTypeId && samePeriod(l.period, line.period),
     )
     if (existing) {
       existing.quantity += line.quantity

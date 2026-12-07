@@ -43,6 +43,8 @@ export default defineEventHandler(async (event) => {
       dayRate: assetType.dayRate,
       onlineDayRate,
       depositAmount: assetType.depositAmount,
+      // D-67 (#288): null = day rental only.
+      hourlyRate: assetType.hourlyRate,
       powerSourceId: assetType.powerSourceId,
       useAreaIds: assetType.useAreaIds,
       specifications: assetType.specifications,
@@ -54,6 +56,7 @@ export default defineEventHandler(async (event) => {
         name: accessory.name,
         dayRate: accessory.dayRate,
         depositAmount: accessory.depositAmount,
+        hourlyRate: accessory.hourlyRate,
         imageFile: accessory.imageFile,
       })),
       compatible: compatible.map((other) => ({

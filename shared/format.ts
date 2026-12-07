@@ -86,6 +86,40 @@ export function formatDayRange(startIsoDay: string, endIsoDay: string): string {
   return `${formatDay(startIsoDay)} – ${formatDay(endIsoDay)}`
 }
 
+// D-67 (#288): a RentalPeriod as anyone sends it — the server's view
+// (startMinute/endMinute, minutes from midnight) or the draft's
+// (startTime/endTime, "HH:MM"). An intra-day one reads "14. 12. 2026,
+// 9:00 – 11:00"; a day one is formatDayRange. Formatting only: the minutes
+// are the Tenant's wall clock already, nothing is converted.
+export interface RentalPeriodView {
+  startDay: string
+  endDay: string
+  startMinute?: number | null
+  endMinute?: number | null
+  startTime?: string | null
+  endTime?: string | null
+}
+
+function clockOf(minute: number | null | undefined, time: string | null | undefined): string | null {
+  if (time) return formatClockTime(time)
+  if (minute === null || minute === undefined) return null
+  return `${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, '0')}`
+}
+
+export function formatRentalPeriod(period: RentalPeriodView): string {
+  const start = clockOf(period.startMinute, period.startTime)
+  const end = clockOf(period.endMinute, period.endTime)
+  if (start === null || end === null) return formatDayRange(period.startDay, period.endDay)
+  return `${formatDay(period.startDay)}, ${start} – ${end}`
+}
+
+export function isIntraDayPeriod(period: RentalPeriodView): boolean {
+  return (
+    (period.startTime != null && period.endTime != null) ||
+    (period.startMinute != null && period.endMinute != null)
+  )
+}
+
 // A real instant (recorded_at, occurred_at, ...) — Europe/Bratislava,
 // never raw ISO (D-51).
 export function formatDateTime(isoTimestamp: string | Date): string {

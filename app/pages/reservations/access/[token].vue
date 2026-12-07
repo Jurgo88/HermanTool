@@ -22,7 +22,8 @@ definePageMeta({ layout: 'public' })
 interface ReservationView {
   id: number
   assetTypeId: number
-  period: { startDay: string; endDay: string }
+  // D-67 (#288): minutes set on an hourly Reservation.
+  period: { startDay: string; endDay: string; startMinute?: number; endMinute?: number }
   state: string
 }
 
@@ -138,7 +139,12 @@ await load()
         <ul class="customer-access__reservations">
           <li v-for="reservation in reservations" :key="reservation.id">
             <span>{{ assetTypeName(reservation.assetTypeId) }}</span>
-            <DayRange :start-day="reservation.period.startDay" :end-day="reservation.period.endDay" />
+            <DayRange
+              :start-day="reservation.period.startDay"
+              :end-day="reservation.period.endDay"
+              :start-minute="reservation.period.startMinute"
+              :end-minute="reservation.period.endMinute"
+            />
             <StateChip :tone="stateTone(reservation.state)" :label="sk.customerAccess.stateLabels[reservation.state as keyof typeof sk.customerAccess.stateLabels] ?? reservation.state" />
           </li>
         </ul>

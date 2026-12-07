@@ -31,7 +31,7 @@
 // money are formatted here through the one formatting module (D-51,
 // shared/format.ts); the words themselves are in ./copy.ts.
 import type { MonetaryAmount, TenantId } from '../_shared'
-import { formatClockTime, formatDay, formatDayRange, formatMoney } from '#shared/format'
+import { formatClockTime, formatDay, formatMoney, formatRentalPeriod } from '#shared/format'
 import type { NotificationGateway } from './resend-gateway'
 import type { NotificationRepository } from './repository'
 import type { NotificationDispatch } from './types'
@@ -55,6 +55,9 @@ export interface ConfirmationLine {
   quantity: number
   startDay: string
   endDay: string
+  // D-67 (#288): an hourly line's times, minutes from midnight.
+  startMinute?: number | null
+  endMinute?: number | null
 }
 
 // FR-32's at-most-once guard: checked before sending, so a retried
@@ -123,7 +126,7 @@ export async function dispatchReservationConfirmation(
     lines: params.lines.map((line) => ({
       name: line.assetTypeName,
       quantity: line.quantity,
-      period: formatDayRange(line.startDay, line.endDay),
+      period: formatRentalPeriod(line),
     })),
     depositTotal: params.depositTotal ? formatMoney(params.depositTotal) : null,
     termsVersion: params.termsVersion,
@@ -159,7 +162,7 @@ export async function dispatchOnSiteConfirmationRequest(
     lines: params.lines.map((line) => ({
       name: line.assetTypeName,
       quantity: line.quantity,
-      period: formatDayRange(line.startDay, line.endDay),
+      period: formatRentalPeriod(line),
     })),
     rentalFee: formatMoney(params.rentalFee),
     confirmUrl: params.confirmUrl,
@@ -207,13 +210,16 @@ export async function dispatchPickupReminder(
     assetTypeName: string
     startDay: string
     endDay: string
+    // D-67 (#288): an hourly Reservation's times.
+    startMinute?: number | null
+    endMinute?: number | null
   },
 ): Promise<NotificationDispatch | null> {
   const { tenantId, customerId, reservationId, to, customerName, assetTypeName, startDay, endDay } = params
   const { subject, body } = pickupReminderText({
     customerName,
     assetTypeName,
-    period: formatDayRange(startDay, endDay),
+    period: formatRentalPeriod({ startDay, endDay, startMinute: params.startMinute, endMinute: params.endMinute }),
   })
   return sendAndRecord(deps, { tenantId, customerId, kind: 'pickup_reminder', referenceId: reservationId, to, subject, body })
 }

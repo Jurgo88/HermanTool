@@ -14,7 +14,7 @@ const entries = computed(() => orderForDisplay(props.lines))
   <ul class="draft-summary">
     <li
       v-for="{ line, isAccessory } in entries"
-      :key="`${line.assetTypeId}-${line.period.startDay}-${line.period.endDay}`"
+      :key="`${line.assetTypeId}-${line.period.startDay}-${line.period.endDay}-${line.period.startTime ?? ''}`"
       class="draft-summary__line"
       :class="{ 'draft-summary__line--accessory': isAccessory }"
     >
@@ -30,7 +30,12 @@ const entries = computed(() => orderForDisplay(props.lines))
       <span class="draft-summary__text">
         <span class="draft-summary__name">{{ line.assetTypeName }}</span>
         <span class="draft-summary__meta">
-          <DayRange :start-day="line.period.startDay" :end-day="line.period.endDay" />
+          <DayRange
+            :start-day="line.period.startDay"
+            :end-day="line.period.endDay"
+            :start-time="line.period.startTime"
+            :end-time="line.period.endTime"
+          />
           · {{ sk.checkout.unitCount.replace('{count}', String(line.quantity)) }}
         </span>
       </span>

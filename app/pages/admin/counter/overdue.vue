@@ -8,7 +8,7 @@
 import { sk } from '~/i18n/sk'
 import { loginLocation } from '~/utils/operator-redirect'
 import { getErrorCode } from '~/utils/error-code'
-import { formatDay, formatDayRange } from '~/utils/format'
+import { formatDay, formatRentalPeriod } from '~/utils/format'
 import { phoneHref } from '~/utils/phone'
 
 definePageMeta({ layout: 'counter' })
@@ -112,9 +112,7 @@ async function confirmDeclareLost(pin: string) {
       :key="entry.reservation.id"
       :title="`${entry.customerName} — ${entry.assetTypeName}`"
       :expected-label="sk.adminCounter.expectedLabel"
-      :expected-value="
-        formatDayRange(entry.reservation.period.startDay, entry.reservation.period.endDay)
-      "
+      :expected-value="formatRentalPeriod(entry.reservation.period)"
       :actual-label="sk.adminCounter.actualLabelReturn"
       :actual-value="sk.adminCounterOverdue.actualValueOverdue"
     >

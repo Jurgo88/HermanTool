@@ -72,3 +72,24 @@ describe('buildConfirmationSummary (FR-32, #189)', () => {
     expect(lines[0]!.assetTypeName).toBe('vaše náradie')
   })
 })
+
+describe('buildConfirmationSummary — hourly lines (D-67, #288)', () => {
+  it('keeps an hourly line apart from a day line on the same day, with its times', async () => {
+    const repo = {
+      getAssetType: async (_t: unknown, id: number) => ({
+        id,
+        name: 'Vŕtačka',
+        depositAmount: { amount: 5000, currency: 'EUR' as const },
+      }),
+    } as never
+    const { lines } = await buildConfirmationSummary(repo, '11111111-1111-1111-1111-111111111111' as never, [
+      { assetTypeId: 1, period: { startDay: '2026-12-14', endDay: '2026-12-14', startMinute: 540, endMinute: 660 } },
+      { assetTypeId: 1, period: { startDay: '2026-12-14', endDay: '2026-12-14', startMinute: 540, endMinute: 660 } },
+      { assetTypeId: 1, period: { startDay: '2026-12-14', endDay: '2026-12-14' } },
+    ])
+    expect(lines).toEqual([
+      { assetTypeName: 'Vŕtačka', quantity: 2, startDay: '2026-12-14', endDay: '2026-12-14', startMinute: 540, endMinute: 660 },
+      { assetTypeName: 'Vŕtačka', quantity: 1, startDay: '2026-12-14', endDay: '2026-12-14' },
+    ])
+  })
+})
