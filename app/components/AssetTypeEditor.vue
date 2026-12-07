@@ -45,7 +45,16 @@ const emit = defineEmits<{
 }>()
 
 const toEuros = (amount: number) => (amount / 100).toFixed(2)
-const toMinorUnits = (euros: string) => Math.round(Number(euros) * 100)
+// Vue's v-model turns a type="number" input's value into a number once the
+// Operator edits it, so a price field holds a string (as loaded) or a number
+// (as edited) — the same reading catalog.vue's price table already does.
+type EurosInput = string | number
+const toMinorUnits = (euros: EurosInput) => Math.round(Number(euros) * 100)
+const sameEuros = (a: EurosInput, b: EurosInput) => toMinorUnits(a) === toMinorUnits(b)
+// Whole euros or euro cents, at most two decimals: 12, 12.3, 12.30. Checked on
+// the text — `amount * 100` is not exact in floating point (1.15 * 100 =
+// 114.99999999999999) and wrongly refused such prices.
+const eurosPattern = /^\d+(\.\d{1,2})?$/
 
 const initialForm = {
   name: props.assetType.name,
@@ -61,7 +70,12 @@ const initialForm = {
   compatibleIds: [...(props.assetType.compatibleIds ?? [])],
 }
 
-const form = reactive({
+const form = reactive<
+  Omit<typeof initialForm, 'dayRateEuros' | 'depositEuros'> & {
+    dayRateEuros: EurosInput
+    depositEuros: EurosInput
+  }
+>({
   ...initialForm,
   useAreaIds: [...initialForm.useAreaIds],
   specifications: initialForm.specifications.map((specification) => ({ ...specification })),
@@ -133,8 +147,8 @@ const isDirty = computed(
   () =>
     form.name !== initialForm.name ||
     form.description !== initialForm.description ||
-    form.dayRateEuros !== initialForm.dayRateEuros ||
-    form.depositEuros !== initialForm.depositEuros ||
+    !sameEuros(form.dayRateEuros, initialForm.dayRateEuros) ||
+    !sameEuros(form.depositEuros, initialForm.depositEuros) ||
     form.powerSourceId !== initialForm.powerSourceId ||
     JSON.stringify(form.useAreaIds) !== JSON.stringify(initialForm.useAreaIds) ||
     JSON.stringify(form.specifications) !== JSON.stringify(initialForm.specifications) ||
@@ -162,11 +176,8 @@ function moveSpecification(index: number, delta: -1 | 1) {
   form.specifications.splice(target, 0, moved!)
 }
 
-function isValidPrice(value: string) {
-  const amount = Number(value)
-  return (
-    value.trim() !== '' && Number.isFinite(amount) && amount >= 0 && Number.isInteger(amount * 100)
-  )
+function isValidPrice(value: EurosInput) {
+  return eurosPattern.test(String(value).trim())
 }
 
 function save() {

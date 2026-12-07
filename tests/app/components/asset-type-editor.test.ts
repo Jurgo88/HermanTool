@@ -127,4 +127,48 @@ describe('AssetTypeEditor (S-19, FR-37)', () => {
       ],
     })
   })
+
+  // v-model makes an edited type="number" field a number; save() used to call
+  // .trim() on it, threw, and no PATCH was ever sent — the price could not be
+  // changed. 1.15 also failed the old `amount * 100` integer check.
+  it.each([
+    ['20', 2000],
+    ['1.15', 115],
+    ['12.3', 1230],
+  ])('saves an edited day rate of %s €', async (euros, minor) => {
+    const editor = await mountSuspended(AssetTypeEditor, {
+      props: {
+        assetType,
+        powerSources: [],
+        useAreas: [],
+        images: [],
+        principalCandidates: [],
+      },
+    })
+
+    await editor.findAll('input[type="number"]')[0]!.setValue(euros)
+    await editor.find('form').trigger('submit')
+
+    expect(editor.emitted('save')?.[0]?.[0]).toMatchObject({
+      dayRate: { amount: minor, currency: 'EUR' },
+      depositAmount: { amount: 7500, currency: 'EUR' },
+    })
+  })
+
+  it('refuses a price with more than two decimals', async () => {
+    const editor = await mountSuspended(AssetTypeEditor, {
+      props: {
+        assetType,
+        powerSources: [],
+        useAreas: [],
+        images: [],
+        principalCandidates: [],
+      },
+    })
+
+    await editor.findAll('input[type="number"]')[0]!.setValue('1.155')
+    await editor.find('form').trigger('submit')
+
+    expect(editor.emitted('save')).toBeUndefined()
+  })
 })

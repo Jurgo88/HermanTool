@@ -368,11 +368,10 @@ function resetPrices() {
   clearPriceSaveFeedback()
 }
 
-const isValidEuros = (value: string | number) =>
-  String(value).trim() !== '' &&
-  Number.isFinite(Number(value)) &&
-  Number(value) >= 0 &&
-  Number.isInteger(Number(value) * 100)
+// Whole euros or euro cents, at most two decimals, checked on the text:
+// `Number(value) * 100` is not exact in floating point (1.15 * 100 =
+// 114.99999999999999) and wrongly refused such prices.
+const isValidEuros = (value: string | number) => /^\d+(\.\d{1,2})?$/.test(String(value).trim())
 
 // Empty, or a positive amount (D-67: a zero hourly rate would rent for free).
 const isValidHourlyRate = (value: string | number) =>
