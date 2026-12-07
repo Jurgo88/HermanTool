@@ -1,5 +1,8 @@
 import { z } from 'zod'
-import { completeSettlement } from '../../../../contexts/handover-possession'
+import { assertLateReturnSurchargeSettled, completeSettlement } from '../../../../contexts/handover-possession'
+import { createAvailabilityReservationDeps } from '../../../../utils/availability-reservation-deps'
+import { createCatalogDeps } from '../../../../utils/catalog-deps'
+import { getLateReturnStatus } from '../../../../utils/late-return'
 import { createCustomerIdentityComplianceDeps } from '../../../../utils/customer-identity-compliance-deps'
 import {
   createHandoverPossessionDeps,
@@ -29,12 +32,22 @@ export default defineEventHandler(async (event) => {
   const operator = await requireOperator(event)
   const rentalAgreementId = getRentalAgreementIdParam(event)
   const body = await readValidatedBody(event, bodySchema.parse)
-  const { repo, close } = createHandoverPossessionDeps(event)
+  const { repo, lateReturnRepo, close } = createHandoverPossessionDeps(event)
+  const availability = createAvailabilityReservationDeps(event)
+  const catalog = createCatalogDeps(event)
   const operators = createOperatorsDeps(event)
   const customerIdentity = createCustomerIdentityComplianceDeps(event)
 
   try {
     const attestingOperator = await verifyOperatorPin(operators.repo, operator.tenantId, body.pin)
+
+    // D-77 (#289): an hourly Reservation returned late is settled only once
+    // its surcharge is attested — never taken from the deposit (FR-20).
+    const { due } = await getLateReturnStatus(
+      { handoverRepo: repo, lateReturnRepo, availabilityRepo: availability.repo, catalogRepo: catalog.repo },
+      { tenantId: operator.tenantId, rentalAgreementId },
+    )
+    await assertLateReturnSurchargeSettled(lateReturnRepo, { tenantId: operator.tenantId, rentalAgreementId, due })
 
     return await completeSettlement(
       { repo, identityRepo: customerIdentity.repo },
@@ -52,6 +65,6 @@ export default defineEventHandler(async (event) => {
     }
     translateHandoverPossessionError(err)
   } finally {
-    await Promise.all([close(), operators.close(), customerIdentity.close()])
+    await Promise.all([close(), operators.close(), customerIdentity.close(), availability.close(), catalog.close()])
   }
 })

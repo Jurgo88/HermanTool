@@ -3,6 +3,7 @@ import type { TenantId } from '../../../server/contexts/_shared'
 import {
   checkoutReservationGroup,
   confirmReservationGroup,
+  parseTenantLocalDateTime,
   recordTermsAcceptance,
 } from '../../../server/contexts/availability-reservation'
 import { createFakeAssetRegistryRepository, type FakeAssetRegistryRepository } from '../contexts/asset-registry/fake-repository'
@@ -217,5 +218,89 @@ describe('listOverdue (FR-28, FR-29, D-17, W6, Finding 12)', () => {
     // far FEWER days than HAMMER, yet HAMMER is still ranked first,
     // because only HAMMER's absence causes an actual shortfall.
     expect(overdue[0]!.daysOverdue).toBeGreaterThan(overdue[1]!.daysOverdue)
+  })
+})
+
+describe('hourly Reservations in the Overdue and NoShow views (D-67, FR-28; #289)', () => {
+  const MONDAY = '2026-12-14'
+  let availabilityRepo: FakeAvailabilityReservationRepository
+  let handoverRepo: FakeHandoverPossessionRepository
+  let assetRegistry: FakeAssetRegistryRepository
+  let deps: OverdueNoShowViewsDeps
+
+  beforeEach(() => {
+    assetRegistry = createFakeAssetRegistryRepository()
+    assetRegistry.seedAssetType(tenantA, HAMMER)
+    availabilityRepo = createFakeAvailabilityReservationRepository()
+    availabilityRepo.seedCapacity(HAMMER, 10)
+    handoverRepo = createFakeHandoverPossessionRepository(assetRegistry)
+    deps = {
+      availabilityRepo,
+      handoverRepo,
+      assetRegistryRepo: assetRegistry,
+      catalogRepo: createFakeCatalogRepository(),
+      identityRepo: createFakeCustomerIdentityComplianceRepository(),
+    }
+  })
+
+  async function nineToEleven() {
+    const { group, reservations } = await checkoutReservationGroup(availabilityRepo, {
+      tenantId: tenantA,
+      lines: [
+        {
+          assetTypeId: HAMMER,
+          period: { startDay: MONDAY, endDay: MONDAY, startMinute: 540, endMinute: 660 },
+        },
+      ],
+      intraDay: { bufferMinutes: 30 },
+      paymentMethod: 'on_site',
+    })
+    await recordTermsAcceptance(availabilityRepo, {
+      tenantId: tenantA,
+      reservationGroupId: group.id,
+      termsVersion: 'v1',
+    })
+    await confirmReservationGroup(availabilityRepo, {
+      tenantId: tenantA,
+      reservationGroupId: group.id,
+    })
+    return reservations[0]!
+  }
+
+  it('is Overdue only once the 10-minute tolerance after the end has passed', async () => {
+    const reservation = await nineToEleven()
+    const asset = await assetRegistry.insertAsset(tenantA, {
+      assetTypeId: HAMMER,
+      status: 'in_possession',
+      operatorId,
+    })
+    const now = new Date()
+    await handoverRepo.insertRentalAgreement(tenantA, {
+      reservationId: reservation.id,
+      customerId: 1,
+      assetId: asset.id,
+      operatorId,
+      termsVersion: 'v1',
+      handoverOutAt: now,
+      handoverOutRecordedAt: now,
+      handoverOutBackdateReason: null,
+    })
+
+    const at = (clock: string) => parseTenantLocalDateTime(`${MONDAY}T${clock}`)
+    expect(
+      await listOverdue(deps, { tenantId: tenantA, today: MONDAY, now: at('11:10') }),
+    ).toHaveLength(0)
+    const overdue = await listOverdue(deps, { tenantId: tenantA, today: MONDAY, now: at('11:25') })
+    expect(overdue.map((e) => [e.reservation.id, e.lateMinutes])).toEqual([[reservation.id, 25]])
+  })
+
+  it('is not a NoShow before its start time on the day', async () => {
+    const reservation = await nineToEleven()
+    const at = (clock: string) => parseTenantLocalDateTime(`${MONDAY}T${clock}`)
+    expect(
+      await listNoShows(deps, { tenantId: tenantA, today: MONDAY, now: at('08:30') }),
+    ).toHaveLength(0)
+    const noShows = await listNoShows(deps, { tenantId: tenantA, today: MONDAY, now: at('09:30') })
+    expect(noShows.map((e) => e.reservation.id)).toEqual([reservation.id])
   })
 })

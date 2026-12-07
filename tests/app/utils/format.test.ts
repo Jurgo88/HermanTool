@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  formatLateMinutes,
   formatClockTime,
   formatRentalPeriod,
   isIntraDayPeriod,
@@ -189,5 +190,13 @@ describe('formatPercent (S-25, D-63)', () => {
   it('formats a ratio as a Slovak percentage with one decimal', () => {
     expect(formatPercent(0.425).replace(/\s/g, ' ')).toBe('42,5 %')
     expect(formatPercent(0).replace(/\s/g, ' ')).toBe('0,0 %')
+  })
+})
+
+describe('formatLateMinutes (D-67, #289)', () => {
+  it('reads minutes, hours, and both', () => {
+    expect(formatLateMinutes(25)).toBe('25 min')
+    expect(formatLateMinutes(120)).toBe('2 h')
+    expect(formatLateMinutes(125)).toBe('2 h 5 min')
   })
 })

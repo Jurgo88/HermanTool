@@ -8,7 +8,7 @@
 import { sk } from '~/i18n/sk'
 import { loginLocation } from '~/utils/operator-redirect'
 import { getErrorCode } from '~/utils/error-code'
-import { formatDay, formatRentalPeriod } from '~/utils/format'
+import { formatDay, formatLateMinutes, formatRentalPeriod } from '~/utils/format'
 import { phoneHref } from '~/utils/phone'
 
 definePageMeta({ layout: 'counter' })
@@ -17,6 +17,8 @@ interface OverdueEntryView {
   reservation: { id: number; assetTypeId: number; period: { startDay: string; endDay: string } }
   rentalAgreement: { id: number; assetId: number }
   daysOverdue: number
+  // D-67 (#289): minutes past an hourly Reservation's end; null for days.
+  lateMinutes: number | null
   shortfallDay: string | null
   assetTypeName: string
   customerName: string
@@ -117,7 +119,12 @@ async function confirmDeclareLost(pin: string) {
       :actual-value="sk.adminCounterOverdue.actualValueOverdue"
     >
       <p>
-        {{ sk.adminCounterOverdue.daysOverdueLabel }}: {{ entry.daysOverdue }} ·
+        <template v-if="entry.lateMinutes !== null">
+          {{ sk.adminCounterOverdue.lateLabel }}: {{ formatLateMinutes(entry.lateMinutes) }} ·
+        </template>
+        <template v-else
+          >{{ sk.adminCounterOverdue.daysOverdueLabel }}: {{ entry.daysOverdue }} ·</template
+        >
         {{ sk.adminCounterOverdue.shortfallLabel }}:
         <DerivedBadge v-if="entry.shortfallDay">{{ formatDay(entry.shortfallDay) }}</DerivedBadge>
         <span v-else>{{ sk.adminCounterOverdue.noShortfall }}</span>

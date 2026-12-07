@@ -48,6 +48,10 @@ NORMATIVE. Read it before implementing anything non-trivial.
   30-minute slots (48 per day), opening hours/buffer/minimum as Tenant
   settings, hourly rate per AssetType, 1-hour minimum, on site only;
   `asset_type_day_holds` mirrored by a trigger until a contract step
+- Part 4 §16.13 — late return of an hourly Reservation (D-77): past the
+  10-minute tolerance every started hour from the reserved end, at most the
+  day rate per started late day; attested like an OnSitePayment, never from
+  the deposit; Settlement refused until attested; same-day return to pool
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)

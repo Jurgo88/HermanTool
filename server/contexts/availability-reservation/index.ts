@@ -56,6 +56,8 @@ export {
   intraDayLengthInMinutes,
   isIntraDay,
   parseClockMinute,
+  startedDaysOfMinutes,
+  wholeMinutesBetween,
   tenantMinuteOfDay,
   weekdayOf,
   eachDayOfMonth,

@@ -47,6 +47,11 @@ import {
   UnexpectedScanResolutionError,
   OnSitePaymentAlreadyAttestedError,
   OnSitePaymentNotExpectedError,
+  LateReturnSurchargeAlreadyAttestedError,
+  LateReturnSurchargeNotDueError,
+  LateReturnSurchargeNotSettledError,
+  createPostgresLateReturnSurchargeRepository,
+  type LateReturnSurchargeRepository,
   RentalFeeNotSettledError,
   createPostgresOnSitePaymentRepository,
   type ConditionReportStorageGateway,
@@ -57,6 +62,8 @@ import {
 export function createHandoverPossessionDeps(event: H3Event): {
   repo: HandoverPossessionRepository
   onSitePaymentRepo: OnSitePaymentRepository
+  // D-67, D-77 (#289).
+  lateReturnRepo: LateReturnSurchargeRepository
   assetRegistryRepo: AssetRegistryRepository
   conditionsGateway: ConditionReportStorageGateway
   sql: postgres.Sql
@@ -67,6 +74,7 @@ export function createHandoverPossessionDeps(event: H3Event): {
   return {
     repo: createPostgresHandoverPossessionRepository(sql),
     onSitePaymentRepo: createPostgresOnSitePaymentRepository(sql),
+    lateReturnRepo: createPostgresLateReturnSurchargeRepository(sql),
     assetRegistryRepo: createPostgresAssetRegistryRepository(sql),
     conditionsGateway: createR2ConditionReportGateway({
       accessKeyId: config.r2AccessKeyId,
@@ -148,7 +156,10 @@ export function translateHandoverPossessionError(err: unknown): never {
     err instanceof AssetRetiredError ||
     err instanceof RentalFeeNotSettledError ||
     err instanceof OnSitePaymentAlreadyAttestedError ||
-    err instanceof OnSitePaymentNotExpectedError
+    err instanceof OnSitePaymentNotExpectedError ||
+    err instanceof LateReturnSurchargeAlreadyAttestedError ||
+    err instanceof LateReturnSurchargeNotDueError ||
+    err instanceof LateReturnSurchargeNotSettledError
   ) {
     throw createError({ statusCode: 409, statusMessage: err.message, data: { code: err.constructor.name } })
   }
