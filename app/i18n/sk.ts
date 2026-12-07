@@ -376,6 +376,10 @@ export const sk = {
   // that is fine, that is what the fallback is for.
   errors: {
     operator: {
+      // D-67, D-76 (#287).
+      InvalidHourlyRentalSettingsError:
+        'Nastavenia hodinového prenájmu sa nedajú uložiť. Skontrolujte otváracie hodiny, rezervu a najkratší prenájom.',
+      InvalidHourlyRateError: 'Cena za hodinu musí byť kladná suma v eurách.',
       // D-65.
       RentalFeeNotSettledError:
         'Nájomné ešte nie je zaplatené. Prijmite platbu na mieste a potvrďte ju, až potom vydajte náradie.',
@@ -844,7 +848,7 @@ export const sk = {
     newHint:
       'Fotku, zatriedenie a obsah stránky doplníte po vytvorení cez Upraviť. Nové náradie je nepublikované, kým ho nepublikujete.',
     pricesIntro:
-      'Upravte ceny a zálohy priamo v tabuľke. Zmenené riadky sa ukladajú postupne. Ak sa niektorý nepodarí uložiť, ostatné zmeny zostanú označené a môžete ich skúsiť znova.',
+      'Upravte ceny a zálohy priamo v tabuľke. Náradie s cenou za hodinu sa dá požičať aj na hodiny; ak ju necháte prázdnu, požičiava sa len na dni. Zmenené riadky sa ukladajú postupne. Ak sa niektorý nepodarí uložiť, ostatné zmeny zostanú označené a môžete ich skúsiť znova.',
     pricesHeading: 'Cenník typov náradia',
     pricesShownLabel: 'Zobrazené',
     pricesChangedLabel: 'Na uloženie',
@@ -856,9 +860,14 @@ export const sk = {
     pricesPartiallySaved:
       'Uložených riadkov: {count}. Ostatné zmeny zostali zachované; skontrolujte chybu a skúste uloženie znova.',
     pricesReset: 'Zrušiť zmeny',
-    pricesInvalid: 'Niektorá suma nie je platná. Zadajte 0 alebo viac.',
+    pricesInvalid:
+      'Niektorá suma nie je platná. Cena za deň a záloha sú 0 alebo viac, cena za hodinu je viac ako 0 alebo prázdna.',
     dayRateFor: 'Cena za deň: {name}',
     depositFor: 'Záloha: {name}',
+    // D-67 (#287): empty = not rented by the hour.
+    fieldHourlyRate: 'Cena/hod. (EUR)',
+    hourlyRateFor: 'Cena za hodinu: {name}',
+    hourlyRateNotOffered: 'len na dni',
     columnName: 'Názov',
     published: 'Publikované',
     unpublished: 'Nepublikované',
@@ -1334,6 +1343,22 @@ export const sk = {
   // S-27 (D-65): Tenant policy values.
   adminSettings: {
     title: 'Nastavenia',
+    // D-67, D-76 (#287).
+    hourlyHeading: 'Hodinový prenájom a otváracie hodiny',
+    hourlyIntro:
+      'Na hodiny sa dá požičať náradie s cenou za hodinu (Katalóg → Ceny), len v otváracích hodinách a s osobným odberom. Cena za hodiny nikdy neprekročí cenu za deň.',
+    openingHoursLegend: 'Otváracie hodiny',
+    weekdayNames: ['Pondelok', 'Utorok', 'Streda', 'Štvrtok', 'Piatok', 'Sobota', 'Nedeľa'],
+    opensAt: '{day}: otvára',
+    closesAt: '{day}: zatvára',
+    pickTime: 'čas',
+    closed: 'zatvorené',
+    bufferLabel: 'Rezerva medzi dvoma hodinovými prenájmami',
+    bufferHint: 'Čas na prevzatie, kontrolu a prípravu náradia po vrátení.',
+    minLabel: 'Najkratší hodinový prenájom',
+    hourlyMinutes: '{count} min',
+    hourlyNoBuffer: 'bez rezervy',
+    hourlyInvalid: 'Každý otvorený deň potrebuje čas otvorenia a neskorší čas zatvorenia.',
     loadError: 'Nastavenia sa nepodarilo načítať.',
     discountHeading: 'Zľava za platbu online',
     discountIntro:

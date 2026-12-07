@@ -10,6 +10,7 @@ import type { TenantId } from '../../../../server/contexts/_shared'
 import type {
   AvailabilityReservationRepository,
   CapacitySource,
+  DayActivity,
   NewReservation,
 } from '../../../../server/contexts/availability-reservation/repository'
 import type {
@@ -29,8 +30,9 @@ interface State {
   nextReservationId: number
 }
 
-function holdKey(tenantId: TenantId, assetTypeId: number, day: string): string {
-  return `${tenantId}:${assetTypeId}:${day}`
+// D-76: one counter per 30-minute slot.
+function holdKey(tenantId: TenantId, assetTypeId: number, day: string, slot: number): string {
+  return `${tenantId}:${assetTypeId}:${day}:${slot}`
 }
 
 function cloneState(state: State): State {
@@ -52,7 +54,9 @@ export interface FakeAvailabilityReservationRepository extends AvailabilityReser
   seedCapacity(assetTypeId: number, capacity: number): void
   // Stands in for Catalog's Accessory links (D-57).
   seedAccessory(accessoryAssetTypeId: number, principalIds: number[]): void
+  // The busiest slot of the day — for a day Reservation every slot is equal.
   getHeldCount(tenantId: TenantId, assetTypeId: number, day: string): number
+  getSlotHeldCount(tenantId: TenantId, assetTypeId: number, day: string, slot: number): number
   allReservations(): Reservation[]
 }
 
@@ -87,7 +91,15 @@ export function createFakeAvailabilityReservationRepository(): FakeAvailabilityR
       },
 
       getHeldCount(tenantId, assetTypeId, day) {
-        return target.holds.get(holdKey(tenantId, assetTypeId, day)) ?? 0
+        let max = 0
+        for (let slot = 0; slot < 48; slot++) {
+          max = Math.max(max, target.holds.get(holdKey(tenantId, assetTypeId, day, slot)) ?? 0)
+        }
+        return max
+      },
+
+      getSlotHeldCount(tenantId, assetTypeId, day, slot) {
+        return target.holds.get(holdKey(tenantId, assetTypeId, day, slot)) ?? 0
       },
 
       allReservations() {
@@ -144,6 +156,7 @@ export function createFakeAvailabilityReservationRepository(): FakeAvailabilityR
           createdAt: now,
           stateChangedAt: now,
           dayRate: params.dayRate ?? null,
+          holdEndMinute: params.holdEndMinute ?? null,
         }
         target.reservations.push(reservation)
         return { ...reservation }
@@ -159,18 +172,20 @@ export function createFakeAvailabilityReservationRepository(): FakeAvailabilityR
         return { ...reservation }
       },
 
-      async tryIncrementHold(tenantId, assetTypeId, day, capacity) {
-        const key = holdKey(tenantId, assetTypeId, day)
-        const current = target.holds.get(key) ?? 0
-        if (current >= capacity) return false
-        target.holds.set(key, current + 1)
+      async tryIncrementHolds(tenantId, assetTypeId, day, slots, capacity) {
+        // All-or-nothing, as the real repository's take-back makes it.
+        const keys = slots.map((slot) => holdKey(tenantId, assetTypeId, day, slot))
+        if (keys.some((key) => (target.holds.get(key) ?? 0) >= capacity)) return false
+        for (const key of keys) target.holds.set(key, (target.holds.get(key) ?? 0) + 1)
         return true
       },
 
-      async decrementHold(tenantId, assetTypeId, day) {
-        const key = holdKey(tenantId, assetTypeId, day)
-        const current = target.holds.get(key) ?? 0
-        if (current > 0) target.holds.set(key, current - 1)
+      async decrementHolds(tenantId, assetTypeId, day, slots) {
+        for (const slot of slots) {
+          const key = holdKey(tenantId, assetTypeId, day, slot)
+          const current = target.holds.get(key) ?? 0
+          if (current > 0) target.holds.set(key, current - 1)
+        }
       },
 
       async findStalePendingReservationForDay(tenantId, assetTypeId, day) {
@@ -221,6 +236,29 @@ export function createFakeAvailabilityReservationRepository(): FakeAvailabilityR
           if (count > 0) counts.set(day, count)
         }
         return counts
+      },
+
+      async listActivityPerDay(tenantId, assetTypeId, startDay, endDay) {
+        const now = Date.now()
+        const activity = new Map<string, DayActivity>()
+        for (const day of eachDayOfPeriod({ startDay, endDay })) {
+          for (const r of target.reservations) {
+            if (
+              r.tenantId !== tenantId ||
+              r.assetTypeId !== assetTypeId ||
+              r.period.startDay > day ||
+              r.period.endDay < day ||
+              !(r.state === 'confirmed' || (r.state === 'pending' && r.pendingExpiresAt.getTime() > now))
+            ) {
+              continue
+            }
+            const entry = activity.get(day) ?? { dayReservations: 0, intraDay: [] }
+            if (r.period.startMinute === undefined || r.holdEndMinute === null) entry.dayReservations += 1
+            else entry.intraDay.push({ startMinute: r.period.startMinute, holdEndMinute: r.holdEndMinute })
+            activity.set(day, entry)
+          }
+        }
+        return activity
       },
 
       readRentablePoolCount: async (_tenantId, assetTypeId) => target.capacities.get(assetTypeId) ?? 0,

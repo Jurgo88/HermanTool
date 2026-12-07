@@ -14,6 +14,7 @@ export type { AssetType, ClassificationEntry, ClassificationKind, Specification 
 export {
   CatalogError,
   AssetTypeNotFoundError,
+  InvalidHourlyRateError,
   AssetTypeNameRequiredError,
   PowerSourceNotFoundError,
   UseAreaNotFoundError,
@@ -47,6 +48,7 @@ export {
   createAssetType,
   updateAssetType,
   publishAssetType,
+  setAssetTypeHourlyRate,
   unpublishAssetType,
 } from './asset-type'
 

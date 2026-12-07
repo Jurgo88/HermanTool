@@ -13,7 +13,14 @@ import {
   type DeliveryQuote,
 } from '../../contexts/logistics-delivery'
 import { createMonetaryAmount } from '../../contexts/_shared'
-import { deliveryRequestSchema } from '../../utils/availability-reservation-validation'
+import {
+  deliveryRequestSchema,
+  rentalPeriodSchema,
+  toRentalPeriod,
+} from '../../utils/availability-reservation-validation'
+import { assertIntraDayLinesBookable } from '../../utils/intra-day-requests'
+import { translateAvailabilityReservationError } from '../../utils/availability-reservation-deps'
+import { IntraDayPeriodNotBookableError } from '../../contexts/availability-reservation'
 import { addAmounts } from '../../utils/group-charges'
 import {
   createDeliveryDistanceGateway,
@@ -21,17 +28,13 @@ import {
 } from '../../utils/logistics-delivery-deps'
 import { getSeededTenantId } from '../../utils/tenant'
 
-const dayPattern = /^\d{4}-\d{2}-\d{2}$/
 
 const bodySchema = z.object({
   lines: z
     .array(
       z.object({
         assetTypeId: z.number().int().positive(),
-        period: z.object({
-          startDay: z.string().regex(dayPattern),
-          endDay: z.string().regex(dayPattern),
-        }),
+        period: rentalPeriodSchema.transform(toRentalPeriod),
         quantity: z.number().int().min(1).max(50),
       }),
     )
@@ -54,6 +57,12 @@ export default defineEventHandler(async (event) => {
     // D-65: both prices — on site and online with the Tenant's discount.
     const settings = await getTenantSettings(sql, tenantId)
     const { onlinePaymentDiscountBasisPoints } = settings
+    // D-67, D-76: the same checks the checkout makes for an hourly line.
+    assertIntraDayLinesBookable({
+      periods: lines.map((line) => line.period),
+      settings,
+      deliveryLegs: deliveries.length,
+    })
     // D-74: an address the map cannot price does not fail the whole quote:
     // the rental is priced, and `deliveryProblem` tells the checkout to ask
     // for another address or a call. The checkout itself still refuses it.
@@ -115,6 +124,7 @@ export default defineEventHandler(async (event) => {
         data: { code: err.constructor.name },
       })
     }
+    if (err instanceof IntraDayPeriodNotBookableError) translateAvailabilityReservationError(err)
     if (err instanceof InvalidRentalPeriodError) {
       throw createError({
         statusCode: 400,

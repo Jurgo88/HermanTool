@@ -5,6 +5,9 @@
 // arithmetic, Catalog's rates and Payments' fee sum at the utility layer
 // (D-02: none of those contexts imports another for this).
 import {
+  IntraDayPeriodNotBookableError,
+  intraDayLengthInMinutes,
+  isIntraDay,
   rentalPeriodLengthInDays,
   validateRentalPeriod,
   type RentalPeriod,
@@ -21,6 +24,11 @@ export interface QuoteLine {
 
 export interface QuotedLine extends QuoteLine {
   days: number
+  // D-67: the started hours of an intra-day line; absent for a day line.
+  hours?: number
+  // D-67: true when the hours would cost more than a day and the day rate
+  // is charged instead.
+  cappedAtDayRate?: boolean
   // Set only when the caller passes `today`: a draft kept in the browser
   // can outlive its first day, and the page may not compare dates (D-51).
   startsInPast?: boolean
@@ -55,12 +63,18 @@ export async function quoteReservationLines(
     if (!assetType) throw new AssetTypeNotFoundError(line.assetTypeId)
     const days = rentalPeriodLengthInDays(line.period)
     // A unit-day is the unit of charge (RentalDay); quantity units of the
-    // same AssetType and period are quantity × days of it.
-    const feeInput = { dayRate: assetType.dayRate, days: days * line.quantity }
+    // same AssetType and period are quantity × days of it. D-67: an
+    // intra-day line charges each started hour at the hourly rate, capped
+    // at the day rate, per unit.
+    const intraDay = isIntraDay(line.period) ? intraDayFee(assetType, line.period) : null
+    const feeInput = intraDay
+      ? { dayRate: intraDay.unitFee, days: line.quantity }
+      : { dayRate: assetType.dayRate, days: days * line.quantity }
     feeInputs.push(feeInput)
     quoted.push({
       ...line,
       days,
+      ...(intraDay ? { hours: intraDay.hours, cappedAtDayRate: intraDay.capped } : {}),
       ...(options.today ? { startsInPast: line.period.startDay < options.today } : {}),
       rentalFee: computeRentalFeeAmount([feeInput]),
       deposit: createMonetaryAmount(
@@ -81,6 +95,27 @@ export async function quoteReservationLines(
     onlineRentalFeeTotal: online.rentalFee,
     onlineDiscount: online.discount,
     depositTotal: sumAmounts(quoted.map((line) => line.deposit)),
+  }
+}
+
+// D-67: started hours × hourly rate, never more than the day rate. An
+// AssetType without an hourly rate is not offered by the hour.
+function intraDayFee(
+  assetType: AssetType,
+  period: RentalPeriod,
+): { hours: number; unitFee: MonetaryAmount; capped: boolean } {
+  const rate = assetType.hourlyRate
+  if (!rate) throw new IntraDayPeriodNotBookableError('not_offered')
+  if (rate.currency !== assetType.dayRate.currency) {
+    throw new Error('The hourly and day rates differ in currency (D-21).')
+  }
+  const hours = Math.ceil(intraDayLengthInMinutes(period) / 60)
+  const byHour = rate.amount * hours
+  const capped = byHour > assetType.dayRate.amount
+  return {
+    hours,
+    unitFee: createMonetaryAmount(capped ? assetType.dayRate.amount : byHour, rate.currency),
+    capped,
   }
 }
 

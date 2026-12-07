@@ -13,6 +13,11 @@ definePageMeta({ layout: 'admin' })
 interface SettingsView {
   onlinePaymentDiscountBasisPoints: number | null
   updatedAt: string | null
+  // D-67, D-76 (#287).
+  openingHoursClock: Record<'1' | '2' | '3' | '4' | '5' | '6' | '7', { open: string; close: string } | null> | null
+  hourlyBufferMinutes: number | null
+  hourlyMinMinutes: number | null
+  clockOptions: string[]
 }
 
 const nuxtApp = useNuxtApp()
@@ -175,6 +180,14 @@ async function save(clear = false) {
         <AppAlert v-if="saveState === 'error'" :message="saveError" />
       </form>
     </section>
+
+    <HourlyRentalSettings
+      v-if="settings"
+      :opening-hours="settings.openingHoursClock"
+      :buffer-minutes="settings.hourlyBufferMinutes"
+      :min-minutes="settings.hourlyMinMinutes"
+      :clock-options="settings.clockOptions"
+    />
 
     <section
       v-if="marketingCount !== null"

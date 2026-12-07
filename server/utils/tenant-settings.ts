@@ -8,6 +8,12 @@
 import type postgres from 'postgres'
 import { createMonetaryAmount, type MonetaryAmount, type TenantId } from '../contexts/_shared'
 import { assertValidOnlineDiscount } from '../contexts/payments'
+import {
+  InvalidOpeningHoursError,
+  assertValidOpeningHours,
+  type IntraDayPolicy,
+  type OpeningHours,
+} from '../contexts/availability-reservation'
 import { DEFAULT_MONTHLY_CAP, assertValidRecommendationCap } from '../contexts/tool-recommendation'
 
 export interface TenantSettings {
@@ -25,6 +31,12 @@ export interface TenantSettings {
   // means the owner's default (10 €) applies; this field is the cap in force.
   recommendationMonthlyCap: MonetaryAmount
   recommendationCapIsDefault: boolean
+  // D-67, D-76 (#287): opening hours per ISO weekday, the buffer after an
+  // hourly Reservation and the shortest one. Null = not set: no hourly
+  // rental is offered until all three are.
+  openingHours: OpeningHours | null
+  hourlyBufferMinutes: number | null
+  hourlyMinMinutes: number | null
   updatedAt: Date | null
 }
 
@@ -44,6 +56,9 @@ export async function getTenantSettings(
       delivery_max_distance_km: number | null
       recommendation_monthly_cap_cents: number | null
       recommendation_cap_currency: MonetaryAmount['currency']
+      opening_hours?: OpeningHours | null
+      hourly_buffer_minutes?: number | null
+      hourly_min_minutes?: number | null
       updated_at: Date
     }[]
   >`
@@ -74,6 +89,9 @@ export async function getTenantSettings(
         : createMonetaryAmount(row.recommendation_monthly_cap_cents, row.recommendation_cap_currency),
     recommendationCapIsDefault:
       row?.recommendation_monthly_cap_cents === null || row?.recommendation_monthly_cap_cents === undefined,
+    openingHours: row?.opening_hours ?? null,
+    hourlyBufferMinutes: row?.hourly_buffer_minutes ?? null,
+    hourlyMinMinutes: row?.hourly_min_minutes ?? null,
     updatedAt: row?.updated_at ?? null,
   }
 }
@@ -166,4 +184,55 @@ export function deliverySettingsOf(settings: TenantSettings) {
     originPosition: settings.deliveryOriginPosition,
     maxDistanceKm: settings.deliveryMaxDistanceKm,
   }
+}
+
+// D-67, D-76: the hourly-rental policy, or null when any part is unset —
+// then no AssetType is offered by the hour.
+export function intraDayPolicyOf(settings: TenantSettings): IntraDayPolicy | null {
+  const { openingHours, hourlyBufferMinutes, hourlyMinMinutes } = settings
+  if (!openingHours || hourlyBufferMinutes === null || hourlyMinMinutes === null) return null
+  return { openingHours, bufferMinutes: hourlyBufferMinutes, minMinutes: hourlyMinMinutes }
+}
+
+export class InvalidHourlyRentalSettingsError extends Error {
+  constructor(detail: string) {
+    super(`Hourly-rental settings are invalid: ${detail}`)
+    this.name = new.target.name
+  }
+}
+
+// D-67, D-76 (#287): opening hours, the buffer and the minimum length, set
+// from admin. Attributed (FR-34), scoped by Tenant (FR-33).
+export async function setHourlyRentalSettings(
+  sql: postgres.Sql,
+  params: {
+    tenantId: TenantId
+    openingHours: OpeningHours
+    bufferMinutes: number
+    minMinutes: number
+    operatorId: string
+  },
+): Promise<TenantSettings> {
+  try {
+    assertValidOpeningHours(params.openingHours)
+  } catch (err) {
+    if (err instanceof InvalidOpeningHoursError) throw new InvalidHourlyRentalSettingsError(err.message)
+    throw err
+  }
+  const step = (m: number, min: number, max: number) => Number.isInteger(m) && m >= min && m <= max && m % 30 === 0
+  if (!step(params.bufferMinutes, 0, 240)) throw new InvalidHourlyRentalSettingsError('buffer is 0–240 min in 30-min steps')
+  if (!step(params.minMinutes, 30, 720)) throw new InvalidHourlyRentalSettingsError('minimum is 30–720 min in 30-min steps')
+  await sql`
+    insert into tenant_settings
+      (tenant_id, opening_hours, hourly_buffer_minutes, hourly_min_minutes, updated_by_operator_id, updated_at)
+    values (${params.tenantId}, ${sql.json(params.openingHours)}, ${params.bufferMinutes}, ${params.minMinutes},
+      ${params.operatorId}, now())
+    on conflict (tenant_id) do update set
+      opening_hours = excluded.opening_hours,
+      hourly_buffer_minutes = excluded.hourly_buffer_minutes,
+      hourly_min_minutes = excluded.hourly_min_minutes,
+      updated_by_operator_id = excluded.updated_by_operator_id,
+      updated_at = now()
+  `
+  return getTenantSettings(sql, params.tenantId)
 }

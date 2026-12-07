@@ -8,6 +8,7 @@ import { useRuntimeConfig } from '#imports'
 import type postgres from 'postgres'
 import { getSharedDatabaseClient } from './db'
 import {
+  IntraDayPeriodNotBookableError,
   AccessoryWithoutPrincipalError,
   AssetTypeUnavailableError,
   EmptyReservationGroupError,
@@ -56,6 +57,14 @@ export function translateAvailabilityReservationError(err: unknown): never {
     err instanceof InvalidTermsVersionError
   ) {
     throw createError({ statusCode: 400, statusMessage: err.message, data: { code: err.constructor.name } })
+  }
+  // D-67, D-76: the reason travels as data, the page maps it to its text.
+  if (err instanceof IntraDayPeriodNotBookableError) {
+    throw createError({
+      statusCode: 400,
+      statusMessage: err.message,
+      data: { code: err.constructor.name, reason: err.reason },
+    })
   }
   if (
     err instanceof AssetTypeUnavailableError ||

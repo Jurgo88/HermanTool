@@ -58,6 +58,14 @@ export interface CatalogRepository {
     params: AssetTypeUpdate,
   ): Promise<AssetType>
 
+  // D-67: sets or clears (null) the hourly rate. Attributed (FR-34).
+  setHourlyRate(
+    tenantId: TenantId,
+    assetTypeId: number,
+    hourlyRate: MonetaryAmount | null,
+    operatorId: string,
+  ): Promise<AssetType>
+
   updatePublicationState(
     tenantId: TenantId,
     assetTypeId: number,
@@ -120,6 +128,9 @@ interface AssetTypeRow {
   day_rate_currency: MonetaryAmount['currency']
   deposit_amount: number
   deposit_currency: MonetaryAmount['currency']
+  // D-67; undefined on a database one expand step behind (D-30).
+  hourly_rate_amount?: number | null
+  hourly_rate_currency?: MonetaryAmount['currency'] | null
   published: boolean
   power_source_id: number | null
   use_area_ids: number[]
@@ -142,6 +153,10 @@ function mapAssetType(row: AssetTypeRow): AssetType {
     description: row.description,
     dayRate: { amount: row.day_rate_amount, currency: row.day_rate_currency },
     depositAmount: { amount: row.deposit_amount, currency: row.deposit_currency },
+    hourlyRate:
+      row.hourly_rate_amount == null || row.hourly_rate_currency == null
+        ? null
+        : { amount: row.hourly_rate_amount, currency: row.hourly_rate_currency },
     published: row.published,
     powerSourceId: row.power_source_id,
     useAreaIds: row.use_area_ids,
@@ -355,6 +370,17 @@ export function createPostgresCatalogRepository(
       if (params.compatibleIds) {
         await replaceCompatibilities(tenantId, assetTypeId, params.compatibleIds, operatorId)
       }
+      return (await getAssetType(tenantId, assetTypeId))!
+    },
+
+    async setHourlyRate(tenantId, assetTypeId, hourlyRate, operatorId) {
+      await sql`
+        update asset_types
+        set hourly_rate_amount = ${hourlyRate?.amount ?? null},
+          hourly_rate_currency = ${hourlyRate?.currency ?? null},
+          updated_by_operator_id = ${operatorId}, updated_at = now()
+        where tenant_id = ${tenantId} and id = ${assetTypeId}
+      `
       return (await getAssetType(tenantId, assetTypeId))!
     },
 

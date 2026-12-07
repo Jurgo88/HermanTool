@@ -18,6 +18,7 @@ import {
   ClassificationLabelRequiredError,
   ClassificationLabelTakenError,
   ClassificationSequenceMismatchError,
+  InvalidHourlyRateError,
   InvalidImageFileError,
   InvalidSpecificationError,
   PowerSourceNotFoundError,
@@ -66,6 +67,7 @@ export function translateCatalogError(err: unknown): never {
   }
   if (
     err instanceof AssetTypeNameRequiredError ||
+    err instanceof InvalidHourlyRateError ||
     err instanceof ClassificationLabelRequiredError ||
     err instanceof ClassificationSequenceMismatchError ||
     err instanceof InvalidSpecificationError ||

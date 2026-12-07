@@ -44,6 +44,10 @@ NORMATIVE. Read it before implementing anything non-trivial.
 - Part 4 §16.11 — the Customer picks a requested time for Delivery and
   Collection, 08:00–17:00 in 30-minute steps, confirmed by phone (D-75);
   `time_window` derived and kept until a contract step
+- Part 4 §16.12 — hourly rental built (D-76): the D-33 holds counter by
+  30-minute slots (48 per day), opening hours/buffer/minimum as Tenant
+  settings, hourly rate per AssetType, 1-hour minimum, on site only;
+  `asset_type_day_holds` mirrored by a trigger until a contract step
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)
@@ -207,7 +211,9 @@ the Customer record on 2026-12-03 (#75) and for its dependents on
 - ~~Delivery/Collection flat fee, per-km rate and zone (OQ #32, D-66)~~ —
   D-74: 1,50 €/km from Májová 103, Jacovce, flat fee optional, max
   distance a Tenant setting; the Mapy.com key is still to be created
-- Hourly rates and opening hours (OQ #33, D-67)
+- Hourly rates (OQ #33, D-67) — set per AssetType in admin; empty = day
+  rental only. Opening hours decided by D-76 (Mon–Fri 7–17, Sat 8–12),
+  editable in admin
 
 ## Working style
 - Cite a governing identifier (FR-XX, D-XX, W-XX) in every commit 

@@ -17,6 +17,9 @@ export interface AssetType {
   description: string
   dayRate: MonetaryAmount
   depositAmount: MonetaryAmount
+  // D-67: offered by the hour only when set. Null: day rental only. No
+  // rate is ever invented (OQ #33); the Tenant sets it in admin.
+  hourlyRate: MonetaryAmount | null
   published: boolean
   powerSourceId: number | null
   useAreaIds: number[]
@@ -161,5 +164,14 @@ export class CompatibleWithItselfError extends CatalogError {
 export class AccessoryOfItselfError extends CatalogError {
   constructor(assetTypeId: number) {
     super(`AssetType ${assetTypeId} cannot be an Accessory of itself.`)
+  }
+}
+
+// D-67: an hourly rate is a positive amount, in the day rate's currency.
+export class InvalidHourlyRateError extends CatalogError {
+  constructor() {
+    super(
+      "The hourly rate must be a positive whole amount in minor units, in the day rate's currency.",
+    )
   }
 }

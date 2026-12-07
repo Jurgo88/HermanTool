@@ -7,7 +7,7 @@
 // name. Every write here takes a real operatorId (FR-34): there is no
 // fallback to "an Operator" (D-16), and the admin surface's
 // requireOperator() gate is what supplies it.
-import type { TenantId } from '../_shared'
+import type { MonetaryAmount, TenantId } from '../_shared'
 import { classificationNotFound } from './classification'
 import type { AssetTypeContent, CatalogRepository } from './repository'
 import {
@@ -17,6 +17,7 @@ import {
   AssetTypeNotFoundError,
   CompatibleWithAccessoryError,
   CompatibleWithItselfError,
+  InvalidHourlyRateError,
   InvalidImageFileError,
   InvalidSpecificationError,
   type AssetType,
@@ -250,6 +251,31 @@ export async function updateAssetType(
       ...validated,
     })
   })
+}
+
+// D-67 (#287): the Tenant's hourly rate for an AssetType, or null to stop
+// offering it by the hour. Positive, whole minor units, in the currency of
+// the day rate (D-21: the cap compares the two).
+export async function setAssetTypeHourlyRate(
+  repo: CatalogRepository,
+  params: {
+    tenantId: TenantId
+    assetTypeId: number
+    operatorId: string
+    hourlyRate: MonetaryAmount | null
+  },
+): Promise<AssetType> {
+  const { tenantId, assetTypeId, operatorId, hourlyRate } = params
+  const assetType = await requireAssetType(repo, tenantId, assetTypeId)
+  if (
+    hourlyRate !== null &&
+    (!Number.isInteger(hourlyRate.amount) ||
+      hourlyRate.amount <= 0 ||
+      hourlyRate.currency !== assetType.dayRate.currency)
+  ) {
+    throw new InvalidHourlyRateError()
+  }
+  return repo.setHourlyRate(tenantId, assetTypeId, hourlyRate, operatorId)
 }
 
 export async function publishAssetType(

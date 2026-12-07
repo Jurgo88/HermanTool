@@ -12,7 +12,19 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000
 export interface RentalPeriod {
   startDay: string // 'YYYY-MM-DD', UTC calendar day — see A-04 (single local timezone, DST mostly ignored)
   endDay: string
+  // D-67, D-76: the intra-day form. Both set or both absent; when set, the
+  // period is one day (startDay = endDay) and these are the Tenant's wall
+  // clock in minutes from midnight, on 30-minute steps, start < end <= 1440.
+  // A wall-clock interval inside opening hours never meets a DST change
+  // (those happen at night), so no zone arithmetic is needed for it.
+  startMinute?: number
+  endMinute?: number
 }
+
+// D-76: the D-33 holds counter's unit. A day has 48 slots of 30 minutes.
+export const SLOT_MINUTES = 30
+export const SLOTS_PER_DAY = (24 * 60) / SLOT_MINUTES
+const MINUTES_PER_DAY = 24 * 60
 
 export class InvalidRentalPeriodError extends Error {
   constructor(period: RentalPeriod) {
@@ -47,6 +59,83 @@ export function validateRentalPeriod(period: RentalPeriod): void {
   if (!start || !end || end.getTime() < start.getTime()) {
     throw new InvalidRentalPeriodError(period)
   }
+  const { startMinute, endMinute } = period
+  if (startMinute === undefined && endMinute === undefined) return
+  const onStep = (m: number | undefined): m is number =>
+    m !== undefined && Number.isInteger(m) && m % SLOT_MINUTES === 0
+  if (
+    !onStep(startMinute) ||
+    !onStep(endMinute) ||
+    period.startDay !== period.endDay ||
+    startMinute < 0 ||
+    startMinute >= endMinute ||
+    endMinute > MINUTES_PER_DAY
+  ) {
+    throw new InvalidRentalPeriodError(period)
+  }
+}
+
+// D-67: a RentalPeriod inside one day, with a start and an end time.
+export function isIntraDay(
+  period: RentalPeriod,
+): period is RentalPeriod & { startMinute: number; endMinute: number } {
+  return period.startMinute !== undefined && period.endMinute !== undefined
+}
+
+// D-67: the minutes an intra-day period lasts (0 for a day period).
+export function intraDayLengthInMinutes(period: RentalPeriod): number {
+  validateRentalPeriod(period)
+  return isIntraDay(period) ? period.endMinute - period.startMinute : 0
+}
+
+// D-67, D-76: where an intra-day hold ends — the end plus the buffer, never
+// past midnight. Day periods have none.
+export function holdEndMinuteOf(period: RentalPeriod, bufferMinutes: number): number | null {
+  validateRentalPeriod(period)
+  if (!isIntraDay(period)) return null
+  if (!Number.isInteger(bufferMinutes) || bufferMinutes < 0 || bufferMinutes % SLOT_MINUTES !== 0) {
+    throw new InvalidRentalPeriodError(period)
+  }
+  return Math.min(MINUTES_PER_DAY, period.endMinute + bufferMinutes)
+}
+
+// D-76: the slots a Reservation holds, per day. A day period holds every
+// slot of every day (D-09: a day return consumes the day). An intra-day one
+// holds [startMinute, holdEndMinute).
+export function heldSlotsByDay(
+  period: RentalPeriod,
+  holdEndMinute: number | null,
+): { day: string; slots: number[] }[] {
+  if (!isIntraDay(period)) {
+    const all = Array.from({ length: SLOTS_PER_DAY }, (_, i) => i)
+    return eachDayOfPeriod(period).map((day) => ({ day, slots: all }))
+  }
+  validateRentalPeriod(period)
+  const end = holdEndMinute ?? period.endMinute
+  const slots: number[] = []
+  for (let m = period.startMinute; m < end; m += SLOT_MINUTES) slots.push(m / SLOT_MINUTES)
+  return [{ day: period.startDay, slots }]
+}
+
+// "HH:MM" for a minute of the day, and back. The browser never does this
+// (D-51); the server sends and receives the clock text.
+const CLOCK_PATTERN = /^([01]\d|2[0-4]):([0-5]\d)$/
+
+export function formatClockMinute(minute: number): string {
+  return `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
+}
+
+export function parseClockMinute(clock: string): number | null {
+  const match = CLOCK_PATTERN.exec(clock)
+  if (!match) return null
+  const minute = Number(match[1]) * 60 + Number(match[2])
+  return minute <= MINUTES_PER_DAY ? minute : null
+}
+
+// The Tenant's wall-clock minute of the day at `now`.
+export function tenantMinuteOfDay(now: Date = new Date()): number {
+  const parts = Object.fromEntries(tenantClock.formatToParts(now).map((p) => [p.type, p.value]))
+  return Number(parts.hour) * 60 + Number(parts.minute)
 }
 
 // A-05: inclusive of both endpoints. 5-7 March enumerates ['2026-03-05',

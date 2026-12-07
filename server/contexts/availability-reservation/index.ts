@@ -47,8 +47,17 @@
 // WORKFLOW (W11) stays unbuilt pending OQ #1 (CLAUDE.md KNOWN GAPS).
 export type { RentalPeriod } from './rental-period'
 export {
+  SLOT_MINUTES,
   TENANT_TIME_ZONE,
   addRentalDays,
+  formatClockMinute,
+  heldSlotsByDay,
+  holdEndMinuteOf,
+  intraDayLengthInMinutes,
+  isIntraDay,
+  parseClockMinute,
+  tenantMinuteOfDay,
+  weekdayOf,
   eachDayOfMonth,
   intersectRentalPeriods,
   periodOfMonth,
@@ -65,6 +74,18 @@ export {
   todayRentalDay,
   validateRentalPeriod,
 } from './rental-period'
+
+export type { BookableStart, IntraDayHold, IntraDayPolicy, OpeningHours } from './intra-day'
+export {
+  IntraDayPeriodNotBookableError,
+  InvalidOpeningHoursError,
+  assertIntraDayBookable,
+  assertValidOpeningHours,
+  availableForDayRental,
+  bookableIntraDayTimes,
+  openingHoursOn,
+  slotUsage,
+} from './intra-day'
 
 export type { AvailabilityDay, AvailabilityLevel, AvailabilityMonth } from './availability-calendar'
 export { availabilityLevel, getAvailabilityMonth } from './availability-calendar'
@@ -97,7 +118,7 @@ export {
 export type { AvailabilityReservationRepository, CapacitySource, NewReservation } from './repository'
 export { createPostgresAvailabilityReservationRepository } from './repository'
 
-export type { AcquisitionHooks, ReservationLine } from './reservation'
+export type { AcquisitionHooks, IntraDayCheckoutPolicy, ReservationLine } from './reservation'
 export {
   PENDING_EXPIRY_MINUTES,
   assertAccessoriesAccompanied,
@@ -107,6 +128,7 @@ export {
   confirmReservationGroup,
   getAvailableCount,
   getAvailableCountsForPeriod,
+  getBookableIntraDayTimes,
   recordTermsAcceptance,
   sweepExpiredReservations,
 } from './reservation'
