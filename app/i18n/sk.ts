@@ -476,6 +476,9 @@ export const sk = {
       // D-73.
       OnlinePaymentDisabledError:
         'Platba online momentálne nie je možná. Rezervujte, prosím, s platbou na mieste.',
+      // #285: retrying sends a fresh link.
+      NotificationSendFailedError:
+        'Potvrdzovací e-mail sa nepodarilo odoslať. Skúste to prosím o chvíľu znova.',
       OnSiteConfirmationLinkInvalidError:
         'Tento odkaz už neplatí alebo bol použitý. Ak ste rezerváciu už potvrdili, potvrdenie máte v e-maile.',
       ReservationGroupReacquireFailedError:
@@ -1294,6 +1297,10 @@ export const sk = {
     windows: { morning: 'dopoludnia', afternoon: 'popoludní' },
     // D-75: the Customer's requested time, to confirm by phone.
     requestedTime: 'o {time} (požadovaný)',
+    // #285: the group is still Pending.
+    pendingChip: 'čaká na potvrdenie',
+    pendingNote:
+      'Zákazník rezerváciu ešte nepotvrdil odkazom z e-mailu. Ak ju nepotvrdí, termín sa uvoľní a dovoz z tohto zoznamu zmizne.',
     inZoneFee: 'V zóne, {amount} — zaplatené spolu s nájomným.',
     mapPricedFee: 'Dovoz a odvoz: {km} km, {amount} — platí sa spolu s nájomným.',
     includedInService: 'V cene dovozu.',

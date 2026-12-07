@@ -35,6 +35,8 @@ interface LegView {
   leg: 'delivery' | 'collection'
   day: string
   timeWindow: 'morning' | 'afternoon'
+  // #285: false while the group still waits for the Customer's confirmation.
+  confirmed: boolean
   // D-75: null on legs recorded before D-75 (half-day only).
   requestedTime: string | null
   outsideZone: boolean
@@ -283,6 +285,15 @@ const correctionValid = (id: number) => kmValid(id) && correctionReason.value.tr
             </template>
             <template v-else>{{ sk.adminDelivery.windows[leg.timeWindow] }}</template>
             · {{ sk.adminDelivery.legs[leg.leg] }}
+            <!-- #285: a stored Reservation state (Pending), so a solid chip (FR-28). -->
+            <StateChip
+              v-if="!leg.confirmed"
+              tone="pending"
+              :label="sk.adminDelivery.pendingChip"
+            />
+          </p>
+          <p v-if="!leg.confirmed" class="delivery-admin__note">
+            {{ sk.adminDelivery.pendingNote }}
           </p>
           <p>
             {{ leg.address }}<template v-if="leg.municipality">, {{ leg.municipality }}</template>

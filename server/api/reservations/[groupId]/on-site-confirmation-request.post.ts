@@ -3,7 +3,10 @@ import {
   ReservationGroupNotFoundError,
   TermsNotAcceptedError,
 } from '../../../contexts/availability-reservation'
-import { dispatchOnSiteConfirmationRequest } from '../../../contexts/notification'
+import {
+  dispatchOnSiteConfirmationRequest,
+  NotificationSendFailedError,
+} from '../../../contexts/notification'
 import {
   createAvailabilityReservationDeps,
   getReservationGroupIdParam,
@@ -13,7 +16,10 @@ import { requireCheckoutGroupCookie } from '../../../utils/checkout-session'
 import { createCustomerIdentityComplianceDeps } from '../../../utils/customer-identity-compliance-deps'
 import { buildConfirmationSummary } from '../../../utils/customer-email-data'
 import { createNotificationDeps } from '../../../utils/notification-deps'
-import { issueOnSiteConfirmationToken } from '../../../utils/on-site-payment'
+import {
+  issueOnSiteConfirmationToken,
+  withdrawOnSiteConfirmationToken,
+} from '../../../utils/on-site-payment'
 import { getAppBaseUrl } from '../../../utils/payments-deps'
 import { createPostgresLogisticsDeliveryRepository } from '../../../contexts/logistics-delivery'
 import { computeGroupCharges } from '../../../utils/group-charges'
@@ -74,20 +80,31 @@ export default defineEventHandler(async (event) => {
       ).listDeliveriesForGroup(tenantId, reservationGroupId),
       onlineDiscountBasisPoints: null,
     })
-    const { lines } = await buildConfirmationSummary(catalog.repo, tenantId, reservations)
-    await dispatchOnSiteConfirmationRequest(
-      { repo: notification.repo, gateway: notification.gateway },
-      {
+    try {
+      const { lines } = await buildConfirmationSummary(catalog.repo, tenantId, reservations)
+      await dispatchOnSiteConfirmationRequest(
+        { repo: notification.repo, gateway: notification.gateway },
+        {
+          tenantId,
+          customerId: customer.id,
+          reservationGroupId,
+          to: customer.email,
+          customerName: customer.name,
+          lines,
+          rentalFee: charges.onSiteTotal,
+          confirmUrl: `${getAppBaseUrl(event)}/reservations/confirm/${token}`,
+        },
+      )
+    } catch (sendErr) {
+      // #285: the e-mail did not go out, so nobody holds this link. Take it
+      // back; a retry then issues and sends a new one.
+      await withdrawOnSiteConfirmationToken(availability.sql, {
         tenantId,
-        customerId: customer.id,
         reservationGroupId,
-        to: customer.email,
-        customerName: customer.name,
-        lines,
-        rentalFee: charges.onSiteTotal,
-        confirmUrl: `${getAppBaseUrl(event)}/reservations/confirm/${token}`,
-      },
-    )
+        token,
+      })
+      throw sendErr
+    }
     return { sent: true, alreadyRequested: false }
   } catch (err) {
     if (err instanceof ReservationGroupNotFoundError) {
@@ -95,6 +112,15 @@ export default defineEventHandler(async (event) => {
         statusCode: 404,
         statusMessage: err.message,
         data: { code: err.constructor.name },
+      })
+    }
+    // #285: the e-mail provider refused or is not configured. The page
+    // offers a retry; the provider's text is never shown.
+    if (err instanceof NotificationSendFailedError) {
+      throw createError({
+        statusCode: 503,
+        statusMessage: 'The confirmation e-mail could not be sent.',
+        data: { code: 'NotificationSendFailedError' },
       })
     }
     if (err instanceof TermsNotAcceptedError) {

@@ -211,7 +211,7 @@ describe.skipIf(!databaseUrl)('Delivery fee correction (integration, #237)', () 
       toDay: '2026-12-10',
     })
     expect(before).toHaveLength(1)
-    expect(before[0]).toMatchObject({ feeAttested: false, feePayment: null })
+    expect(before[0]).toMatchObject({ feeAttested: false, feePayment: null, confirmed: true })
 
     const original = await attestDeliveryFeePayment(repo, {
       tenantId,

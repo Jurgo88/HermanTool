@@ -75,6 +75,22 @@ export async function issueOnSiteConfirmationToken(
   return rows.length > 0 ? token : null
 }
 
+// #285: takes back a token whose e-mail could not be sent, so the next
+// request issues a fresh one and sends it. Without this, a failed send left
+// the group with a token nobody received, and every retry answered "already
+// requested" — the Customer could never confirm. Only an unused token, and
+// only the one just issued (matched by its hash), is removed.
+export async function withdrawOnSiteConfirmationToken(
+  sql: postgres.Sql,
+  params: { tenantId: TenantId; reservationGroupId: number; token: string },
+): Promise<void> {
+  await sql`
+    delete from on_site_confirmation_tokens
+    where tenant_id = ${params.tenantId} and reservation_group_id = ${params.reservationGroupId}
+      and token_hash = ${hashConfirmationToken(params.token)} and used_at is null
+  `
+}
+
 // Resolves a raw token to its group when it is unused and unexpired. Like
 // D-23's link, a bad token says nothing about why it is bad.
 export async function resolveOnSiteConfirmationToken(
