@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   formatClockTime,
+  formatRentalPeriod,
+  isIntraDayPeriod,
   formatCount,
   formatPercent,
   formatDay,
@@ -112,6 +114,42 @@ describe('formatMonth / formatDayOfMonth (S-02, D-51)', () => {
   it('gives the day number without leading zero', () => {
     expect(formatDayOfMonth('2026-10-05')).toBe('5')
     expect(formatDayOfMonth('2026-10-31')).toBe('31')
+  })
+})
+
+describe('formatRentalPeriod (D-67, #288)', () => {
+  it('writes an hourly period with its day and times, from minutes or from "HH:MM"', () => {
+    expect(
+      formatRentalPeriod({
+        startDay: '2026-12-14',
+        endDay: '2026-12-14',
+        startMinute: 540,
+        endMinute: 690,
+      }),
+    ).toBe('14. 12. 2026, 9:00 – 11:30')
+    expect(
+      formatRentalPeriod({
+        startDay: '2026-12-14',
+        endDay: '2026-12-14',
+        startTime: '09:00',
+        endTime: '11:30',
+      }),
+    ).toBe('14. 12. 2026, 9:00 – 11:30')
+  })
+
+  it('writes a day period as the day range', () => {
+    expect(formatRentalPeriod({ startDay: '2026-12-14', endDay: '2026-12-16' })).toBe(
+      '14. – 16. 12. 2026',
+    )
+    expect(isIntraDayPeriod({ startDay: '2026-12-14', endDay: '2026-12-16' })).toBe(false)
+    expect(
+      isIntraDayPeriod({
+        startDay: '2026-12-14',
+        endDay: '2026-12-14',
+        startTime: '09:00',
+        endTime: '10:00',
+      }),
+    ).toBe(true)
   })
 })
 

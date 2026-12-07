@@ -6,9 +6,16 @@ import {
 } from '../../../../contexts/availability-reservation'
 import { createAvailabilityReservationDeps, translateAvailabilityReservationError } from '../../../../utils/availability-reservation-deps'
 import { createCatalogDeps, getAssetTypeIdParam } from '../../../../utils/catalog-deps'
+import { toRentalPeriod } from '../../../../utils/availability-reservation-validation'
 import { getSeededTenantId } from '../../../../utils/tenant'
 
-const querySchema = z.object({ startDay: z.string(), endDay: z.string() })
+// D-67 (#288): an intra-day period also passes "HH:MM" start and end.
+const querySchema = z.object({
+  startDay: z.string(),
+  endDay: z.string(),
+  startTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  endTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+})
 
 // FR-02, FR-03, D-08, W1, R-08 (issue #76/IR-08): a Visitor sees
 // availability before committing — the public browse page's other
@@ -24,7 +31,7 @@ const MAX_WINDOW_DAYS = 92 // ~3 months — a browse-page query, not a report
 
 export default defineEventHandler(async (event) => {
   const assetTypeId = getAssetTypeIdParam(event)
-  const { startDay, endDay } = await getValidatedQuery(event, querySchema.parse)
+  const query = await getValidatedQuery(event, querySchema.parse)
 
   const catalog = createCatalogDeps(event)
   const availability = createAvailabilityReservationDeps(event)
@@ -40,7 +47,7 @@ export default defineEventHandler(async (event) => {
       throw createError({ statusCode: 404, statusMessage: 'AssetType not found.' })
     }
 
-    const period = { startDay, endDay }
+    const period = toRentalPeriod(query)
     validateRentalPeriod(period) // throws InvalidRentalPeriodError for a malformed/inverted range
     if (rentalPeriodLengthInDays(period) > MAX_WINDOW_DAYS) {
       throw createError({ statusCode: 400, statusMessage: `Range exceeds ${MAX_WINDOW_DAYS} days.` })

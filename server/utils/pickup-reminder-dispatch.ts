@@ -65,6 +65,8 @@ export async function dispatchDuePickupReminders(
         assetTypeName: await assetTypeNameForEmail(catalogRepo, tenantId, reservation.assetTypeId),
         startDay: reservation.period.startDay,
         endDay: reservation.period.endDay,
+        startMinute: reservation.period.startMinute ?? null,
+        endMinute: reservation.period.endMinute ?? null,
       },
     )
     if (result) dispatched.push(result)

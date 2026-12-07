@@ -16,7 +16,7 @@ import { sk } from '~/i18n/sk'
 import { loginLocation } from '~/utils/operator-redirect'
 import type { PhotoState } from '~/components/PhotoCapture.vue'
 import { getErrorCode } from '~/utils/error-code'
-import { formatDateTime, formatDayRange, formatMoney, formatWeekdayDay } from '~/utils/format'
+import { formatDateTime, formatRentalPeriod, formatMoney, formatWeekdayDay } from '~/utils/format'
 import { assetStatusLabel } from '~/utils/asset-status'
 import { phoneHref } from '~/utils/phone'
 import {
@@ -627,7 +627,7 @@ async function confirmSettlement(pin: string) {
           :title="`${pickup.customerName} — ${pickup.assetTypeName}`"
           :expected-label="sk.adminCounter.expectedLabel"
           :expected-value="
-            formatDayRange(pickup.reservation.period.startDay, pickup.reservation.period.endDay)
+            formatRentalPeriod(pickup.reservation.period)
           "
           :actual-label="sk.adminCounter.actualLabelPickup"
           :actual-value="sk.adminCounter.actualValueNotPickedUp"
@@ -657,7 +657,7 @@ async function confirmSettlement(pin: string) {
           :title="`${ret.customerName} — ${ret.assetTypeName}`"
           :expected-label="sk.adminCounter.expectedLabel"
           :expected-value="
-            formatDayRange(ret.reservation.period.startDay, ret.reservation.period.endDay)
+            formatRentalPeriod(ret.reservation.period)
           "
           :actual-label="sk.adminCounter.actualLabelReturn"
           :actual-value="sk.adminCounter.actualValueWithCustomer"

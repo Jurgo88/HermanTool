@@ -15,7 +15,7 @@
 // FR-08).
 import { sk } from '~/i18n/sk'
 import { formatCount, formatMoney, formatTime } from '~/utils/format'
-import { orderForDisplay, toCheckoutLines, toQuoteLines } from '~/utils/reservation-draft'
+import { isHourlyPeriod, orderForDisplay, toCheckoutLines, toQuoteLines } from '~/utils/reservation-draft'
 import { getErrorCode } from '~/utils/error-code'
 import { MARKETING_CONSENT_TEXT_VERSION } from '#shared/marketing-consent'
 import type {
@@ -53,7 +53,14 @@ interface Money {
 }
 
 interface ReservationQuote {
-  lines: { days: number; rentalFee: Money; deposit: Money; startsInPast?: boolean }[]
+  lines: {
+    days: number
+    // D-67 (#288): an hourly line's started hours.
+    hours?: number
+    rentalFee: Money
+    deposit: Money
+    startsInPast?: boolean
+  }[]
   // On site, undiscounted; online less the Tenant's discount (D-65). Both
   // come from the server — this page subtracts nothing.
   rentalFeeTotal: Money
@@ -87,6 +94,18 @@ const deliveryOffer = ref<DeliveryOfferView>({
   deliveryTimes: [],
 })
 const deliveryRequests = ref<DeliveryRequestView[]>([])
+// D-76 (#288): hourly rentals are picked up and paid on site — with one in
+// the draft, Delivery is not offered and online payment is not either.
+const anyHourly = computed(() => draftLines.value.some((line) => isHourlyPeriod(line.period)))
+watch(
+  anyHourly,
+  (hourly) => {
+    if (!hourly) return
+    deliveryRequests.value = []
+    paymentMethod.value = 'on_site'
+  },
+  { immediate: true },
+)
 const completeDeliveryRequests = computed(() =>
   deliveryRequests.value.filter((r) => r.address.trim() !== ''),
 )
@@ -248,6 +267,12 @@ const dueNow = computed(() =>
 function messageFor(err: unknown): string {
   const code = getErrorCode(err)
   if (code === 'OnSitePaymentLimitReachedError' && !onlinePaymentEnabled) return sk.checkout.onSiteLimitContactUs
+  // D-67, D-76 (#288): which rule an hourly line broke travels as data.
+  if (code === 'IntraDayPeriodNotBookableError') {
+    const data = (err as { data?: { reason?: string; data?: { reason?: string } } })?.data
+    const reason = data?.data?.reason ?? data?.reason
+    return (reason && (sk.checkout.hourlyNotBookable as Record<string, string>)[reason]) ?? sk.checkout.hourlyNotBookable.default
+  }
   const customerMessage = code ? (sk.errors.customer as Record<string, string>)[code] : undefined
   if (customerMessage) return customerMessage
   const statusCode = (err as { statusCode?: number })?.statusCode
@@ -393,8 +418,16 @@ async function pay() {
                 <span v-if="isAccessory" class="checkout__line-kind">{{ sk.checkout.accessoryLabel }}</span>
               </span>
               <span class="checkout__line-meta">
-                <DayRange :start-day="line.period.startDay" :end-day="line.period.endDay" />
-                <template v-if="quote?.lines[index]">
+                <DayRange
+                  :start-day="line.period.startDay"
+                  :end-day="line.period.endDay"
+                  :start-time="line.period.startTime"
+                  :end-time="line.period.endTime"
+                />
+                <template v-if="quote?.lines[index]?.hours !== undefined">
+                  · {{ formatCount(quote.lines[index].hours!, sk.assetTypeDetail.hourCount) }}
+                </template>
+                <template v-else-if="quote?.lines[index]">
                   · {{ formatCount(quote.lines[index].days, sk.checkout.dayCount) }}
                 </template>
                 · {{ sk.checkout.unitCount.replace('{count}', String(line.quantity)) }}
@@ -500,9 +533,11 @@ async function pay() {
       >
         <h2 id="checkout-delivery" class="checkout__heading">
           <span class="checkout__step" aria-hidden="true">3</span>{{ sk.deliveryChoice.heading }}
-          <span class="checkout__optional">{{ sk.deliveryChoice.optionalMark }}</span>
+          <span v-if="!anyHourly" class="checkout__optional">{{ sk.deliveryChoice.optionalMark }}</span>
         </h2>
+        <p v-if="anyHourly" class="checkout__note">{{ sk.deliveryChoice.notForHourly }}</p>
         <DeliveryCollectionChoice
+          v-else
           v-model="deliveryRequests"
           :offer="deliveryOffer"
           :quoted="quote?.delivery ?? null"
@@ -532,7 +567,7 @@ async function pay() {
         </p>
         <p v-if="anyOutsideZone" class="checkout__note">{{ sk.deliveryChoice.outsideZoneNote }}</p>
 
-        <fieldset v-if="quote && onlinePaymentEnabled" class="checkout__methods" :disabled="paying">
+        <fieldset v-if="quote && onlinePaymentEnabled && !anyHourly" class="checkout__methods" :disabled="paying">
           <legend class="checkout__methods-legend">{{ sk.checkout.paymentMethodLegend }}</legend>
           <label class="checkout__method">
             <input v-model="paymentMethod" type="radio" value="online" />

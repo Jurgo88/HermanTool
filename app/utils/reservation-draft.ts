@@ -2,9 +2,31 @@
 // from it (issue #164). Pure, so the flattening is testable.
 import type { DraftReservationLine } from '~/composables/useReservationDraft'
 
+// D-67 (#288): a day period, or an hourly one with "HH:MM" times — the
+// shape the server's quote and checkout accept.
+export interface DraftPeriod {
+  startDay: string
+  endDay: string
+  startTime?: string
+  endTime?: string
+}
+
+export function samePeriod(a: DraftPeriod, b: DraftPeriod): boolean {
+  return (
+    a.startDay === b.startDay &&
+    a.endDay === b.endDay &&
+    (a.startTime ?? null) === (b.startTime ?? null) &&
+    (a.endTime ?? null) === (b.endTime ?? null)
+  )
+}
+
+export function isHourlyPeriod(period: DraftPeriod): boolean {
+  return period.startTime !== undefined && period.endTime !== undefined
+}
+
 export interface CheckoutLine {
   assetTypeId: number
-  period: { startDay: string; endDay: string }
+  period: DraftPeriod
 }
 
 // FR-06: one Reservation per unit, so a draft line of quantity n becomes
@@ -41,6 +63,7 @@ const isMoney = (v: unknown): v is { amount: number; currency: string } =>
   typeof (v as { currency: unknown }).currency === 'string'
 
 const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+const isOptionalClock = (v: unknown) => v === undefined || (typeof v === 'string' && /^\d{2}:\d{2}$/.test(v))
 
 // Reads what an earlier visit stored. Anything malformed (an older shape,
 // a hand-edited value) yields an empty draft rather than an error: the
@@ -64,6 +87,9 @@ export function parseStoredDraft(raw: string | null): DraftReservationLine[] {
       isMoney(line.depositAmount) &&
       isDay(line.period?.startDay) &&
       isDay(line.period?.endDay) &&
+      isOptionalClock(line.period?.startTime) &&
+      isOptionalClock(line.period?.endTime) &&
+      (line.period?.startTime === undefined) === (line.period?.endTime === undefined) &&
       Number.isInteger(line.quantity) &&
       line.quantity > 0 &&
       (line.principalAssetTypeId === undefined || Number.isInteger(line.principalAssetTypeId)) &&
@@ -79,9 +105,7 @@ export function orderForDisplay(
 ): { line: DraftReservationLine; index: number; isAccessory: boolean }[] {
   const entries = lines.map((line, index) => ({ line, index }))
   const belongsTo = (accessory: DraftReservationLine, principal: DraftReservationLine) =>
-    accessory.principalAssetTypeId === principal.assetTypeId &&
-    accessory.period.startDay === principal.period.startDay &&
-    accessory.period.endDay === principal.period.endDay
+    accessory.principalAssetTypeId === principal.assetTypeId && samePeriod(accessory.period, principal.period)
   const placed = new Set<number>()
   const ordered: { line: DraftReservationLine; index: number; isAccessory: boolean }[] = []
   for (const entry of entries) {
@@ -110,10 +134,6 @@ export function withoutLine(lines: DraftReservationLine[], index: number): Draft
   return lines.filter(
     (line, i) =>
       i !== index &&
-      !(
-        line.principalAssetTypeId === removed.assetTypeId &&
-        line.period.startDay === removed.period.startDay &&
-        line.period.endDay === removed.period.endDay
-      ),
+      !(line.principalAssetTypeId === removed.assetTypeId && samePeriod(line.period, removed.period)),
   )
 }

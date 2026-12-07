@@ -28,6 +28,9 @@ const props = defineProps<{
   status: 'loading' | 'loaded' | 'error'
   startDay: string | null
   endDay: string | null
+  // D-67 (#288): hourly mode — a day full for day rentals may still have
+  // free hours, so it stays pickable; the time picker says what is free.
+  allowFullDays?: boolean
 }>()
 
 const emit = defineEmits<{ pick: [day: string]; navigate: [month: string] }>()
@@ -35,6 +38,7 @@ const emit = defineEmits<{ pick: [day: string]; navigate: [month: string] }>()
 const leadingBlanks = computed(() => (props.month?.days[0]?.weekday ?? 1) - 1)
 
 function isPickable(day: CalendarDay): boolean {
+  if (props.allowFullDays) return day.selectable && day.level !== null
   return day.selectable && day.level !== 'none' && day.level !== null
 }
 

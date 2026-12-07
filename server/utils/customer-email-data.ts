@@ -39,7 +39,8 @@ export async function deliveryLinesForEmail(
 
 interface ReservedPeriod {
   assetTypeId: number
-  period: { startDay: string; endDay: string }
+  // D-67 (#288): minutes set on an hourly Reservation.
+  period: { startDay: string; endDay: string; startMinute?: number; endMinute?: number }
 }
 
 export async function assetTypeNameForEmail(
@@ -59,12 +60,31 @@ export async function buildConfirmationSummary(
   tenantId: TenantId,
   reservations: ReservedPeriod[],
 ): Promise<{ lines: ConfirmationLine[]; depositTotal: MonetaryAmount | null }> {
-  const grouped = new Map<string, { assetTypeId: number; startDay: string; endDay: string; quantity: number }>()
+  const grouped = new Map<
+    string,
+    {
+      assetTypeId: number
+      startDay: string
+      endDay: string
+      startMinute: number | null
+      endMinute: number | null
+      quantity: number
+    }
+  >()
   for (const { assetTypeId, period } of reservations) {
-    const key = `${assetTypeId}|${period.startDay}|${period.endDay}`
+    const key = `${assetTypeId}|${period.startDay}|${period.endDay}|${period.startMinute ?? ''}|${period.endMinute ?? ''}`
     const existing = grouped.get(key)
     if (existing) existing.quantity += 1
-    else grouped.set(key, { assetTypeId, startDay: period.startDay, endDay: period.endDay, quantity: 1 })
+    else {
+      grouped.set(key, {
+        assetTypeId,
+        startDay: period.startDay,
+        endDay: period.endDay,
+        startMinute: period.startMinute ?? null,
+        endMinute: period.endMinute ?? null,
+        quantity: 1,
+      })
+    }
   }
 
   const assetTypes = new Map(
@@ -87,6 +107,9 @@ export async function buildConfirmationSummary(
       quantity: group.quantity,
       startDay: group.startDay,
       endDay: group.endDay,
+      ...(group.startMinute !== null && group.endMinute !== null
+        ? { startMinute: group.startMinute, endMinute: group.endMinute }
+        : {}),
     })
 
     if (!assetType) {

@@ -5,7 +5,7 @@
 import { sk } from '~/i18n/sk'
 import { loginLocation } from '~/utils/operator-redirect'
 import { getErrorCode } from '~/utils/error-code'
-import { formatDayRange } from '~/utils/format'
+import { formatRentalPeriod } from '~/utils/format'
 import { phoneHref } from '~/utils/phone'
 
 definePageMeta({ layout: 'counter' })
@@ -56,7 +56,7 @@ try {
       :key="entry.reservation.id"
       :title="`${entry.customerName} — ${entry.assetTypeName}`"
       :expected-label="sk.adminCounter.expectedLabel"
-      :expected-value="formatDayRange(entry.reservation.period.startDay, entry.reservation.period.endDay)"
+      :expected-value="formatRentalPeriod(entry.reservation.period)"
       :actual-label="sk.adminCounter.actualLabelPickup"
       :actual-value="sk.adminCounter.actualValueNotPickedUp"
     >
