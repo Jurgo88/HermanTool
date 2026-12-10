@@ -46,16 +46,16 @@ export const sk = {
     // A string is a paragraph, an array of strings a list, and
     // `{ emphasis }` a paragraph the owner wants to stand out (#248).
     terms: {
-      version: '2026-12-navrh-4',
-      dateLabel: 'Návrh zo dňa 30. 11. 2026',
+      version: '2026-12-navrh-5',
+      dateLabel: 'Návrh zo dňa 10. 12. 2026',
       contentsHeading: 'Obsah',
       sections: [
         {
           heading: '1. Kto vám náradie prenajíma',
           body: [
             'Prenajímateľom je StarCompany s. r. o., so sídlom Cintorínska 12, 811 08 Bratislava – Staré Mesto, IČO: 52467694, DIČ: 2121065793, IČ DPH: SK2121065793, zapísaná v Obchodnom registri Mestského súdu Bratislava III, oddiel: Sro, vložka č. 139321/B, ktorá podniká pod označením Rent Star (ďalej „prenajímateľ“ alebo „my“).',
-            'Prevádzka, kde náradie preberáte a vraciate: Májová 103, 956 21 Jacovce. Otváracie hodiny: [doplniť].',
-            'Kontakt: e-mail greenstar@greenstar.sk, telefón [doplniť].',
+            'Prevádzka, kde náradie preberáte a vraciate: Májová 103, 956 21 Jacovce. Otváracie hodiny: {openingHours}.',
+            'Kontakt: e-mail {email}, telefón {phone}.',
             'Tieto podmienky upravujú krátkodobý nájom náradia, ktoré si rezervujete na webovej stránke Rent Star. Nájomcom je fyzická osoba – spotrebiteľ, ktorá si náradie rezervuje (ďalej „vy“ alebo „nájomca“).',
           ],
         },
@@ -393,6 +393,9 @@ export const sk = {
       InvalidHourlyRentalSettingsError:
         'Nastavenia hodinového prenájmu sa nedajú uložiť. Skontrolujte otváracie hodiny, rezervu a najkratší prenájom.',
       InvalidHourlyRateError: 'Cena za hodinu musí byť kladná suma v eurách.',
+      // D-59 (#301).
+      InvalidPublicContactError:
+        'Kontakt sa nedá uložiť. Telefón píšte len číslicami a medzerami (napr. +421 911 503 696), e-mail v tvare meno@domena.sk.',
       // D-65.
       RentalFeeNotSettledError:
         'Nájomné ešte nie je zaplatené. Prijmite platbu na mieste a potvrďte ju, až potom vydajte náradie.',
@@ -595,6 +598,21 @@ export const sk = {
     showImage: 'Zobraziť fotku {n}',
     imageOf: 'Fotka {n} z {total}',
     perDaySuffix: '/ deň',
+  },
+  // S-01 (D-59; #301, #302, #303): where to find the shop, its hours and
+  // contact. The hours are also the pickup and return hours.
+  shopInfo: {
+    heading: 'Kde nás nájdete',
+    hoursHeading: 'Otváracie hodiny',
+    hoursNote: 'Náradie preberáte aj vraciate na prevádzke počas otváracích hodín.',
+    contactHeading: 'Kontakt',
+    addressLabel: 'Prevádzka',
+    phoneLabel: 'Telefón',
+    emailLabel: 'E-mail',
+    mapAlt: 'Mapa s polohou prevádzky Rent Star: {address}',
+    mapLink: 'Otvoriť v Mapy.com',
+    closed: 'zatvorené',
+    weekdayShort: ['Po', 'Ut', 'St', 'Št', 'Pi', 'So', 'Ne'],
   },
   // S-01 AI recommendation (D-64; #214). No how-to, no availability.
   toolRecommendation: {
@@ -875,12 +893,18 @@ export const sk = {
     termsLink: 'Podmienky prenájmu',
     privacyLink: 'Ochrana súkromia',
     staffLogin: 'Prihlásenie pre personál',
+    // D-59 (#301): the legal identity, as in the terms (section 1).
+    company: 'StarCompany s. r. o. · IČO 52467694',
+    phoneLabel: 'Telefón',
+    emailLabel: 'E-mail',
   },
   legalTerms: {
     title: 'Podmienky prenájmu',
     backToCatalogAction: 'Späť do katalógu',
     printAction: 'Vytlačiť alebo uložiť ako PDF',
     versionLabel: 'Verzia {version}',
+    // #303: a shop detail the Tenant has not set in admin yet.
+    notSet: '[doplniť]',
   },
   legalPrivacy: {
     title: 'Ochrana súkromia',
@@ -1485,6 +1509,9 @@ export const sk = {
     hourlyHeading: 'Hodinový prenájom a otváracie hodiny',
     hourlyIntro:
       'Na hodiny sa dá požičať náradie s cenou za hodinu (Katalóg → Ceny), len v otváracích hodinách a s osobným odberom. Cena za hodiny nikdy neprekročí cenu za deň.',
+    // #303: one schedule, shown publicly as the pickup and return hours too.
+    openingHoursPickupNote:
+      'Tieto otváracie hodiny sú zároveň hodinami výdaja a vrátenia náradia. Zobrazujú sa na titulnej stránke a v podmienkach prenájmu.',
     openingHoursLegend: 'Otváracie hodiny',
     weekdayNames: ['Pondelok', 'Utorok', 'Streda', 'Štvrtok', 'Piatok', 'Sobota', 'Nedeľa'],
     opensAt: '{day}: otvára',
@@ -1498,6 +1525,13 @@ export const sk = {
     hourlyNoBuffer: 'bez rezervy',
     hourlyInvalid: 'Každý otvorený deň potrebuje čas otvorenia a neskorší čas zatvorenia.',
     loadError: 'Nastavenia sa nepodarilo načítať.',
+    // D-59 (#301): the phone and e-mail on the public surface.
+    contactHeading: 'Kontakt na webe',
+    contactIntro:
+      'Telefón a e-mail, ktoré vidia zákazníci na titulnej stránke, v pätičke a v podmienkach prenájmu. Prázdne pole sa nezobrazí.',
+    contactPhoneLabel: 'Telefón',
+    contactEmailLabel: 'E-mail',
+    contactInvalid: 'Telefón píšte len číslicami a medzerami, e-mail v tvare meno@domena.sk.',
     discountHeading: 'Zľava za platbu online',
     discountIntro:
       'Zákazník, ktorý zaplatí nájomné vopred online, dostane túto zľavu. Platí len na nájomné, nikdy na zálohu ani dopravu. Pri platbe na mieste sa neuplatní.',

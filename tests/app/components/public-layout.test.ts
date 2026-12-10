@@ -27,4 +27,11 @@ describe('public layout (D-14, S-18)', () => {
 
     expect(hrefs).toEqual(expect.arrayContaining(['/podmienky', '/sukromie', '/login']))
   })
+
+  it('says who rents the tools in the footer of every page (D-59, #301)', async () => {
+    const layout = await mountSuspended(PublicLayout)
+
+    expect(layout.find('footer').text()).toContain('IČO 52467694')
+  })
 })
+

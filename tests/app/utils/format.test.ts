@@ -15,6 +15,8 @@ import {
   formatMonth,
   formatWeekdayDay,
   todayInBratislava,
+  formatOpeningHours,
+  formatOpeningHoursInline,
 } from '../../../app/utils/format'
 
 // sk-SK's Intl currency format separates the amount and the symbol with
@@ -198,5 +200,41 @@ describe('formatLateMinutes (D-67, #289)', () => {
     expect(formatLateMinutes(25)).toBe('25 min')
     expect(formatLateMinutes(120)).toBe('2 h')
     expect(formatLateMinutes(125)).toBe('2 h 5 min')
+  })
+})
+
+describe('formatOpeningHours (D-59, #303)', () => {
+  const short = ['Po', 'Ut', 'St', 'Št', 'Pi', 'So', 'Ne']
+  const weekday = { open: '07:00', close: '17:00' }
+  const hours = {
+    1: weekday, 2: weekday, 3: weekday, 4: weekday, 5: weekday,
+    6: { open: '08:00', close: '12:00' },
+    7: null,
+  }
+
+  it('joins consecutive days with the same hours and shows a closed day as closed', () => {
+    expect(formatOpeningHours(hours, short)).toEqual([
+      { days: 'Po – Pi', hours: '7:00 – 17:00' },
+      { days: 'So', hours: '8:00 – 12:00' },
+      { days: 'Ne', hours: null },
+    ])
+  })
+
+  it('does not join days that are not consecutive', () => {
+    const rows = formatOpeningHours({ ...hours, 3: null }, short)
+    expect(rows.map((row) => row.days)).toEqual(['Po – Ut', 'St', 'Št – Pi', 'So', 'Ne'])
+  })
+
+  it('treats a missing weekday as closed', () => {
+    expect(formatOpeningHours({ 1: weekday }, short)).toEqual([
+      { days: 'Po', hours: '7:00 – 17:00' },
+      { days: 'Ut – Ne', hours: null },
+    ])
+  })
+
+  it('puts the rows on one line for running text', () => {
+    expect(formatOpeningHoursInline(formatOpeningHours(hours, short), 'zatvorené')).toBe(
+      'Po – Pi 7:00 – 17:00, So 8:00 – 12:00, Ne zatvorené',
+    )
   })
 })

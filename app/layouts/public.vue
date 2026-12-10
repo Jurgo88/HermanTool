@@ -11,6 +11,7 @@ import { sk } from '~/i18n/sk'
 usePwaHead('public')
 
 const { lines } = useReservationDraft()
+const { data: shopInfo } = await useShopInfo()
 
 // A page that opens with <PublicHero> joins the header to it (no curve).
 const route = useRoute()
@@ -46,6 +47,17 @@ const draftUnits = computed(() => lines.value.reduce((sum, line) => sum + line.q
     </header>
     <slot />
     <footer class="public-surface__footer">
+      <!-- D-59 (#301): who rents the tools and how to reach them, on every
+        public page. -->
+      <div class="public-surface__identity">
+        <span>{{ sk.publicFooter.company }}</span>
+        <a v-if="shopInfo?.phone && shopInfo.phoneHref" :href="shopInfo.phoneHref">
+          {{ sk.publicFooter.phoneLabel }} {{ shopInfo.phone }}
+        </a>
+        <a v-if="shopInfo?.email" :href="`mailto:${shopInfo.email}`">
+          {{ sk.publicFooter.emailLabel }} {{ shopInfo.email }}
+        </a>
+      </div>
       <NuxtLink to="/podmienky">{{ sk.publicFooter.termsLink }}</NuxtLink>
       <NuxtLink to="/sukromie">{{ sk.publicFooter.privacyLink }}</NuxtLink>
       <!-- The way in for Rent Star's own people. Customers have no account
@@ -191,6 +203,16 @@ const draftUnits = computed(() => lines.value.reduce((sum, line) => sum + line.q
   margin-top: var(--ht-space-2);
   padding-top: var(--ht-space-2);
   border-top: 1px solid var(--ht-line);
+}
+
+.public-surface__identity {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 var(--ht-space-4);
+  color: var(--ht-ink-muted);
 }
 
 .public-surface__footer {

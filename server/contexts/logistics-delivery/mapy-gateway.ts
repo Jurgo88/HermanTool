@@ -129,3 +129,47 @@ export function createMapyDistanceGateway(params: {
     },
   }
 }
+
+// D-59 (#302): the static map of the shop for S-01, drawn by Mapy.com
+//   GET /v1/static/map?lon&lat&zoom&width&height&scale&mapset&markers -> image
+// Fetched server-side so the key never reaches the browser and the Visitor's
+// browser makes no third-party request and gets no cookie (D-42). Not cached
+// here (§4.6.2); the route lets only the Visitor's own browser keep it.
+export interface StaticMapImage {
+  body: ArrayBuffer
+  contentType: string
+}
+
+export const SHOP_MAP_SIZE = { width: 640, height: 360 } as const
+
+export function createMapyStaticMapGateway(params: {
+  apiKey: string
+  fetch?: typeof fetch
+  timeoutMs?: number
+}) {
+  const doFetch = params.fetch ?? fetch
+  const timeoutMs = params.timeoutMs ?? DEFAULT_TIMEOUT_MS
+  return {
+    async shopMap(position: GeoPosition): Promise<StaticMapImage> {
+      const query = new URLSearchParams({
+        lon: String(position.lon),
+        lat: String(position.lat),
+        zoom: '15',
+        width: String(SHOP_MAP_SIZE.width),
+        height: String(SHOP_MAP_SIZE.height),
+        scale: '2',
+        mapset: 'basic',
+        markers: `color:red;size:normal;${position.lon},${position.lat}`,
+      })
+      const response = await doFetch(`${BASE_URL}/v1/static/map?${query.toString()}`, {
+        headers: { 'X-Mapy-Api-Key': params.apiKey, Accept: 'image/*' },
+        signal: AbortSignal.timeout(timeoutMs),
+      })
+      if (!response.ok) throw new Error(`Mapy.com /v1/static/map answered ${response.status}`)
+      return {
+        body: await response.arrayBuffer(),
+        contentType: response.headers.get('content-type') ?? 'image/png',
+      }
+    },
+  }
+}

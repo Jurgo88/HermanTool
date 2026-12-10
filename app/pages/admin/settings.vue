@@ -18,6 +18,9 @@ interface SettingsView {
   hourlyBufferMinutes: number | null
   hourlyMinMinutes: number | null
   clockOptions: string[]
+  // D-59 (#301).
+  publicPhone: string | null
+  publicEmail: string | null
 }
 
 const nuxtApp = useNuxtApp()
@@ -187,6 +190,12 @@ async function save(clear = false) {
       :buffer-minutes="settings.hourlyBufferMinutes"
       :min-minutes="settings.hourlyMinMinutes"
       :clock-options="settings.clockOptions"
+    />
+
+    <PublicContactSettings
+      v-if="settings"
+      :phone="settings.publicPhone"
+      :email="settings.publicEmail"
     />
 
     <section
