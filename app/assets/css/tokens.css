@@ -27,6 +27,8 @@
   --ht-ok: #1f7a4c;
   --ht-warn: #b85c00;
   --ht-danger: #b3261e;
+  /* Text on a solid --ht-danger fill (both surfaces' --ht-danger clear 4.5:1). */
+  --ht-on-danger: #ffffff;
   --ht-info: #1b5e8f;
 
   /* Reservation states (FR-07) — solid chips, stored facts */

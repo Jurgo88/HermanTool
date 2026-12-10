@@ -21,6 +21,10 @@ export interface OperatorCounterViewsDeps {
 export interface TodaysPickup {
   reservation: Reservation
   assetTypeName: string
+  // D-55 (#304): the AssetType's operating caution, so the Operator can
+  // remind the Customer at HandoverOut. Empty = none. Information only —
+  // never a condition of HandoverOut (D-55 boundary).
+  handlingNotice: string
   customerName: string
   // Issue #12/IR-12: the Counter UI's HandoverOut call needs this —
   // performHandoverOut takes customerId, not a ReservationGroup id.
@@ -58,6 +62,7 @@ export async function describeReservation(
   reservation: Reservation,
 ): Promise<{
   assetTypeName: string
+  handlingNotice: string
   customerName: string
   customerId: number | null
   customerPhone: string | null
@@ -71,6 +76,7 @@ export async function describeReservation(
     // still show up (with a placeholder label) if a name lookup ever
     // comes back empty, not disappear the whole row.
     assetTypeName: assetType?.name ?? `AssetType ${reservation.assetTypeId}`,
+    handlingNotice: assetType?.handlingNotice ?? '',
     customerName: customer?.name ?? `ReservationGroup ${reservation.reservationGroupId}`,
     customerId: customer?.id ?? null,
     customerPhone: customer?.phone ?? null,

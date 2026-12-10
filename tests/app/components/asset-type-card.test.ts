@@ -44,4 +44,23 @@ describe('AssetTypeCard (C-23)', () => {
     expect(card.text()).toMatch(/15,00\s€/)
     expect(card.text()).toContain(sk.publicCatalog.perDaySuffix)
   })
+
+  // D-55 (#304): the operating caution as a strip on the image, so the
+  // card keeps its height; none when the AssetType has no notice.
+  it('shows the handlingNotice on the card, with the full text in its title', async () => {
+    const card = await mountSuspended(AssetTypeCard, {
+      props: { ...base, imageUrl: null, handlingNotice: 'Dvojtakt — benzín s olejom 1:50' },
+    })
+    const notice = card.find('.asset-type-card__notice')
+
+    expect(notice.text()).toBe('Dvojtakt — benzín s olejom 1:50')
+    expect(notice.attributes('title')).toBe('Dvojtakt — benzín s olejom 1:50')
+  })
+
+  it('shows no notice strip when the AssetType has none', async () => {
+    const card = await mountSuspended(AssetTypeCard, { props: { ...base, imageUrl: null, handlingNotice: '' } })
+
+    expect(card.find('.asset-type-card__notice').exists()).toBe(false)
+  })
 })
+

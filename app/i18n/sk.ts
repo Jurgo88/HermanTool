@@ -1015,7 +1015,7 @@ export const sk = {
     noPowerSource: '— bez pohonu —',
     fieldUseAreas: 'Oblasti použitia',
     fieldIncludedContents: 'V cene je',
-    fieldHandlingNotice: 'Upozornenie (zobrazí sa v červenom rámčeku)',
+    fieldHandlingNotice: 'Upozornenie (zobrazí sa červeno v katalógu, na detaile náradia a pri výdaji na pulte)',
     specificationsHeading: 'Technické parametre',
     specificationLabel: 'Názov',
     specificationValue: 'Hodnota',
@@ -1209,6 +1209,8 @@ export const sk = {
     columnCustomer: 'Zákazník',
     columnAssetType: 'Typ náradia',
     handoverOutAction: 'Vydať',
+    // D-55 (#304): the AssetType's operating caution, to tell the Customer.
+    handlingNoticeLabel: 'Upozornite zákazníka:',
     expectedLabel: 'Rezervované',
     actualLabelPickup: 'Skutočnosť',
     actualValueNotPickedUp: 'nevyzdvihnuté',

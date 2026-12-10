@@ -27,6 +27,8 @@ export default defineEventHandler(async (event) => {
       powerSourceId: assetType.powerSourceId,
       useAreaIds: assetType.useAreaIds,
       imageUrl: primaryCatalogImageUrl(assetType.imageKeys),
+      // D-55 (#304): the operating caution, shown on the browse card too.
+      handlingNotice: assetType.handlingNotice,
     }))
   } finally {
     await close()

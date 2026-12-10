@@ -46,6 +46,7 @@ interface ReservationView {
 interface TodaysPickupView {
   reservation: ReservationView
   assetTypeName: string
+  handlingNotice: string
   customerName: string
   customerId: number | null
   customerPhone: string | null
@@ -641,6 +642,9 @@ async function confirmSettlement(pin: string) {
           :actual-label="sk.adminCounter.actualLabelPickup"
           :actual-value="sk.adminCounter.actualValueNotPickedUp"
         >
+          <p v-if="pickup.handlingNotice" class="counter-notice" role="note">
+            <strong>{{ sk.adminCounter.handlingNoticeLabel }}</strong> {{ pickup.handlingNotice }}
+          </p>
           <div class="counter-actions">
             <AppButton
               variant="primary"
@@ -714,6 +718,11 @@ async function confirmSettlement(pin: string) {
         :guard-message="handoverOutBackGuard"
         @back="resetToWorklist"
       />
+
+      <!-- D-55 (#304): information to pass on, never a step to attest. -->
+      <p v-if="activePickup.handlingNotice" class="counter-notice" role="note">
+        <strong>{{ sk.adminCounter.handlingNoticeLabel }}</strong> {{ activePickup.handlingNotice }}
+      </p>
 
       <!-- D-65: the rental fee, paid online or taken on site, before anything goes out. -->
       <OnSitePaymentAttestation
@@ -991,6 +1000,17 @@ async function confirmSettlement(pin: string) {
 .counter-heading__day {
   margin: var(--ht-space-1) 0 0;
   color: var(--ht-ink-muted);
+  font-size: var(--ht-text-3);
+}
+
+/* D-55 (#304): the AssetType's operating caution, solid so it reads at a
+ * glance on the dark counter surface. */
+.counter-notice {
+  margin: 0 0 var(--ht-space-3);
+  padding: var(--ht-space-3) var(--ht-space-4);
+  border-radius: var(--ht-radius-card);
+  background: var(--ht-danger);
+  color: var(--ht-on-danger);
   font-size: var(--ht-text-3);
 }
 

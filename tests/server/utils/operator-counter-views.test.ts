@@ -51,6 +51,7 @@ describe('listTodaysPickups / listTodaysReturns (FR-42)', () => {
       description: '',
       dayRate: { amount: 1000, currency: 'EUR' },
       depositAmount: { amount: 5000, currency: 'EUR' },
+      handlingNotice: 'Dvojtakt — benzín s olejom 1:50',
       operatorId,
     })
   })
@@ -81,6 +82,14 @@ describe('listTodaysPickups / listTodaysReturns (FR-42)', () => {
     expect(pickups[0]!.assetTypeName).toBe('Rotary Hammer')
     expect(pickups[0]!.customerName).toBe('Jana Nováková')
     expect(pickups[0]!.customerId).toBe(customer.id)
+  })
+
+  it('carries the AssetType handlingNotice, so the Operator can pass it on at HandoverOut (D-55, #304)', async () => {
+    await confirmedReservation(TODAY, '2026-03-12')
+
+    const pickups = await listTodaysPickups(deps, { tenantId: tenantA, today: TODAY })
+
+    expect(pickups[0]!.handlingNotice).toBe('Dvojtakt — benzín s olejom 1:50')
   })
 
   it('carries the Customer phone, so the counter can call someone who has not come', async () => {

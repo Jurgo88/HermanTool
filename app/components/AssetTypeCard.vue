@@ -10,6 +10,10 @@ defineProps<{
   name: string
   dayRate: MonetaryAmountView
   imageUrl: string | null
+  // D-55 (#304): the operating caution („Dvojtakt — benzín s olejom"),
+  // empty = none. A strip on the image, so every card keeps its height;
+  // the full text is on S-02.
+  handlingNotice?: string
 }>()
 </script>
 
@@ -27,6 +31,9 @@ defineProps<{
       <span v-else class="asset-type-card__placeholder">{{
         sk.publicCatalog.imagePlaceholder
       }}</span>
+      <span v-if="handlingNotice" class="asset-type-card__notice" :title="handlingNotice">
+        {{ handlingNotice }}
+      </span>
     </div>
     <span class="asset-type-card__name" :title="name">{{ name }}</span>
     <span class="asset-type-card__rate">
@@ -91,6 +98,20 @@ defineProps<{
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+.asset-type-card__notice {
+  position: absolute;
+  inset: auto 0 0;
+  padding: var(--ht-space-1) var(--ht-space-2);
+  border-radius: 0 0 var(--ht-radius-tile) var(--ht-radius-tile);
+  background: var(--ht-danger);
+  color: var(--ht-on-danger);
+  font-size: var(--ht-text-1);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .asset-type-card__placeholder {
