@@ -14,6 +14,7 @@ import {
   type IntraDayPolicy,
   type OpeningHours,
 } from '../contexts/availability-reservation'
+import { normalisePublicContact } from './shop-info'
 import { DEFAULT_MONTHLY_CAP, assertValidRecommendationCap } from '../contexts/tool-recommendation'
 
 export interface TenantSettings {
@@ -37,6 +38,10 @@ export interface TenantSettings {
   openingHours: OpeningHours | null
   hourlyBufferMinutes: number | null
   hourlyMinMinutes: number | null
+  // D-59 (#301): the phone and e-mail shown on the public surface. Null =
+  // not shown.
+  publicPhone: string | null
+  publicEmail: string | null
   updatedAt: Date | null
 }
 
@@ -59,6 +64,8 @@ export async function getTenantSettings(
       opening_hours?: OpeningHours | null
       hourly_buffer_minutes?: number | null
       hourly_min_minutes?: number | null
+      public_phone?: string | null
+      public_email?: string | null
       updated_at: Date
     }[]
   >`
@@ -92,6 +99,8 @@ export async function getTenantSettings(
     openingHours: row?.opening_hours ?? null,
     hourlyBufferMinutes: row?.hourly_buffer_minutes ?? null,
     hourlyMinMinutes: row?.hourly_min_minutes ?? null,
+    publicPhone: row?.public_phone ?? null,
+    publicEmail: row?.public_email ?? null,
     updatedAt: row?.updated_at ?? null,
   }
 }
@@ -170,6 +179,25 @@ export async function setRecommendationMonthlyCap(
     values (${params.tenantId}, ${params.cents}, ${params.operatorId}, now())
     on conflict (tenant_id) do update set
       recommendation_monthly_cap_cents = excluded.recommendation_monthly_cap_cents,
+      updated_by_operator_id = excluded.updated_by_operator_id,
+      updated_at = now()
+  `
+  return getTenantSettings(sql, params.tenantId)
+}
+
+// D-59 (#301): the public phone and e-mail. Blank clears a value; both are
+// validated by assertValidPublicContact (server/utils/shop-info.ts).
+export async function setPublicContact(
+  sql: postgres.Sql,
+  params: { tenantId: TenantId; phone: string | null; email: string | null; operatorId: string },
+): Promise<TenantSettings> {
+  const { phone, email } = normalisePublicContact(params)
+  await sql`
+    insert into tenant_settings (tenant_id, public_phone, public_email, updated_by_operator_id, updated_at)
+    values (${params.tenantId}, ${phone}, ${email}, ${params.operatorId}, now())
+    on conflict (tenant_id) do update set
+      public_phone = excluded.public_phone,
+      public_email = excluded.public_email,
       updated_by_operator_id = excluded.updated_by_operator_id,
       updated_at = now()
   `

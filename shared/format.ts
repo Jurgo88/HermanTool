@@ -180,3 +180,37 @@ export function formatCount(count: number, forms: { one: string; few: string; ma
 export function todayInBratislava(): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(new Date())
 }
+
+// S-01, S-07 (D-59; #303): the weekly opening hours as rows, consecutive
+// days with the same hours joined — "Po – Pi" "7:00 – 17:00". Takes the
+// server's "HH:MM" per ISO weekday ('1' Monday … '7' Sunday) and the day
+// labels from the caller's copy; computes no time.
+export interface OpeningHoursRow {
+  days: string
+  hours: string | null // null = closed
+}
+
+export function formatOpeningHours(
+  hours: Record<string, { open: string; close: string } | null>,
+  weekdayShort: readonly string[],
+): OpeningHoursRow[] {
+  const keyOf = (day: { open: string; close: string } | null | undefined) =>
+    day ? `${formatClockTime(day.open)} – ${formatClockTime(day.close)}` : null
+  const rows: { from: number; to: number; hours: string | null }[] = []
+  for (let index = 0; index < 7; index++) {
+    const value = keyOf(hours[String(index + 1)])
+    const last = rows[rows.length - 1]
+    if (last && last.hours === value) last.to = index
+    else rows.push({ from: index, to: index, hours: value })
+  }
+  return rows.map(({ from, to, hours: value }) => ({
+    days: from === to ? weekdayShort[from]! : `${weekdayShort[from]} – ${weekdayShort[to]}`,
+    hours: value,
+  }))
+}
+
+// The same rows on one line for running text (the terms): "Po – Pi 7:00 –
+// 17:00, So 8:00 – 12:00, Ne zatvorené".
+export function formatOpeningHoursInline(rows: readonly OpeningHoursRow[], closed: string): string {
+  return rows.map((row) => `${row.days} ${row.hours ?? closed}`).join(', ')
+}

@@ -84,6 +84,7 @@ const minutesLabel = (minutes: number) =>
     <form class="hourly__form" @submit.prevent="save">
       <fieldset class="hourly__days">
         <legend>{{ sk.adminSettings.openingHoursLegend }}</legend>
+        <p class="hourly__pickup-note">{{ sk.adminSettings.openingHoursPickupNote }}</p>
         <div v-for="(day, index) in weekdays" :key="day" class="hourly__day">
           <label class="hourly__open">
             <input v-model="draft[day].open" type="checkbox" @change="state = 'idle'" />
@@ -165,6 +166,7 @@ const minutesLabel = (minutes: number) =>
 }
 
 .hourly__note,
+.hourly__pickup-note,
 .hourly__closed,
 .hourly__field small {
   margin: 0;
@@ -184,6 +186,10 @@ const minutesLabel = (minutes: number) =>
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+.hourly__pickup-note {
+  margin: 0 0 var(--ht-space-2);
 }
 
 .hourly__days legend {

@@ -33,6 +33,8 @@ const {
   status: assetTypesStatus,
   refresh,
 } = await useFetch<AssetTypeView[]>('/api/public/asset-types')
+// D-59 (#301, #302, #303): hours, contact and map, below the catalog.
+const { data: shopInfo } = await useShopInfo()
 const { data: classification } = await useFetch<ClassificationView>(
   '/api/public/catalog-classification',
 )
@@ -99,6 +101,8 @@ function clearSelection() {
     <AppButton v-if="assetTypesStatus === 'error'" variant="secondary" @click="refresh()">
       {{ sk.publicCatalog.retryAction }}
     </AppButton>
+
+    <ShopInfo v-if="shopInfo" :info="shopInfo" />
     </div>
   </main>
 </template>

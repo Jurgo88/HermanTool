@@ -43,7 +43,12 @@ export {
 } from './types'
 export type { LogisticsDeliveryRepository, NewDelivery } from './repository'
 export { createPostgresLogisticsDeliveryRepository } from './repository'
-export { createMapyDistanceGateway } from './mapy-gateway'
+export {
+  SHOP_MAP_SIZE,
+  createMapyDistanceGateway,
+  createMapyStaticMapGateway,
+  type StaticMapImage,
+} from './mapy-gateway'
 export type { DeliveryQuote, QuotedDelivery } from './delivery'
 export {
   DELIVERY_TIMES,

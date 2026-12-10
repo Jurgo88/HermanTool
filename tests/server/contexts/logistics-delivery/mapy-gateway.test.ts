@@ -2,7 +2,10 @@
 // the requests follow the provider's OpenAPI specs, the key stays out of
 // the URL, nothing is cached, and failures never carry the address.
 import { describe, expect, it } from 'vitest'
-import { createMapyDistanceGateway } from '../../../../server/contexts/logistics-delivery/mapy-gateway'
+import {
+  createMapyDistanceGateway,
+  createMapyStaticMapGateway,
+} from '../../../../server/contexts/logistics-delivery/mapy-gateway'
 
 interface Call {
   url: URL
@@ -172,5 +175,39 @@ describe('createMapyDistanceGateway (D-74)', () => {
     expect(road?.distanceKm).toBe(2)
     expect(route.calls.map((c) => c.url.pathname)).toEqual(['/v1/geocode', '/v1/routing/route'])
     expect(route.calls[1]!.url.searchParams.get('start')).toBe('18.137,48.59')
+  })
+})
+
+describe('Mapy.com static map of the shop (D-59, D-42; #302)', () => {
+  it('asks for a map with a marker at the shop, the key in the header and never in the URL', async () => {
+    const calls: { url: URL; headers: Record<string, string> }[] = []
+    const fetchFn = (async (input: string, init?: RequestInit) => {
+      calls.push({ url: new URL(input), headers: init?.headers as Record<string, string> })
+      return new Response(new Uint8Array([137, 80, 78, 71]), {
+        status: 200,
+        headers: { 'content-type': 'image/png' },
+      })
+    }) as unknown as typeof fetch
+    const gateway = createMapyStaticMapGateway({ apiKey: 'secret-key', fetch: fetchFn })
+
+    const image = await gateway.shopMap({ lon: 18.15, lat: 48.59 })
+
+    expect(image.contentType).toBe('image/png')
+    expect(image.body.byteLength).toBe(4)
+    const { url, headers } = calls[0]!
+    expect(url.origin + url.pathname).toBe('https://api.mapy.com/v1/static/map')
+    expect(url.searchParams.get('lon')).toBe('18.15')
+    expect(url.searchParams.get('lat')).toBe('48.59')
+    expect(url.searchParams.get('markers')).toContain('18.15,48.59')
+    expect(url.toString()).not.toContain('secret-key')
+    expect(headers['X-Mapy-Api-Key']).toBe('secret-key')
+  })
+
+  it('fails on an error answer, without the key in the message', async () => {
+    const fetchFn = (async () => new Response('no', { status: 403 })) as unknown as typeof fetch
+    const gateway = createMapyStaticMapGateway({ apiKey: 'secret-key', fetch: fetchFn })
+
+    await expect(gateway.shopMap({ lon: 18.15, lat: 48.59 })).rejects.toThrow(/403/)
+    await expect(gateway.shopMap({ lon: 18.15, lat: 48.59 })).rejects.not.toThrow(/secret-key/)
   })
 })

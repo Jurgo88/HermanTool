@@ -5,11 +5,37 @@
 // (S-03) and the site footer. A body part is a paragraph (string), a list
 // (array) or an emphasised paragraph ({ emphasis }, #248).
 import { sk } from '~/i18n/sk'
+import { formatOpeningHours, formatOpeningHoursInline } from '~/utils/format'
 
 definePageMeta({ layout: 'public' })
 
 const terms = sk.draft.terms
 const sectionId = (index: number) => `clanok-${index + 1}`
+
+// #303, #301: the opening hours (also the pickup and return hours), phone
+// and e-mail come from the Tenant settings, so the terms never disagree
+// with S-01 and admin is the one place to change them.
+const { data: shopInfo } = await useShopInfo()
+const shopDetails = computed(() => {
+  const hours = shopInfo.value?.openingHours
+  return {
+    openingHours: hours
+      ? formatOpeningHoursInline(
+          formatOpeningHours(hours, sk.shopInfo.weekdayShort),
+          sk.shopInfo.closed,
+        )
+      : sk.legalTerms.notSet,
+    phone: shopInfo.value?.phone ?? sk.legalTerms.notSet,
+    email: shopInfo.value?.email ?? sk.legalTerms.notSet,
+  }
+})
+// A list entry or paragraph; the template's narrowing does not reach here.
+function fill(part: TermsPart | string): string {
+  return String(part)
+    .replace('{openingHours}', shopDetails.value.openingHours)
+    .replace('{phone}', shopDetails.value.phone)
+    .replace('{email}', shopDetails.value.email)
+}
 
 type TermsPart = string | readonly string[] | { readonly emphasis: string }
 function isEmphasis(part: TermsPart): part is { readonly emphasis: string } {
@@ -56,9 +82,9 @@ function print() {
           <strong>{{ part.emphasis }}</strong>
         </p>
         <ul v-else-if="Array.isArray(part)">
-          <li v-for="entry in part" :key="entry">{{ entry }}</li>
+          <li v-for="entry in part" :key="entry">{{ fill(entry) }}</li>
         </ul>
-        <p v-else>{{ part }}</p>
+        <p v-else>{{ fill(part) }}</p>
       </template>
     </section>
 

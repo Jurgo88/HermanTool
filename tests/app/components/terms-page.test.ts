@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mountSuspended } from '@nuxt/test-utils/runtime'
+import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import TermsPage from '~/pages/podmienky.vue'
 import { sk } from '~/i18n/sk'
 
@@ -29,4 +29,26 @@ describe('terms page (S-07, D-35)', () => {
 
     expect(page.text()).toContain(sk.draft.terms.version)
   })
+
+  // #303, #301: the hours (also pickup and return) and the contact come
+  // from the Tenant settings, never a placeholder left in the text.
+  it('fills the opening hours, phone and e-mail from the shop information', async () => {
+    const weekday = { open: '07:00', close: '17:00' }
+    registerEndpoint('/api/public/shop-info', () => ({
+      openingHours: { 1: weekday, 2: weekday, 3: weekday, 4: weekday, 5: weekday, 6: { open: '08:00', close: '12:00' }, 7: null },
+      phone: '+421 911 503 696',
+      phoneHref: 'tel:+421911503696',
+      email: 'greenstar@greenstar.sk',
+      address: 'Májová 103, 956 21 Jacovce',
+      mapAvailable: false,
+      mapLink: null,
+    }))
+    const page = await mountSuspended(TermsPage)
+    const text = page.text()
+
+    expect(text).toContain('Otváracie hodiny: Po – Pi 7:00 – 17:00, So 8:00 – 12:00, Ne zatvorené.')
+    expect(text).toContain('telefón +421 911 503 696')
+    expect(text).not.toMatch(/\{(openingHours|phone|email)\}/)
+  })
 })
+
