@@ -21,6 +21,7 @@ interface AssetTypeView {
   powerSourceId: number | null
   useAreaIds: number[]
   imageUrl: string | null
+  handlingNotice: string
 }
 
 interface ClassificationView {
@@ -94,6 +95,7 @@ function clearSelection() {
           :name="assetType.name"
           :day-rate="assetType.dayRate"
           :image-url="assetType.imageUrl"
+          :handling-notice="assetType.handlingNotice"
         />
       </li>
     </ul>
