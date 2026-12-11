@@ -64,6 +64,8 @@
   /* The admin OperatorBar's measured height while it sticks (S-23, #314);
    * 0 everywhere else. Set at runtime by OperatorBar. */
   --ht-operator-bar-height: 0px;
+  /* The admin sidebar's width from 1280 px (C-31, #317). */
+  --ht-admin-sidebar-width: 15rem;
   --ht-radius-pill: 999px;
   /* Buttons, chips and catalog tiles. */
   --ht-radius-tile: var(--ht-radius-card);

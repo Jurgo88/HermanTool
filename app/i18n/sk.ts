@@ -569,6 +569,11 @@ export const sk = {
     menuToggleLabelAnonymous: 'Nastavenia a odhlásenie',
     signedInCaption: 'Prihlásený',
     menuOperationsHeading: 'Prevádzka',
+    // #317 (C-31): the admin sidebar from 1280 px.
+    sidebar: {
+      label: 'Správa – navigácia',
+      groups: { operations: 'Prevádzka', offer: 'Ponuka', overview: 'Prehľady', system: 'Systém' },
+    },
     // #318 (C-30): the admin quick search.
     search: {
       action: 'Hľadať',
