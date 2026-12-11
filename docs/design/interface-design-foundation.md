@@ -304,6 +304,7 @@ Twenty components. Filenames use domain vocabulary (`UI-D-02`); none is generic 
 | `C-29` | `SidePanel` | a large centered editor dialog over the list on a wide screen, full screen on a phone, for editing one thing without losing list context (`S-19`); native `<dialog>` like `C-04` |
 | `C-28` | `DraftSummaryList` | the tools of a reservation draft as a short list: catalog photo when there is one, name, days, units; an Accessory under its principal (`D-57`); used by `S-04` and `S-05` |
 | `C-26` | `QuantityStepper` | a whole number with − / + buttons at the hit target and a typeable field, clamped to min and max; each button has its own accessible name |
+| `C-30` | `AdminSearch` + `AdminSearchTrigger` | admin quick search (#318): one dialog in the admin layout, opened by the bar's (or sidebar's) „Hľadať“ or Ctrl/⌘+K; ARIA combobox + listbox; groups Rezervácie (Customer name, e-mail, phone, group number → `S-30`), Kusy (AssetTag code → `S-13`), Náradie (AssetType name → `S-19` editor via `?edit=`); server-side and Tenant-scoped (`FR-33`), an erased Customer is not found (`D-69`); nothing typed is stored |
 
 ---
 
@@ -419,7 +420,7 @@ Erasure job's last successful run is the headline, per `NFR-14`'s argument, with
 Set / change own PIN. Route exists, surface does not, and `S-10`–`S-12` are unusable without it.
 
 **`S-23` App shell** — layout · `UIF-05`, `NFR-09`, `FR-34`
-`C-20`: signed-in Operator visible (attribution is only meaningful if the Operator can see who they are), navigation between admin surfaces, explicit counter entry, logout. Session expiry surfaces as a clear re-authentication prompt, not a redirect mid-task (#313). The admin's home is `S-31` at `/admin`; the counter (`S-08`) stays the post-login destination (D-79). Links in order of use, low-frequency surfaces behind the Operator's name, counts where work waits (#312, #315).
+`C-20`: signed-in Operator visible (attribution is only meaningful if the Operator can see who they are), navigation between admin surfaces, explicit counter entry, logout. Session expiry surfaces as a clear re-authentication prompt, not a redirect mid-task (#313). The admin's home is `S-31` at `/admin`; the counter (`S-08`) stays the post-login destination (D-79). Links in order of use, low-frequency surfaces behind the Operator's name, counts where work waits (#312, #315). A quick search (`C-30`, #318) sits beside the counter entry.
 
 **`S-24` Not found / error boundary** — `NFR-11`, `D-20`
 One screen, Slovak, no stack traces, a route home per surface.

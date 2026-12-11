@@ -218,6 +218,10 @@ const showDiscardConfirm = ref(false)
 function closePanel() {
   panel.value = null
   editingId.value = null
+  // #318: an editor opened from the quick search leaves no ?edit behind.
+  if (route.query.edit !== undefined) {
+    void router.replace({ query: { ...route.query, edit: undefined } })
+  }
   editorDirty.value = false
   showDiscardConfirm.value = false
   form.name = ''
@@ -468,6 +472,15 @@ async function savePrices() {
 }
 
 await Promise.all([load(), loadEditorOptions()])
+
+// #318 (C-30): the quick search opens an AssetType straight in the editor.
+function openFromQuery() {
+  const id = Number(route.query.edit)
+  const found = Number.isInteger(id) ? assetTypes.value.find((a) => a.id === id) : undefined
+  if (found && editingId.value !== found.id) startEdit(found)
+}
+openFromQuery()
+watch(() => route.query.edit, openFromQuery)
 </script>
 
 <template>
