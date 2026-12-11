@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -355,6 +355,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-75** | **The Customer picks a requested time for Delivery and for Collection: 08:00–17:00 in 30-minute steps, the same list for both legs. The Operator confirms it by phone and may agree another. The half-day (`time_window`) is derived from the time and kept for older legs.** | P4 §16.11 | accepted — owner decision 6 Dec 2026; closes D-74's open delivery time; built (#282) |
 | **D-78** | **Catalog images are uploaded by the Operator to a dedicated R2 bucket, several per AssetType (position 0 is primary), and served same-origin. The 44 shipped files migrate into it once.** | P4 §16.14 | accepted — owner decision 7 Dec 2026; supersedes D-56 |
 | **D-79** | **`S-31` Dnes: a read-only overview of the Tenant's day (and a short look at tomorrow) at `/admin` is the admin's home; it composes existing views and links to where the work is done. Post-login stays the counter.** | P4 §16.15 | accepted — owner decision 11 Dec 2026; amends D-63 (brand link) |
+| **D-80** | **The Operator's phone call confirming a Delivery/Collection time is recorded, append-only, no PIN; a different time agreed on the call becomes the leg's time while the Customer's request stays as asked; legs today and tomorrow without a call are counted.** | P4 §16.16 | accepted — owner decision 11 Dec 2026; completes D-75 |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -1103,6 +1104,33 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 **Consequences:** one route, one composing endpoint, one page.
 
 **Left open:** none blocking. Cancelling a NoShow waits on OQ #1, as everywhere else.
+
+## 16.16 The phone call that confirms a delivery time (11 December 2026)
+
+### D-80 — Phone confirmation of a Delivery or Collection time (completes D-75)
+
+**Decided by the owner on 11 December 2026** (#321).
+
+**Context:** D-75 makes the Customer's time a request "confirmed by phone", but nothing recorded the call. `S-29` could not show which legs still needed one, the bar's counts (#315) could not count them, and a time changed on the call lived only in the Operator's head — while the reminder e-mails (D-68) kept repeating the original request.
+
+**Considered:** (a) a flag on the Delivery; (b) overwrite `requested_time` with the agreed time; (c) an append-only confirmation record, the latest in force.
+
+**Trade-offs:**
+- (a) loses who called and when, and cannot carry a changed time.
+- (b) loses what the Customer asked for, and P1/D-10 prefer an added fact over a rewritten one.
+- (c) one table and a lateral join; history is kept and re-confirming is natural.
+
+**Decision: (c).**
+- **Record:** `delivery_phone_confirmations` (Tenant, Delivery, Operator, `confirmed_at`, `agreed_time`), append-only. Every call is a row; the latest is in force. `agreed_time` is null when the requested time stands.
+- **The leg's time (owner):** the time agreed on the call, else the requested one (`effectiveDeliveryTime`). `deliveries.requested_time` stays the Customer's request as asked; `S-29` shows both when they differ. The schedule, `S-31` and the reminder e-mails use the agreed time.
+- **No PIN (owner):** not money, not evidence. The server attributes the call to the signed-in Operator (FR-34, D-16). An agreed time must be one `DELIVERY_TIMES` offers (`DeliveryTimeNotOfferedError`).
+- **What is counted (owner):** legs of confirmed groups dated **today or tomorrow** with no call (#315's Dovoz count; `S-31` marks them "nepotvrdené telefonicky"). Groups still waiting on the Customer are not counted.
+- **Ordering:** `S-29` lists legs by the time they happen at; a leg recorded before D-75 sits at its half-day's start.
+- **Data (D-30, expand):** the new table only, RLS on, no policies; a shape check like `requested_time`'s. No personal data — D-69's erasure is unaffected.
+
+**Consequences:** one table, one route (`POST /api/admin/delivery/:id/phone-confirmation`), a few lines on `S-29` and `S-31`.
+
+**Left open:** none.
 
 ## Appendix — Open Questions
 
