@@ -39,18 +39,28 @@ export const ERASURE_STALE_THRESHOLD_HOURS = 26
 
 // Unconfirmed groups wait on the Customer, not the Operator: not counted.
 // A fee of 0 is included in the service and needs no attestation (S-29).
-export function countDeliveryWork(
-  legs: Pick<ScheduledLeg, 'day' | 'confirmed' | 'outsideZone' | 'fee' | 'feeAttested'>[],
-  today: string,
-): AdminAttention['delivery'] {
-  let unpriced = 0
-  let feeToAttest = 0
-  for (const leg of legs) {
-    if (!leg.confirmed || !leg.outsideZone) continue
-    if (leg.fee === null) unpriced++
-    else if (leg.day === today && leg.fee.amount > 0 && !leg.feeAttested) feeToAttest++
+type LegFacts = Pick<ScheduledLeg, 'day' | 'confirmed' | 'outsideZone' | 'fee' | 'feeAttested'>
+
+export function legNeedsPrice(leg: LegFacts): boolean {
+  return leg.confirmed && leg.outsideZone && leg.fee === null
+}
+
+export function legFeeToAttest(leg: LegFacts, today: string): boolean {
+  return (
+    leg.confirmed &&
+    leg.outsideZone &&
+    leg.fee !== null &&
+    leg.day === today &&
+    leg.fee.amount > 0 &&
+    !leg.feeAttested
+  )
+}
+
+export function countDeliveryWork(legs: LegFacts[], today: string): AdminAttention['delivery'] {
+  return {
+    unpriced: legs.filter(legNeedsPrice).length,
+    feeToAttest: legs.filter((leg) => legFeeToAttest(leg, today)).length,
   }
-  return { unpriced, feeToAttest }
 }
 
 export function isErasureStale(statuses: JobRunStatus[], now: Date): boolean {
@@ -59,10 +69,25 @@ export function isErasureStale(statuses: JobRunStatus[], now: Date): boolean {
   return wholeMinutesBetween(lastSuccess.startedAt, now) > ERASURE_STALE_THRESHOLD_HOURS * 60
 }
 
+export interface JobAlerts {
+  // Jobs whose last run failed (S-21 explains each).
+  failingJobs: JobRunStatus['jobName'][]
+  // The backup records itself only once it has run: never run = cannot start.
+  backupNeverRan: boolean
+  erasureStale: boolean
+}
+
+export function jobAlerts(statuses: JobRunStatus[], now: Date): JobAlerts {
+  return {
+    failingJobs: statuses.filter((s) => s.latestRun?.outcome === 'failure').map((s) => s.jobName),
+    backupNeverRan: statuses.some((s) => s.jobName === 'database_backup' && !s.latestRun),
+    erasureStale: isErasureStale(statuses, now),
+  }
+}
+
 // Mirrors S-21's problem count: a failing job, or a backup that has never
 // run (its workflow cannot start at all), plus a stale erasure.
 export function systemNeedsAttention(statuses: JobRunStatus[], now: Date): boolean {
-  const failing = statuses.some((s) => s.latestRun?.outcome === 'failure')
-  const backupNeverRan = statuses.some((s) => s.jobName === 'database_backup' && !s.latestRun)
-  return failing || backupNeverRan || isErasureStale(statuses, now)
+  const alerts = jobAlerts(statuses, now)
+  return alerts.failingJobs.length > 0 || alerts.backupNeverRan || alerts.erasureStale
 }
