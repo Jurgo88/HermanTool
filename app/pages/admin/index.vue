@@ -55,6 +55,8 @@ interface LegView {
   deliveryId: number
   leg: 'delivery' | 'collection'
   requestedTime: string | null
+  effectiveTime: string | null
+  phoneConfirmed: boolean
   timeWindow: 'morning' | 'afternoon'
   address: string
   municipality: string | null
@@ -62,6 +64,7 @@ interface LegView {
   customerPhone: string | null
   needsPrice: boolean
   feeToAttest: boolean
+  needsCall: boolean
 }
 
 interface TodayView {
@@ -125,10 +128,13 @@ const nothingWaitingToday = computed(
   () => !!day.value && day.value.pickups.length === 0 && day.value.returns.length === 0,
 )
 
+// D-80: the time agreed on the phone call, else the Customer's request.
 function legTime(leg: LegView): string {
-  return leg.requestedTime
-    ? sk.adminDelivery.requestedTime.replace('{time}', formatClockTime(leg.requestedTime))
-    : sk.adminDelivery.windows[leg.timeWindow]
+  if (!leg.effectiveTime) return sk.adminDelivery.windows[leg.timeWindow]
+  const time = formatClockTime(leg.effectiveTime)
+  return leg.phoneConfirmed
+    ? sk.adminDelivery.phone.headConfirmed.replace('{time}', time)
+    : sk.adminDelivery.requestedTime.replace('{time}', time)
 }
 
 function legPlace(leg: LegView): string {
@@ -301,6 +307,9 @@ const tomorrowSummary = computed(() =>
                 <template v-if="leg.customerName">{{ leg.customerName }}</template>
                 <DerivedBadge v-if="leg.needsPrice">{{ sk.adminToday.needsPrice }}</DerivedBadge>
                 <DerivedBadge v-if="leg.feeToAttest">{{ sk.adminToday.feeToAttest }}</DerivedBadge>
+                <DerivedBadge v-if="leg.needsCall" tone="noshow">{{
+                  sk.adminToday.needsCall
+                }}</DerivedBadge>
               </p>
             </div>
             <div class="today__row-actions">
@@ -348,9 +357,12 @@ const tomorrowSummary = computed(() =>
               <p class="today__row-title">
                 {{ sk.adminDelivery.legs[leg.leg] }} {{ legTime(leg) }} — {{ legPlace(leg) }}
               </p>
-              <p v-if="leg.customerName || leg.needsPrice" class="today__row-meta">
+              <p v-if="leg.customerName || leg.needsPrice || leg.needsCall" class="today__row-meta">
                 <template v-if="leg.customerName">{{ leg.customerName }}</template>
                 <DerivedBadge v-if="leg.needsPrice">{{ sk.adminToday.needsPrice }}</DerivedBadge>
+                <DerivedBadge v-if="leg.needsCall" tone="noshow">{{
+                  sk.adminToday.needsCall
+                }}</DerivedBadge>
               </p>
             </div>
           </li>

@@ -8,6 +8,7 @@ import {
 import type { JobName, JobRun, JobRunStatus } from '../../../server/utils/job-run-ledger'
 
 const TODAY = '2026-03-10'
+const DAYS = { today: TODAY, tomorrow: '2026-03-11' }
 const tenantId = '11111111-1111-1111-1111-111111111111' as TenantId
 const NOW = new Date('2026-03-10T12:00:00Z')
 
@@ -18,23 +19,34 @@ const leg = (overrides: Partial<Leg>): Leg => ({
   outsideZone: true,
   fee: { amount: 1500, currency: 'EUR' },
   feeAttested: false,
+  phoneConfirmation: { agreedTime: null, confirmedAt: NOW },
   ...overrides,
 })
 
 describe('countDeliveryWork (#315, S-29)', () => {
+  it('counts a leg today or tomorrow nobody has confirmed by phone yet (D-80)', () => {
+    const legs = [
+      leg({ day: TODAY, phoneConfirmation: null }),
+      leg({ day: '2026-03-11', phoneConfirmation: null, outsideZone: false }),
+      leg({ day: '2026-03-12', phoneConfirmation: null }),
+      leg({ day: TODAY }),
+    ]
+    expect(countDeliveryWork(legs, DAYS).toCall).toBe(2)
+  })
+
   it('counts an outside-zone leg with no price yet, on any day ahead', () => {
-    expect(countDeliveryWork([leg({ day: '2026-03-20', fee: null })], TODAY)).toEqual({
+    expect(countDeliveryWork([leg({ day: '2026-03-20', fee: null })], DAYS)).toMatchObject({
       unpriced: 1,
       feeToAttest: 0,
     })
   })
 
   it("counts today's priced outside-zone leg whose driver's fee is not attested", () => {
-    expect(countDeliveryWork([leg({})], TODAY)).toEqual({ unpriced: 0, feeToAttest: 1 })
+    expect(countDeliveryWork([leg({})], DAYS)).toMatchObject({ unpriced: 0, feeToAttest: 1 })
   })
 
   it('does not count a fee to attest before its day', () => {
-    expect(countDeliveryWork([leg({ day: '2026-03-11' })], TODAY).feeToAttest).toBe(0)
+    expect(countDeliveryWork([leg({ day: '2026-03-11' })], DAYS).feeToAttest).toBe(0)
   })
 
   it('does not count an attested fee, a fee included in the service, or an in-zone leg', () => {
@@ -43,14 +55,13 @@ describe('countDeliveryWork (#315, S-29)', () => {
       leg({ fee: { amount: 0, currency: 'EUR' } }),
       leg({ outsideZone: false, fee: null }),
     ]
-    expect(countDeliveryWork(legs, TODAY)).toEqual({ unpriced: 0, feeToAttest: 0 })
+    expect(countDeliveryWork(legs, DAYS)).toMatchObject({ unpriced: 0, feeToAttest: 0 })
   })
 
   it('does not count an unconfirmed group — it waits on the Customer, not the Operator', () => {
-    expect(countDeliveryWork([leg({ confirmed: false, fee: null })], TODAY)).toEqual({
-      unpriced: 0,
-      feeToAttest: 0,
-    })
+    expect(
+      countDeliveryWork([leg({ confirmed: false, fee: null, phoneConfirmation: null })], DAYS),
+    ).toEqual({ unpriced: 0, feeToAttest: 0, toCall: 0 })
   })
 })
 

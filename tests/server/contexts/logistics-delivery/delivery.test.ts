@@ -7,7 +7,10 @@ import {
   DELIVERY_TIMES,
   assertDeliveryTimesChosen,
   attestDeliveryFeePayment,
+  confirmDeliveryByPhone,
   currentDeliveryFeePayment,
+  currentPhoneConfirmation,
+  effectiveDeliveryTime,
   inZoneFeeTotal,
   isDeliveryOffered,
   priceDeliveryService,
@@ -34,6 +37,7 @@ import {
   type Delivery,
   type DeliveryDistanceGateway,
   type DeliveryFeePayment,
+  type DeliveryPhoneConfirmation,
   type DeliveryRequest,
   type DeliverySettings,
   type DeliveryZoneMunicipality,
@@ -73,6 +77,7 @@ function fakeRepo(): LogisticsDeliveryRepository {
   const zone: DeliveryZoneMunicipality[] = []
   const deliveries: Delivery[] = []
   const payments: DeliveryFeePayment[] = []
+  const phoneConfirmations: DeliveryPhoneConfirmation[] = []
   const self: LogisticsDeliveryRepository = {
     async transaction(fn) {
       return fn(self)
@@ -130,6 +135,16 @@ function fakeRepo(): LogisticsDeliveryRepository {
     },
     async listFeePayments(tenantId, deliveryId) {
       return payments.filter((p) => p.tenantId === tenantId && p.deliveryId === deliveryId)
+    },
+    async insertPhoneConfirmation(tenantId, p) {
+      const row = { id: phoneConfirmations.length + 1, tenantId, confirmedAt: new Date(), ...p }
+      phoneConfirmations.push(row)
+      return row
+    },
+    async listPhoneConfirmations(tenantId, deliveryId) {
+      return phoneConfirmations.filter(
+        (c) => c.tenantId === tenantId && c.deliveryId === deliveryId,
+      )
     },
   }
   return self
@@ -575,5 +590,86 @@ describe('correcting the driver fee attestation (#237, P1, D-10, FR-33)', () => 
 describe('currentDeliveryFeePayment', () => {
   it('is null with no attestation', () => {
     expect(currentDeliveryFeePayment([])).toBeNull()
+  })
+})
+
+describe('confirmDeliveryByPhone (D-80, D-75, #321)', () => {
+  async function recordedLeg() {
+    const { quoted } = await quoteDeliveryRequests({ settings, requests: service(), gateway })
+    const [delivery] = await recordDeliveries(repo, {
+      tenantId: tenantA,
+      reservationGroupId: 9,
+      quoted,
+    })
+    return delivery!
+  }
+
+  it('records the call, attributed to the Operator, keeping the requested time as asked', async () => {
+    const leg = await recordedLeg()
+    const confirmation = await confirmDeliveryByPhone(repo, {
+      tenantId: tenantA,
+      deliveryId: leg.id,
+      operatorId,
+      agreedTime: '10:30',
+    })
+
+    expect(confirmation).toMatchObject({ deliveryId: leg.id, operatorId, agreedTime: '10:30' })
+    expect((await repo.getDelivery(tenantA, leg.id))!.requestedTime).toBe(leg.requestedTime)
+  })
+
+  it('refuses an agreed time the service does not offer', async () => {
+    const leg = await recordedLeg()
+    await expect(
+      confirmDeliveryByPhone(repo, {
+        tenantId: tenantA,
+        deliveryId: leg.id,
+        operatorId,
+        agreedTime: '07:00',
+      }),
+    ).rejects.toThrow(DeliveryTimeNotOfferedError)
+    await expect(
+      confirmDeliveryByPhone(repo, {
+        tenantId: tenantA,
+        deliveryId: leg.id,
+        operatorId,
+        agreedTime: '10:15',
+      }),
+    ).rejects.toThrow(DeliveryTimeNotOfferedError)
+  })
+
+  it("refuses another Tenant's leg (FR-33)", async () => {
+    const leg = await recordedLeg()
+    await expect(
+      confirmDeliveryByPhone(repo, {
+        tenantId: tenantB,
+        deliveryId: leg.id,
+        operatorId,
+        agreedTime: null,
+      }),
+    ).rejects.toThrow(DeliveryNotFoundError)
+    expect(await repo.listPhoneConfirmations(tenantA, leg.id)).toHaveLength(0)
+  })
+
+  it('keeps the latest call in force; the time is agreed, else requested', async () => {
+    const leg = await recordedLeg()
+    await confirmDeliveryByPhone(repo, {
+      tenantId: tenantA,
+      deliveryId: leg.id,
+      operatorId,
+      agreedTime: '11:00',
+    })
+    await confirmDeliveryByPhone(repo, {
+      tenantId: tenantA,
+      deliveryId: leg.id,
+      operatorId,
+      agreedTime: null,
+    })
+
+    const current = currentPhoneConfirmation(await repo.listPhoneConfirmations(tenantA, leg.id))
+    expect(current!.agreedTime).toBeNull()
+    expect(effectiveDeliveryTime('09:30', current)).toBe('09:30')
+    expect(effectiveDeliveryTime('09:30', { agreedTime: '11:00' })).toBe('11:00')
+    expect(effectiveDeliveryTime('09:30', null)).toBe('09:30')
+    expect(currentPhoneConfirmation([])).toBeNull()
   })
 })

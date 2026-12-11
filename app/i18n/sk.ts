@@ -1493,6 +1493,20 @@ export const sk = {
     windows: { morning: 'dopoludnia', afternoon: 'popoludní' },
     // D-75: the Customer's requested time, to confirm by phone.
     requestedTime: 'o {time} (požadovaný)',
+    // D-80 (#321): the phone call that confirms the time (D-75).
+    phone: {
+      notYet: 'Čas zatiaľ nie je potvrdený telefonicky.',
+      timeLabel: 'Dohodnutý čas',
+      asRequested: 'Ako žiadal zákazník',
+      asRequestedAt: 'Ako žiadal zákazník ({time})',
+      confirmAction: 'Potvrdené telefonicky',
+      changeAction: 'Zmeniť dohodnutý čas',
+      confirmed: 'Čas potvrdený telefonicky {when}.',
+      agreed: 'Telefonicky dohodnuté o {time} ({when}).',
+      originalRequest: 'Zákazník pôvodne žiadal {time}.',
+      headConfirmed: 'o {time} (potvrdené telefonicky)',
+      headAgreed: 'o {time} (dohodnuté telefonicky)',
+    },
     // #285: the group is still Pending.
     pendingChip: 'čaká na potvrdenie',
     pendingNote:
@@ -1680,6 +1694,7 @@ export const sk = {
     deliveriesHeading: 'Dovoz a odvoz dnes',
     needsPrice: 'bez ceny',
     feeToAttest: 'platba vodičovi nepotvrdená',
+    needsCall: 'nepotvrdené telefonicky',
     toDeliveryAction: 'Otvoriť dovoz',
     tomorrowHeading: 'Zajtra, {day}',
     tomorrowSummary: 'výdaje: {pickups} · dovoz a odvoz: {legs}',

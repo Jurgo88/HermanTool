@@ -21,6 +21,9 @@ export interface AdminAttention {
     unpriced: number
     // Outside-zone legs today whose driver's fee is not attested yet.
     feeToAttest: number
+    // D-80 (#321): legs today or tomorrow whose time nobody has confirmed
+    // with the Customer by phone yet (D-75).
+    toCall: number
   }
   // S-21: some job's last run failed, the backup has never run, or the
   // identity-evidence erasure is stale.
@@ -39,7 +42,10 @@ export const ERASURE_STALE_THRESHOLD_HOURS = 26
 
 // Unconfirmed groups wait on the Customer, not the Operator: not counted.
 // A fee of 0 is included in the service and needs no attestation (S-29).
-type LegFacts = Pick<ScheduledLeg, 'day' | 'confirmed' | 'outsideZone' | 'fee' | 'feeAttested'>
+type LegFacts = Pick<
+  ScheduledLeg,
+  'day' | 'confirmed' | 'outsideZone' | 'fee' | 'feeAttested' | 'phoneConfirmation'
+>
 
 export function legNeedsPrice(leg: LegFacts): boolean {
   return leg.confirmed && leg.outsideZone && leg.fee === null
@@ -56,10 +62,24 @@ export function legFeeToAttest(leg: LegFacts, today: string): boolean {
   )
 }
 
-export function countDeliveryWork(legs: LegFacts[], today: string): AdminAttention['delivery'] {
+// D-80 (owner, 11 Dec 2026): the call is due for today's and tomorrow's
+// legs — the day before is when the Operator rings round.
+export function legNeedsCall(leg: LegFacts, days: { today: string; tomorrow: string }): boolean {
+  return (
+    leg.confirmed &&
+    leg.phoneConfirmation === null &&
+    (leg.day === days.today || leg.day === days.tomorrow)
+  )
+}
+
+export function countDeliveryWork(
+  legs: LegFacts[],
+  days: { today: string; tomorrow: string },
+): AdminAttention['delivery'] {
   return {
     unpriced: legs.filter(legNeedsPrice).length,
-    feeToAttest: legs.filter((leg) => legFeeToAttest(leg, today)).length,
+    feeToAttest: legs.filter((leg) => legFeeToAttest(leg, days.today)).length,
+    toCall: legs.filter((leg) => legNeedsCall(leg, days)).length,
   }
 }
 

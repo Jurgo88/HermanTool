@@ -7,7 +7,11 @@
 import type { MonetaryAmount, TenantId } from '../contexts/_shared'
 import { createMonetaryAmount } from '../contexts/_shared'
 import type { CatalogRepository } from '../contexts/catalog'
-import type { LogisticsDeliveryRepository } from '../contexts/logistics-delivery'
+import {
+  currentPhoneConfirmation,
+  effectiveDeliveryTime,
+  type LogisticsDeliveryRepository,
+} from '../contexts/logistics-delivery'
 import { UNNAMED_ASSET_TYPE, type ConfirmationLine } from '../contexts/notification'
 
 // D-66: a group's Delivery / Collection legs in the shape Notification
@@ -23,10 +27,17 @@ export async function deliveryLinesForEmail(
     logisticsRepo.listZone(tenantId),
   ])
   const names = new Map(zone.map((m) => [m.id, m.name]))
-  return deliveries.map((d) => ({
+  // D-80 (#321): a time agreed on the phone call replaces the request in
+  // every later e-mail (the reminders); the request itself stays stored.
+  const confirmations = await Promise.all(
+    deliveries.map(async (d) =>
+      currentPhoneConfirmation(await logisticsRepo.listPhoneConfirmations(tenantId, d.id)),
+    ),
+  )
+  return deliveries.map((d, i) => ({
     leg: d.leg,
     timeWindow: d.timeWindow,
-    requestedTime: d.requestedTime,
+    requestedTime: effectiveDeliveryTime(d.requestedTime, confirmations[i] ?? null),
     place:
       d.municipalityId !== null && names.has(d.municipalityId)
         ? `${d.address}, ${names.get(d.municipalityId)}`

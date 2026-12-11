@@ -69,7 +69,7 @@ const initials = computed(() =>
 // browser after the page is up, and a failed fetch simply shows nothing.
 interface AdminAttention {
   counter: { pickups: number; returns: number; overdue: number }
-  delivery: { unpriced: number; feeToAttest: number }
+  delivery: { unpriced: number; feeToAttest: number; toCall: number }
   systemNeedsAttention: boolean
 }
 
@@ -93,7 +93,11 @@ const counterToday = computed(() =>
 )
 const counterOverdue = computed(() => attention.value?.counter.overdue ?? 0)
 const deliveryWaiting = computed(() =>
-  attention.value ? attention.value.delivery.unpriced + attention.value.delivery.feeToAttest : 0,
+  attention.value
+    ? attention.value.delivery.unpriced +
+      attention.value.delivery.feeToAttest +
+      attention.value.delivery.toCall
+    : 0,
 )
 const systemProblem = computed(() => attention.value?.systemNeedsAttention === true)
 

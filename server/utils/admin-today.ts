@@ -4,7 +4,7 @@
 // the Delivery schedule (D-74, D-75) and the job-run ledger (D-41). This
 // module only shapes what the endpoint gathered; it decides nothing new.
 import type { RentalPeriod } from '../contexts/availability-reservation'
-import { legFeeToAttest, legNeedsPrice, type JobAlerts } from './admin-attention'
+import { legFeeToAttest, legNeedsCall, legNeedsPrice, type JobAlerts } from './admin-attention'
 import type { ScheduledLeg } from './delivery-schedule'
 import type { TodaysPickup, TodaysReturn } from './operator-counter-views'
 import type { NoShowEntry, OverdueEntry } from './overdue-noshow-views'
@@ -42,6 +42,9 @@ export interface LegView {
   leg: ScheduledLeg['leg']
   day: string
   requestedTime: string | null
+  // D-80: the time agreed on the phone call, else the requested one.
+  effectiveTime: string | null
+  phoneConfirmed: boolean
   timeWindow: ScheduledLeg['timeWindow']
   address: string
   municipality: string | null
@@ -50,6 +53,7 @@ export interface LegView {
   // #315's rules, so S-31 and the bar's count agree.
   needsPrice: boolean
   feeToAttest: boolean
+  needsCall: boolean
 }
 
 export interface AdminToday {
@@ -109,6 +113,8 @@ export function buildAdminToday(input: AdminTodayInput): AdminToday {
     leg: leg.leg,
     day: leg.day,
     requestedTime: leg.requestedTime,
+    effectiveTime: leg.effectiveTime,
+    phoneConfirmed: leg.phoneConfirmation !== null,
     timeWindow: leg.timeWindow,
     address: leg.address,
     municipality: leg.municipality,
@@ -116,6 +122,7 @@ export function buildAdminToday(input: AdminTodayInput): AdminToday {
     customerPhone: leg.customerPhone,
     needsPrice: legNeedsPrice(leg),
     feeToAttest: legFeeToAttest(leg, today),
+    needsCall: legNeedsCall(leg, { today, tomorrow }),
   })
 
   return {

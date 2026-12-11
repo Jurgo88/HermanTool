@@ -42,7 +42,7 @@ export default defineEventHandler(async (event): Promise<AdminAttention> => {
     return {
       today,
       counter: { ...counterWork, overdue },
-      delivery: countDeliveryWork(legs, today),
+      delivery: countDeliveryWork(legs, { today, tomorrow: addRentalDays(today, 1) }),
       systemNeedsAttention: systemNeedsAttention(statuses, now),
     }
   } finally {

@@ -62,6 +62,10 @@ NORMATIVE. Read it before implementing anything non-trivial.
   Dnes at `/admin`, read-only, composes existing views (today, Overdue,
   NoShow, Deliveries, job runs, tomorrow) via `GET /api/admin/today`;
   post-login stays the counter
+- Part 4 §16.16 — phone confirmation of a delivery time (D-80, completes
+  D-75): append-only `delivery_phone_confirmations`, no PIN, latest in force;
+  an agreed time becomes the leg's time (`effectiveDeliveryTime`), the
+  request stays; legs today/tomorrow without a call are counted
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)
