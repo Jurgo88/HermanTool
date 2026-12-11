@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -354,6 +354,9 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-77** | **The late return of an hourly Reservation: past the 10-minute tolerance, every started hour after the reserved end at the hourly rate, at most the day rate per started late day. The server computes it; the Operator attests it like an OnSitePayment; it is never taken from the deposit; Settlement is refused until it is attested. A settled hourly Asset rejoins the pool the same day.** | P4 §16.13 | accepted — owner decision 7 Dec 2026; built (#289) |
 | **D-75** | **The Customer picks a requested time for Delivery and for Collection: 08:00–17:00 in 30-minute steps, the same list for both legs. The Operator confirms it by phone and may agree another. The half-day (`time_window`) is derived from the time and kept for older legs.** | P4 §16.11 | accepted — owner decision 6 Dec 2026; closes D-74's open delivery time; built (#282) |
 | **D-78** | **Catalog images are uploaded by the Operator to a dedicated R2 bucket, several per AssetType (position 0 is primary), and served same-origin. The 44 shipped files migrate into it once.** | P4 §16.14 | accepted — owner decision 7 Dec 2026; supersedes D-56 |
+| **D-79** | **`S-31` Dnes: a read-only overview of the Tenant's day (and a short look at tomorrow) at `/admin` is the admin's home; it composes existing views and links to where the work is done. Post-login stays the counter.** | P4 §16.15 | accepted — owner decision 11 Dec 2026; amends D-63 (brand link) |
+| **D-80** | **The Operator's phone call confirming a Delivery/Collection time is recorded, append-only, no PIN; a different time agreed on the call becomes the leg's time while the Customer's request stays as asked; legs today and tomorrow without a call are counted.** | P4 §16.16 | accepted — owner decision 11 Dec 2026; completes D-75 |
+| **D-81** | **Returning an Asset to the pool (D-09) is PIN-confirmed and attributed to the PIN's Operator; FR-36's list of PIN-gated attestations gains it.** | P4 §16.17 | accepted — owner decision 11 Dec 2026; extends FR-36 / D-48 |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -1073,6 +1076,78 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 **Consequences:** one more bucket, a handful of routes and one sweep to operate. Images become per-Tenant content, which a second Tenant needs anyway.
 
 **Left open:** OQ #30, the right to publish manufacturer product photographs, is unchanged by this decision.
+
+## 16.15 The admin opens on the day (11 December 2026)
+
+### D-79 — `S-31` Dnes: a read-only day overview is the admin's home (amends D-63)
+
+**Decided by the owner on 11 December 2026** (#316), after the admin UX audit (#312–#315).
+
+**Context:** the admin shell (`S-23`) had no home. `/admin` answered 404, the error page sent the Operator to the catalog, and the brand link landed on `S-25` Štatistiky (D-63) — a monthly report for the owner, not the day's work. What needs doing today was spread over `S-08` (counter worklist), the Overdue and NoShow views and `S-29` (Deliveries); the attention counts on the bar (#315) say only *that* work is waiting, not *what*.
+
+**Considered:** (a) keep `S-25` as the landing and add a row of "today" tiles to it; (b) send the admin to `S-08`; (c) a dedicated read-only overview at `/admin`.
+
+**Trade-offs:**
+- (a) mixes a monthly report with a daily worklist; `S-25`'s figures are period-based and its tiles would need a second, day-based vocabulary.
+- (b) `S-08` is the dark, single-task counter surface (P3, NFR-02) and must never grow into a dashboard (interface-design-foundation §2). It is right for acting, wrong for overseeing.
+- (c) one more screen, but it composes existing server views only — nothing new is stored or derived.
+
+**Decision: (c).**
+- **Route and role:** `S-31` at `/admin` (index). The admin brand link and `error.vue`'s admin home point here. `S-25` stays in the bar; D-63 is amended only where `S-25` said "the admin brand link lands here".
+- **Post-login and the installed app are unchanged (owner):** `OPERATOR_HOME` stays `/admin/counter` (`S-18`, NFR-12) — the counter phone opens on the counter.
+- **Read-only:** nothing on `S-31` changes state. Every row links to the surface where the work is done (`S-08`, the Overdue and NoShow views, `S-13`, `S-29`, `S-21`). No PIN, no attestation, nothing to confirm.
+- **Composition, not a new model:** one Tenant-scoped endpoint `GET /api/admin/today` (FR-33) composes the existing views — today's pickups and returns (FR-42), Overdue and NoShow (FR-28, D-17, D-77), the Delivery schedule (D-74, D-75), the job-run statuses (D-41) — with the same functions as the screens it links to and as the bar's counts (#315), so the three cannot disagree.
+- **Tomorrow (owner):** tomorrow's pickups and legs, collapsed at the end, so tools can be prepared the day before. Same functions, the Tenant's next RentalDay.
+- **Not shown (owner):** Pending Reservations still waiting for the Customer's confirmation — they wait on the Customer, not the Operator (as in #315).
+- **Derived stays derived (P1, FR-28):** Overdue and NoShow are computed per request and rendered with `C-08`.
+- **The day is the server's (D-51):** the page shows the days the lists were built for, as the server sent them, and computes no date.
+
+**Consequences:** one route, one composing endpoint, one page.
+
+**Left open:** none blocking. Cancelling a NoShow waits on OQ #1, as everywhere else.
+
+## 16.16 The phone call that confirms a delivery time (11 December 2026)
+
+### D-80 — Phone confirmation of a Delivery or Collection time (completes D-75)
+
+**Decided by the owner on 11 December 2026** (#321).
+
+**Context:** D-75 makes the Customer's time a request "confirmed by phone", but nothing recorded the call. `S-29` could not show which legs still needed one, the bar's counts (#315) could not count them, and a time changed on the call lived only in the Operator's head — while the reminder e-mails (D-68) kept repeating the original request.
+
+**Considered:** (a) a flag on the Delivery; (b) overwrite `requested_time` with the agreed time; (c) an append-only confirmation record, the latest in force.
+
+**Trade-offs:**
+- (a) loses who called and when, and cannot carry a changed time.
+- (b) loses what the Customer asked for, and P1/D-10 prefer an added fact over a rewritten one.
+- (c) one table and a lateral join; history is kept and re-confirming is natural.
+
+**Decision: (c).**
+- **Record:** `delivery_phone_confirmations` (Tenant, Delivery, Operator, `confirmed_at`, `agreed_time`), append-only. Every call is a row; the latest is in force. `agreed_time` is null when the requested time stands.
+- **The leg's time (owner):** the time agreed on the call, else the requested one (`effectiveDeliveryTime`). `deliveries.requested_time` stays the Customer's request as asked; `S-29` shows both when they differ. The schedule, `S-31` and the reminder e-mails use the agreed time.
+- **No PIN (owner):** not money, not evidence. The server attributes the call to the signed-in Operator (FR-34, D-16). An agreed time must be one `DELIVERY_TIMES` offers (`DeliveryTimeNotOfferedError`).
+- **What is counted (owner):** legs of confirmed groups dated **today or tomorrow** with no call (#315's Dovoz count; `S-31` marks them "nepotvrdené telefonicky"). Groups still waiting on the Customer are not counted.
+- **Ordering:** `S-29` lists legs by the time they happen at; a leg recorded before D-75 sits at its half-day's start.
+- **Data (D-30, expand):** the new table only, RLS on, no policies; a shape check like `requested_time`'s. No personal data — D-69's erasure is unaffected.
+
+**Consequences:** one table, one route (`POST /api/admin/delivery/:id/phone-confirmation`), a few lines on `S-29` and `S-31`.
+
+**Left open:** none.
+
+## 16.17 PIN for returning an Asset to the pool (11 December 2026)
+
+### D-81 — Return to the pool is PIN-confirmed (extends FR-36, D-48)
+
+**Decided by the owner on 11 December 2026** (#243), revisiting the 18 November 2026 choice to ship "Vrátiť do dostupných" (#236) without a PIN.
+
+**Context:** returning an Asset to the pool moves no money and creates no evidence, so FR-36 did not list it. But the counter phone is shared (F8): without a PIN the Asset history names whoever signed in that morning, not the person who inspected the Asset and put it back on offer — the one fact a later dispute about its condition turns on.
+
+**Decision:**
+- `POST /api/handover/rental-agreements/:id/return-to-pool` requires `pin`; the action is attributed to `verifyOperatorPin`'s Operator, exactly as the LostAsset declaration is (FR-34, D-16). A wrong PIN is `InvalidPinError` (401 with its code, D-50).
+- `S-13` opens `<PinPrompt>` (D-48: at the moment of the action, never remembered) before the call.
+- FR-36's list of PIN-gated attestations — DepositTaken, DepositReturned, ConditionReport, LostAsset declaration — gains the return to the pool. Part 3 is frozen; this entry records the extension.
+- Nothing else changes: the server still refuses before X+1 and before Settlement (D-09, D-77 for hourly Reservations).
+
+**Consequences:** one more PIN prompt on a low-frequency action.
 
 ## Appendix — Open Questions
 

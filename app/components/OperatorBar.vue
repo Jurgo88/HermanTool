@@ -8,8 +8,8 @@
   the layout itself trivial.
 
   Admin: the surfaces used every week sit in the bar, in order of use —
-  daily work first (Reservations, Delivery), set-up next (catalog,
-  registry), the overview last. Low-frequency tenant surfaces (settings,
+  the day (S-31, the admin's home), daily work (Reservations, Delivery),
+  set-up next (catalog, registry), the overview last. Low-frequency tenant surfaces (settings,
   system status) and the Operator's own (PIN, logout) live behind the
   Operator's name, so the bar stays one line on a laptop and the name
   is still the visible attribution. The name button is marked active when
@@ -30,61 +30,53 @@ const nuxtApp = useNuxtApp()
 const requestFetch = useRequestFetch()
 const route = useRoute()
 
-const displayName = ref<string | null>(null)
-const loggingOut = ref(false)
+const { displayName, initials } = useOperatorMe()
+const reauth = useOperatorReauth()
+const { loggingOut, logout } = useOperatorLogout()
 
-// Order of use, not order of build (S-23).
-const primaryLinks = [
-  { to: '/admin/reservations', label: sk.operatorBar.reservationsLink },
-  { to: '/admin/delivery', label: sk.operatorBar.deliveryLink },
-  { to: '/admin/catalog', label: sk.operatorBar.catalogLink },
-  { to: '/admin/asset-registry', label: sk.operatorBar.assetRegistryLink },
-  { to: '/admin/statistics', label: sk.operatorBar.statisticsLink },
-]
-const operationsLinks = [
-  { to: '/admin/settings', label: sk.operatorBar.settingsLink },
-  { to: '/admin/status', label: sk.operatorBar.statusLink },
-]
-const menuPaths = [...operationsLinks.map((link) => link.to), '/admin/pin']
+const primaryLinks = ADMIN_PRIMARY_LINKS
+const operationsLinks = ADMIN_OPERATIONS_LINKS
+const menuPaths = [...operationsLinks.map((link) => link.to), ADMIN_PIN_LINK.to]
 
 const menuPathActive = computed(() =>
   menuPaths.some((path) => route.path === path || route.path.startsWith(`${path}/`)),
 )
 
-const initials = computed(() =>
-  (displayName.value ?? '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join(''),
-)
+const {
+  load: loadAdminAttention,
+  counterToday,
+  counterOverdue,
+  systemProblem,
+  linkCount,
+  linkLabel,
+  counterLinkLabel,
+} = useAdminAttention()
+
+function loadAttention(force = false) {
+  if (onCounter.value) return
+  void loadAdminAttention(force)
+}
 
 const menuToggleLabel = computed(() =>
-  displayName.value
-    ? sk.operatorBar.menuToggleLabel.replace('{name}', displayName.value)
-    : sk.operatorBar.menuToggleLabelAnonymous,
+  withCounts(
+    displayName.value
+      ? sk.operatorBar.menuToggleLabel.replace('{name}', displayName.value)
+      : sk.operatorBar.menuToggleLabelAnonymous,
+    [systemProblem.value && sk.operatorBar.attention.systemProblem],
+  ),
 )
 
 async function load() {
   try {
-    const me = await requestFetch<{ displayName: string }>('/api/operators/me')
+    const me = await requestFetch<{ id: string; displayName: string }>('/api/operators/me')
     displayName.value = me.displayName
+    // #313: who this page belongs to, should the sign-in end mid-task.
+    reauth.state.value.operatorId = me.id
   } catch (err: unknown) {
     const statusCode = (err as { statusCode?: number })?.statusCode
     if (statusCode === 401) {
       await nuxtApp.runWithContext(() => navigateTo(loginLocation(useRoute().fullPath)))
     }
-  }
-}
-
-async function logout() {
-  loggingOut.value = true
-  try {
-    await $fetch('/api/auth/logout', { method: 'POST' })
-  } finally {
-    await nuxtApp.runWithContext(() => navigateTo('/login'))
   }
 }
 
@@ -161,29 +153,60 @@ watch(
   () => {
     closeMenu()
     nextTick(revealActiveLink)
+    loadAttention()
   },
 )
+
+function onVisibilityChange() {
+  if (document.visibilityState === 'visible') loadAttention()
+}
+
+// --- Admin: the bar sticks (S-23, #314). Its measured height is published
+// as --ht-operator-bar-height so the page can keep focused and scrolled-to
+// content clear of it (scroll-padding in the admin layout, WCAG 2.4.11).
+const bar = ref<HTMLElement | null>(null)
+let barObserver: ResizeObserver | null = null
+
+function publishBarHeight() {
+  const el = bar.value
+  if (!el) return
+  const sticks = getComputedStyle(el).position === 'sticky'
+  document.documentElement.style.setProperty(
+    '--ht-operator-bar-height',
+    `${sticks ? el.offsetHeight : 0}px`,
+  )
+}
 
 onMounted(() => {
   revealActiveLink()
   window.addEventListener('resize', updateFades, { passive: true })
+  if (!onCounter.value) {
+    loadAttention(true)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+  }
+  if (!onCounter.value && bar.value) {
+    barObserver = new ResizeObserver(publishBarHeight)
+    barObserver.observe(bar.value)
+    window.addEventListener('resize', publishBarHeight, { passive: true })
+  }
 })
 
 onBeforeUnmount(() => {
   stopListening()
   window.removeEventListener('resize', updateFades)
+  window.removeEventListener('resize', publishBarHeight)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  barObserver?.disconnect()
+  document.documentElement.style.removeProperty('--ht-operator-bar-height')
 })
 
 await load()
 </script>
 
 <template>
-  <header class="operator-bar" :class="{ 'operator-bar--counter': onCounter }">
+  <header ref="bar" class="operator-bar" :class="{ 'operator-bar--counter': onCounter }">
     <div class="operator-bar__top">
-      <NuxtLink
-        :to="onCounter ? '/admin/counter' : '/admin/statistics'"
-        class="operator-bar__brand"
-      >
+      <NuxtLink :to="onCounter ? '/admin/counter' : '/admin'" class="operator-bar__brand">
         <span class="operator-bar__wordmark">{{ sk.operatorBar.brandName }}</span>
         <span class="operator-bar__suffix">{{
           onCounter ? sk.operatorBar.counterSuffix : sk.operatorBar.brandSuffix
@@ -208,9 +231,14 @@ await load()
           :key="link.to"
           :to="link.to"
           class="operator-bar__link"
-          active-class="operator-bar__link--active"
+          :active-class="'exact' in link ? '' : 'operator-bar__link--active'"
+          exact-active-class="operator-bar__link--active"
+          :aria-label="linkLabel(link)"
         >
           {{ link.label }}
+          <span v-if="linkCount(link.to) > 0" class="operator-bar__count" aria-hidden="true">{{
+            badgeText(linkCount(link.to))
+          }}</span>
         </NuxtLink>
       </nav>
 
@@ -228,8 +256,21 @@ await load()
       </div>
 
       <div v-else ref="menuRoot" class="operator-bar__identity" @focusout="onMenuFocusOut">
-        <NuxtLink to="/admin/counter" class="operator-bar__switch">
+        <AdminSearchTrigger />
+        <NuxtLink to="/admin/counter" class="operator-bar__switch" :aria-label="counterLinkLabel">
           {{ sk.operatorBar.counterLink }}
+          <span
+            v-if="counterToday > 0"
+            class="operator-bar__count operator-bar__count--on-signal"
+            aria-hidden="true"
+            >{{ badgeText(counterToday) }}</span
+          >
+          <span
+            v-if="counterOverdue > 0"
+            class="operator-bar__count operator-bar__count--on-signal operator-bar__count--overdue"
+            aria-hidden="true"
+            >{{ badgeText(counterOverdue) }}</span
+          >
         </NuxtLink>
 
         <button
@@ -242,9 +283,10 @@ await load()
           :aria-controls="menuId"
           @click="menuOpen = !menuOpen"
         >
-          <span v-if="initials" class="operator-bar__initials" aria-hidden="true">{{
-            initials
-          }}</span>
+          <span v-if="initials" class="operator-bar__initials" aria-hidden="true"
+            >{{ initials
+            }}<span v-if="systemProblem" class="operator-bar__dot operator-bar__dot--toggle"
+          /></span>
           <span v-if="displayName" class="operator-bar__toggle-name">{{ displayName }}</span>
           <svg
             class="operator-bar__chevron"
@@ -284,6 +326,11 @@ await load()
                 active-class="operator-bar__menu-link--active"
               >
                 {{ link.label }}
+                <span
+                  v-if="link.to === '/admin/status' && systemProblem"
+                  class="operator-bar__menu-flag"
+                  >{{ sk.operatorBar.attention.systemProblemShort }}</span
+                >
               </NuxtLink>
             </li>
           </ul>
@@ -330,6 +377,25 @@ await load()
   background: var(--ht-ink);
   color: var(--ht-paper);
   padding-top: var(--ht-safe-top);
+}
+
+/* Admin: navigation and the signed-in Operator stay in reach on long lists
+ * (Katalóg, Kusy a štítky). Not on a short viewport (a phone on its side),
+ * where two rows of chrome would eat the page. The menu panel and native
+ * <dialog>s (top layer) still sit above it. */
+@media (min-height: 560px) {
+  .operator-bar:not(.operator-bar--counter) {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+}
+
+/* From 1280 px the admin chrome is the sidebar (C-31, #317). */
+@media (min-width: 1280px) {
+  .operator-bar:not(.operator-bar--counter) {
+    display: none;
+  }
 }
 
 .operator-bar__top {
@@ -481,6 +547,66 @@ await load()
   color: var(--ht-paper);
 }
 
+/* --- #315 counts. Derived facts (FR-28): dashed outline, transparent fill,
+ * never the solid StateChip treatment (C-08's rule, here on the dark bar). */
+.operator-bar__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--ht-space-5);
+  height: var(--ht-space-5);
+  margin-left: var(--ht-space-2);
+  padding: 0 var(--ht-space-1);
+  border: 1px dashed var(--ht-line-strong);
+  border-radius: var(--ht-radius-pill);
+  font-family: var(--ht-font-condensed);
+  font-weight: 700;
+  font-size: var(--ht-text-1);
+  letter-spacing: 0;
+  color: var(--ht-paper);
+}
+
+.operator-bar__count--on-signal {
+  margin-left: var(--ht-space-1);
+  border-color: var(--ht-on-signal);
+  color: var(--ht-on-signal);
+}
+
+.operator-bar__count--on-signal:first-of-type {
+  margin-left: var(--ht-space-2);
+}
+
+.operator-bar__count--overdue {
+  border-width: 2px;
+  border-color: var(--ht-derived-overdue);
+  color: var(--ht-derived-overdue);
+}
+
+/* "Look at Stav systému": the signal is attention, not a derived state. */
+.operator-bar__dot {
+  width: var(--ht-space-2);
+  height: var(--ht-space-2);
+  border-radius: var(--ht-radius-pill);
+  background: var(--ht-signal);
+}
+
+.operator-bar__dot--toggle {
+  position: absolute;
+  top: calc(var(--ht-space-1) * -1);
+  right: calc(var(--ht-space-1) * -1);
+  box-shadow: 0 0 0 2px var(--ht-ink);
+}
+
+.operator-bar__menu-flag {
+  margin-left: auto;
+  padding-left: var(--ht-space-3);
+  font-family: var(--ht-font-condensed);
+  font-weight: 600;
+  font-size: var(--ht-text-1);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ht-derived-overdue);
+}
+
 /* --- Operator menu toggle: initials, the name, a chevron. */
 .operator-bar__menu-toggle {
   gap: var(--ht-space-2);
@@ -488,6 +614,7 @@ await load()
 }
 
 .operator-bar__initials {
+  position: relative; /* anchors the attention dot */
   display: inline-grid;
   place-items: center;
   width: var(--ht-space-6);

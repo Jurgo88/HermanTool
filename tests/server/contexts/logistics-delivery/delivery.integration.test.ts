@@ -12,6 +12,7 @@ import { createDatabaseClient } from '../../../../server/utils/db'
 import { createMonetaryAmount, type TenantId } from '../../../../server/contexts/_shared'
 import {
   attestDeliveryFeePayment,
+  confirmDeliveryByPhone,
   priceOutsideZoneDelivery,
   quoteDeliveryRequests,
   recordDeliveries,
@@ -20,6 +21,7 @@ import { createPostgresLogisticsDeliveryRepository } from '../../../../server/co
 import {
   DeliveryFeeAlreadyAttestedError,
   DeliveryFeeCorrectionError,
+  DeliveryNotFoundError,
 } from '../../../../server/contexts/logistics-delivery/types'
 import { listScheduledLegs } from '../../../../server/utils/delivery-schedule'
 import { getTenantSettings, setDeliverySettings } from '../../../../server/utils/tenant-settings'
@@ -241,6 +243,37 @@ describe.skipIf(!databaseUrl)('Delivery fee correction (integration, #237)', () 
         corrected: true,
       },
     })
+  })
+
+  // D-80 (#321): migration 20261211120000 — the Operator's phone call.
+  it('shows the phone confirmation in force and the agreed time, keeping the request (D-80)', async () => {
+    const repo = createPostgresLogisticsDeliveryRepository(sql)
+    const range = { tenantId, fromDay: '2026-11-25', toDay: '2026-12-10' }
+    const [before] = await listScheduledLegs(sql, range)
+    expect(before).toMatchObject({ phoneConfirmation: null })
+
+    await confirmDeliveryByPhone(repo, { tenantId, deliveryId, operatorId, agreedTime: null })
+    await confirmDeliveryByPhone(repo, { tenantId, deliveryId, operatorId, agreedTime: '10:30' })
+
+    const [leg] = await listScheduledLegs(sql, range)
+    expect(leg!.phoneConfirmation).toMatchObject({ agreedTime: '10:30' })
+    expect(leg!.effectiveTime).toBe('10:30')
+    expect(leg!.requestedTime).toBe(before!.requestedTime)
+    expect(await repo.listPhoneConfirmations(tenantId, deliveryId)).toHaveLength(2)
+  })
+
+  it("refuses to confirm another Tenant's leg (FR-33)", async () => {
+    const repo = createPostgresLogisticsDeliveryRepository(sql)
+    const otherTenant = '99999999-9999-9999-9999-999999999999' as TenantId
+    await expect(
+      confirmDeliveryByPhone(repo, {
+        tenantId: otherTenant,
+        deliveryId,
+        operatorId,
+        agreedTime: null,
+      }),
+    ).rejects.toThrow(DeliveryNotFoundError)
+    expect(await repo.listPhoneConfirmations(tenantId, deliveryId)).toHaveLength(0)
   })
 })
 

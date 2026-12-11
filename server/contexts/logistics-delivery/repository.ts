@@ -8,6 +8,7 @@ import {
   type Delivery,
   type DeliveryFeePayment,
   type DeliveryFeePaymentMethod,
+  type DeliveryPhoneConfirmation,
   type DeliveryLeg,
   type DeliveryZoneMunicipality,
   type RequestedTime,
@@ -63,6 +64,16 @@ export interface LogisticsDeliveryRepository {
   ): Promise<DeliveryFeePayment>
   listFeePayments(tenantId: TenantId, deliveryId: number): Promise<DeliveryFeePayment[]>
 
+  // D-80 (#321): append-only phone confirmations of a leg's time.
+  insertPhoneConfirmation(
+    tenantId: TenantId,
+    params: { deliveryId: number; operatorId: string; agreedTime: RequestedTime | null },
+  ): Promise<DeliveryPhoneConfirmation>
+  listPhoneConfirmations(
+    tenantId: TenantId,
+    deliveryId: number,
+  ): Promise<DeliveryPhoneConfirmation[]>
+
   // #237: a corrected km re-prices the leg and attests in one transaction.
   transaction<T>(fn: (repo: LogisticsDeliveryRepository) => Promise<T>): Promise<T>
 }
@@ -98,6 +109,24 @@ const mapDelivery = (row: DeliveryRow): Delivery => ({
   distanceKm: row.distance_km,
   pricedByOperatorId: row.priced_by_operator_id,
   pricedAt: row.priced_at,
+})
+
+interface PhoneConfirmationRow {
+  id: number
+  tenant_id: string
+  delivery_id: number
+  operator_id: string
+  confirmed_at: Date
+  agreed_time: string | null
+}
+
+const mapPhoneConfirmation = (row: PhoneConfirmationRow): DeliveryPhoneConfirmation => ({
+  id: row.id,
+  tenantId: row.tenant_id as TenantId,
+  deliveryId: row.delivery_id,
+  operatorId: row.operator_id,
+  confirmedAt: row.confirmed_at,
+  agreedTime: row.agreed_time,
 })
 
 interface PaymentRow {
@@ -242,6 +271,22 @@ export function createPostgresLogisticsDeliveryRepository(
         order by id
       `
       return rows.map(mapPayment)
+    },
+    async insertPhoneConfirmation(tenantId, p) {
+      const rows = await sql<PhoneConfirmationRow[]>`
+        insert into delivery_phone_confirmations (tenant_id, delivery_id, operator_id, agreed_time)
+        values (${tenantId}, ${p.deliveryId}, ${p.operatorId}, ${p.agreedTime})
+        returning *
+      `
+      return mapPhoneConfirmation(rows[0]!)
+    },
+    async listPhoneConfirmations(tenantId, deliveryId) {
+      const rows = await sql<PhoneConfirmationRow[]>`
+        select * from delivery_phone_confirmations
+        where tenant_id = ${tenantId} and delivery_id = ${deliveryId}
+        order by id
+      `
+      return rows.map(mapPhoneConfirmation)
     },
     async transaction<T>(fn: (repo: LogisticsDeliveryRepository) => Promise<T>) {
       // Already bound to a transaction: run inline (no nested begin).

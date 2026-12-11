@@ -9,6 +9,7 @@
 // active Reservations.
 import type postgres from 'postgres'
 import type { MonetaryAmount, TenantId } from '../contexts/_shared'
+import { effectiveDeliveryTime } from '../contexts/logistics-delivery'
 import type {
   DeliveryFeePaymentMethod,
   DeliveryLeg,
@@ -26,6 +27,10 @@ export interface ScheduledLeg {
   confirmed: boolean
   // D-75: null on legs recorded before D-75.
   requestedTime: string | null
+  // D-80 (#321): the Operator's phone call, the latest in force. The time
+  // the leg happens at is the one agreed on the call, else the requested one.
+  phoneConfirmation: { agreedTime: string | null; confirmedAt: Date } | null
+  effectiveTime: string | null
   outsideZone: boolean
   municipality: string | null
   address: string
@@ -73,6 +78,8 @@ export async function listScheduledLegs(
       payment_method: DeliveryFeePaymentMethod | null
       payment_attested_at: Date | null
       payment_corrected: boolean | null
+      phone_agreed_time: string | null
+      phone_confirmed_at: Date | null
       customer_name: string | null
       customer_phone: string | null
     }[]
@@ -93,7 +100,8 @@ export async function listScheduledLegs(
       cur.id as payment_id, cur.amount_cents as payment_amount_cents,
       cur.currency as payment_currency, cur.method as payment_method,
       cur.attested_at as payment_attested_at, cur.supersedes_id is not null as payment_corrected,
-      c.name as customer_name, c.phone as customer_phone
+      c.name as customer_name, c.phone as customer_phone,
+      ph.agreed_time as phone_agreed_time, ph.confirmed_at as phone_confirmed_at
     from deliveries d
     join spans s on s.reservation_group_id = d.reservation_group_id
     left join lateral (
@@ -106,12 +114,26 @@ export async function listScheduledLegs(
       order by p.id desc
       limit 1
     ) cur on true
+    left join lateral (
+      select pc.agreed_time, pc.confirmed_at from delivery_phone_confirmations pc
+      where pc.tenant_id = d.tenant_id and pc.delivery_id = d.id
+      order by pc.id desc
+      limit 1
+    ) ph on true
     left join delivery_zone_municipalities m on m.tenant_id = d.tenant_id and m.id = d.municipality_id
     left join customers c on c.tenant_id = d.tenant_id and c.reservation_group_id = d.reservation_group_id
     where d.tenant_id = ${params.tenantId}
       and (case when d.leg = 'delivery' then s.first_day else s.last_day end)
         between ${params.fromDay}::date and ${params.toDay}::date
-    order by day, d.time_window, d.requested_time nulls first, d.id
+    -- D-80: by the time the leg happens at; a leg recorded before D-75
+    -- carries only its half-day, placed at that half-day's start.
+    order by day,
+      coalesce(
+        ph.agreed_time,
+        d.requested_time,
+        case when d.time_window = 'morning' then '08:00' else '12:00' end
+      ),
+      d.id
   `
   return rows.map((r) => ({
     deliveryId: r.id,
@@ -121,6 +143,14 @@ export async function listScheduledLegs(
     timeWindow: r.time_window,
     confirmed: r.confirmed,
     requestedTime: r.requested_time,
+    phoneConfirmation:
+      r.phone_confirmed_at === null
+        ? null
+        : { agreedTime: r.phone_agreed_time, confirmedAt: r.phone_confirmed_at },
+    effectiveTime: effectiveDeliveryTime(
+      r.requested_time,
+      r.phone_confirmed_at === null ? null : { agreedTime: r.phone_agreed_time },
+    ),
     outsideZone: r.outside_zone,
     municipality: r.municipality,
     address: r.address,

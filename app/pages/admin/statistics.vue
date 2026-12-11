@@ -45,7 +45,7 @@ interface AssetTypeRow {
   unmetDemandDays: number
 }
 
-const nuxtApp = useNuxtApp()
+const handleAuthError = useOperatorAuthError()
 const requestFetch = useRequestFetch()
 
 const overview = ref<OverviewView | null>(null)
@@ -53,9 +53,7 @@ const months = ref<MonthRevenueView[]>([])
 const overviewStatus = ref<'loading' | 'loaded' | 'error'>('loading')
 
 async function onUnauthorised(err: unknown): Promise<boolean> {
-  if ((err as { statusCode?: number })?.statusCode !== 401) return false
-  await nuxtApp.runWithContext(() => navigateTo('/login?redirect=/admin/statistics'))
-  return true
+  return (await handleAuthError(err)) !== 'unhandled'
 }
 
 async function loadOverview() {

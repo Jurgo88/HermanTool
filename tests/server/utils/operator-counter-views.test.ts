@@ -20,7 +20,12 @@ import {
   createFakeHandoverPossessionRepository,
   type FakeHandoverPossessionRepository,
 } from '../contexts/handover-possession/fake-repository'
-import { listTodaysPickups, listTodaysReturns, type OperatorCounterViewsDeps } from '../../../server/utils/operator-counter-views'
+import {
+  countTodaysCounterWork,
+  listTodaysPickups,
+  listTodaysReturns,
+  type OperatorCounterViewsDeps,
+} from '../../../server/utils/operator-counter-views'
 import type { CatalogRepository } from '../../../server/contexts/catalog'
 
 const tenantA = '11111111-1111-1111-1111-111111111111' as TenantId
@@ -129,6 +134,33 @@ describe('listTodaysPickups / listTodaysReturns (FR-42)', () => {
 
     const pickups = await listTodaysPickups(deps, { tenantId: tenantA, today: TODAY })
     expect(pickups).toHaveLength(0)
+  })
+
+  it('counts the open worklist exactly as the two lists see it (#315)', async () => {
+    await confirmedReservation(TODAY, '2026-03-12') // pickup still to hand out
+    const handedOut = await confirmedReservation(TODAY, '2026-03-13') // pickup already done
+    const returning = await confirmedReservation('2026-03-08', TODAY) // return expected today
+    for (const { reservation, customer } of [handedOut, returning]) {
+      const asset = await assetRegistry.insertAsset(tenantA, { assetTypeId: HAMMER, status: 'in_possession', operatorId })
+      const now = new Date()
+      await handoverRepo.insertRentalAgreement(tenantA, {
+        reservationId: reservation.id,
+        customerId: customer.id,
+        assetId: asset.id,
+        operatorId,
+        termsVersion: 'v1',
+        handoverOutAt: now,
+        handoverOutRecordedAt: now,
+        handoverOutBackdateReason: null,
+      })
+    }
+
+    const counts = await countTodaysCounterWork(deps, { tenantId: tenantA, today: TODAY })
+    const pickups = await listTodaysPickups(deps, { tenantId: tenantA, today: TODAY })
+    const returns = await listTodaysReturns(deps, { tenantId: tenantA, today: TODAY })
+
+    expect(counts).toEqual({ pickups: 1, returns: 1 })
+    expect(counts).toEqual({ pickups: pickups.length, returns: returns.length })
   })
 
   it('lists a Reservation ending today, handed out but not back, as a return', async () => {

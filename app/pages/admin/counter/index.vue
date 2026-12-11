@@ -13,7 +13,6 @@
 // satisfies FR-20's deduction check, and an unconfirmed IdentityEvidence
 // row names an object that may not exist.
 import { sk } from '~/i18n/sk'
-import { loginLocation } from '~/utils/operator-redirect'
 import type { PhotoState } from '~/components/PhotoCapture.vue'
 import { getErrorCode } from '~/utils/error-code'
 import { formatDateTime, formatRentalPeriod, formatMoney, formatWeekdayDay } from '~/utils/format'
@@ -77,7 +76,7 @@ interface IdentityEvidenceView {
   confirmedAt: string | null
 }
 
-const nuxtApp = useNuxtApp()
+const handleAuthError = useOperatorAuthError()
 const requestFetch = useRequestFetch()
 
 const today = ref<string | null>(null)
@@ -98,19 +97,17 @@ function depositFor(assetTypeId: number): string {
 }
 
 async function handleFetchError(err: unknown): Promise<boolean> {
-  const statusCode = (err as { statusCode?: number })?.statusCode
   const code = getErrorCode(err)
   // D-50/UIF-03, and a real bug this surfaced: verifyOperatorPin's wrong-PIN
   // rejection and requireOperator's session-expired rejection are both a
   // 401 — indistinguishable without the code. Treating every 401 as
   // "redirect to /login" silently discarded an in-progress HandoverOut/
   // HandoverIn/Settlement (uploaded photos, scanned tag) the moment an
-  // Operator mistyped a PIN. Only a genuine session expiry (no code — it
-  // never goes through a translate*Error function) redirects.
-  if (statusCode === 401 && code !== 'InvalidPinError') {
-    await nuxtApp.runWithContext(() => navigateTo(loginLocation(useRoute().fullPath)))
-    return true
-  }
+  // Operator mistyped a PIN. Only a genuine sign-in expiry (no code — it
+  // never goes through a translate*Error function) is handled here, and
+  // mid-task it is asked for again over the page, keeping the photos and
+  // the scanned tag (#313, S-23).
+  if ((await handleAuthError(err)) !== 'unhandled') return true
   errorMessage.value = null
   errorCode.value = code ?? 'UNKNOWN'
   return false

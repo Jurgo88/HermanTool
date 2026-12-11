@@ -93,6 +93,19 @@ export interface DeliveryRequest {
   address: string
 }
 
+// D-80 (#321): the Operator's phone call confirming a leg's time (D-75).
+// Append-only: a later call is a new confirmation, and the latest is in
+// force. The Customer's request on the Delivery stays as asked.
+export interface DeliveryPhoneConfirmation {
+  id: number
+  tenantId: TenantId
+  deliveryId: number
+  operatorId: string
+  confirmedAt: Date
+  // A different time agreed on the call; null = the requested time stands.
+  agreedTime: RequestedTime | null
+}
+
 export type DeliveryFeePaymentMethod = 'cash' | 'card_terminal' | 'qr'
 
 export interface DeliveryFeePayment {

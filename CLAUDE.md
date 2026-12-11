@@ -58,6 +58,16 @@ NORMATIVE. Read it before implementing anything non-trivial.
   0 primary; browser fits 800×800 WebP (JPEG on Safari), presigned PUT to
   the `hermantool-catalog-images` bucket, HEAD-confirmed (D-40), served by
   `server/routes/catalog-img/`; `asset_types.image_file` no longer read
+- Part 4 §16.15 — the admin opens on the day (D-79, amends D-63): `S-31`
+  Dnes at `/admin`, read-only, composes existing views (today, Overdue,
+  NoShow, Deliveries, job runs, tomorrow) via `GET /api/admin/today`;
+  post-login stays the counter
+- Part 4 §16.16 — phone confirmation of a delivery time (D-80, completes
+  D-75): append-only `delivery_phone_confirmations`, no PIN, latest in force;
+  an agreed time becomes the leg's time (`effectiveDeliveryTime`), the
+  request stays; legs today/tomorrow without a call are counted
+- Part 4 §16.17 — returning an Asset to the pool is PIN-confirmed (D-81,
+  extends FR-36's PIN list and D-48)
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)

@@ -553,6 +553,7 @@ export const sk = {
     brandName: 'Rent Star',
     brandSuffix: 'Správa',
     navLabel: 'Správa',
+    todayLink: 'Dnes',
     catalogLink: 'Katalóg',
     statisticsLink: 'Štatistiky',
     reservationsLink: 'Rezervácie',
@@ -568,12 +569,49 @@ export const sk = {
     menuToggleLabelAnonymous: 'Nastavenia a odhlásenie',
     signedInCaption: 'Prihlásený',
     menuOperationsHeading: 'Prevádzka',
+    // #317 (C-31): the admin sidebar from 1280 px.
+    sidebar: {
+      label: 'Správa – navigácia',
+      groups: { operations: 'Prevádzka', offer: 'Ponuka', overview: 'Prehľady', system: 'Systém' },
+    },
+    // #318 (C-30): the admin quick search.
+    search: {
+      action: 'Hľadať',
+      shortcut: 'Ctrl K',
+      shortcutMac: '⌘ K',
+      triggerLabel: 'Hľadať ({shortcut})',
+      title: 'Hľadať',
+      label: 'Zákazník, rezervácia, štítok alebo náradie',
+      placeholder: 'Meno, telefón, e-mail, číslo rezervácie, kód štítku…',
+      hint: 'Zadajte aspoň 2 znaky.',
+      loading: 'Hľadám…',
+      empty: 'Nič sa nenašlo.',
+      error: 'Hľadanie sa nepodarilo. Skúste to znova.',
+      groupNumber: 'rezervácia č. {id}',
+      groups: { reservationGroups: 'Rezervácie', assets: 'Kusy', assetTypes: 'Náradie' },
+    },
+    // #315: the counts on the bar, spelled out for a screen reader.
+    attention: {
+      counterToday: 'dnes {count}',
+      counterOverdue: 'po termíne {count}',
+      waiting: 'čaká {count}',
+      systemProblem: 'v stave systému je problém',
+      systemProblemShort: 'Problém',
+      overflow: '9+',
+    },
     // The counter's own bar (S-08): the way back to the admin surface.
     counterSuffix: 'Pult',
     adminLink: 'Administrácia',
     signedInAs: 'Prihlásený: {name}',
     logoutAction: 'Odhlásiť sa',
     loggingOut: 'Odhlasujem…',
+  },
+  // S-23, #313: the sign-in ended mid-task; asked for again over the page.
+  reauth: {
+    title: 'Prihláste sa znova',
+    lead:
+      'Vaše prihlásenie vypršalo. Rozpracovaná práca na tejto stránke zostane. Po prihlásení poslednú akciu zopakujte.',
+    toLoginAction: 'Prejsť na prihlásenie',
   },
   login: {
     title: 'Prihlásenie operátora',
@@ -1476,6 +1514,20 @@ export const sk = {
     windows: { morning: 'dopoludnia', afternoon: 'popoludní' },
     // D-75: the Customer's requested time, to confirm by phone.
     requestedTime: 'o {time} (požadovaný)',
+    // D-80 (#321): the phone call that confirms the time (D-75).
+    phone: {
+      notYet: 'Čas zatiaľ nie je potvrdený telefonicky.',
+      timeLabel: 'Dohodnutý čas',
+      asRequested: 'Ako žiadal zákazník',
+      asRequestedAt: 'Ako žiadal zákazník ({time})',
+      confirmAction: 'Potvrdené telefonicky',
+      changeAction: 'Zmeniť dohodnutý čas',
+      confirmed: 'Čas potvrdený telefonicky {when}.',
+      agreed: 'Telefonicky dohodnuté o {time} ({when}).',
+      originalRequest: 'Zákazník pôvodne žiadal {time}.',
+      headConfirmed: 'o {time} (potvrdené telefonicky)',
+      headAgreed: 'o {time} (dohodnuté telefonicky)',
+    },
     // #285: the group is still Pending.
     pendingChip: 'čaká na potvrdenie',
     pendingNote:
@@ -1631,6 +1683,43 @@ export const sk = {
     questionsEmpty: 'Zatiaľ žiadne otázky.',
     questionsLoading: 'Načítavam otázky…',
     questionsLoadError: 'Otázky sa nepodarilo načítať.',
+  },
+  // S-31 Dnes (D-79, #316): the admin's home — the Tenant's day, read-only.
+  adminToday: {
+    title: 'Dnes',
+    loading: 'Načítavam dnešný deň…',
+    alertsHeading: 'Upozornenia',
+    alertFailingJob: 'Zlyháva úloha: {job}',
+    alertBackupNeverRan: 'Záloha databázy sa ešte nikdy nevykonala.',
+    alertErasureStale: 'Výmaz identifikačných dokladov už dlho neprebehol.',
+    toStatusAction: 'Otvoriť stav systému',
+    overdueHeading: 'Po termíne',
+    overdueBadge: 'Po termíne',
+    daysOverdue: {
+      one: '{count} deň po termíne',
+      few: '{count} dni po termíne',
+      many: '{count} dní po termíne',
+    },
+    lateBy: 'meškanie {time}',
+    shortfallFrom: 'chýba od {day}',
+    openAssetAction: 'Otvoriť kus',
+    pickupsHeading: 'Výdaje dnes',
+    returnsHeading: 'Vrátenia dnes',
+    nothingWaiting: 'Dnes už nič nečaká.',
+    viaDelivery: 's dovozom',
+    viaCollection: 's odvozom',
+    toCounterAction: 'Na pult',
+    noShowsHeading: 'Nedostavili sa',
+    noShowBadge: 'Nedostavil sa',
+    toNoShowsAction: 'Otvoriť zoznam',
+    deliveriesHeading: 'Dovoz a odvoz dnes',
+    needsPrice: 'bez ceny',
+    feeToAttest: 'platba vodičovi nepotvrdená',
+    needsCall: 'nepotvrdené telefonicky',
+    toDeliveryAction: 'Otvoriť dovoz',
+    tomorrowHeading: 'Zajtra, {day}',
+    tomorrowSummary: 'výdaje: {pickups} · dovoz a odvoz: {legs}',
+    tomorrowEmpty: 'Na zajtra zatiaľ nič.',
   },
   adminStatus: {
     title: 'Stav systému',

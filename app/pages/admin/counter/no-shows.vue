@@ -3,7 +3,6 @@
 // NOT released — no cancellation path exists yet (W11, OQ #1). No action
 // beyond contacting the Customer; none is invented here.
 import { sk } from '~/i18n/sk'
-import { loginLocation } from '~/utils/operator-redirect'
 import { getErrorCode } from '~/utils/error-code'
 import { formatRentalPeriod } from '~/utils/format'
 import { phoneHref } from '~/utils/phone'
@@ -18,19 +17,17 @@ interface NoShowEntryView {
 }
 
 const requestFetch = useRequestFetch()
-const nuxtApp = useNuxtApp()
+const handleAuthError = useOperatorAuthError()
 
 const noShows = ref<NoShowEntryView[]>([])
 const errorCode = ref<string | null>(null)
 const errorMessage = ref<string | null>(null)
 
 async function handleFetchError(err: unknown): Promise<boolean> {
-  const statusCode = (err as { statusCode?: number })?.statusCode
+  // #313: an ended sign-in is asked for again over the page (S-23);
+  // a wrong PIN (also a 401) falls through to its own message.
+  if ((await handleAuthError(err)) !== 'unhandled') return true
   const code = getErrorCode(err)
-  if (statusCode === 401 && code !== 'InvalidPinError') {
-    await nuxtApp.runWithContext(() => navigateTo(loginLocation(useRoute().fullPath)))
-    return true
-  }
   errorMessage.value = null
   errorCode.value = code ?? 'UNKNOWN'
   return false

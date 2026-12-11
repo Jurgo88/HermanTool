@@ -4,7 +4,8 @@
 // through GET /api/admin/job-runs (route path unchanged — only this
 // page moved), which gates on requireOperator — a 401 here means the
 // session is missing or expired, so this page sends the Operator back
-// to /login rather than showing an error.
+// to /login (mid-task: asks for the password over the page instead, #313)
+// rather than showing an error.
 //
 // NFR-14's own argument: every other failure in this product is loud —
 // a scan fails, a payment fails, the Operator sees it. The erasure job
@@ -43,7 +44,7 @@ interface JobRunStatusView {
   latestSuccessfulRun: JobRunView | null
 }
 
-const nuxtApp = useNuxtApp()
+const handleAuthError = useOperatorAuthError()
 const requestFetch = useRequestFetch()
 
 const statuses = ref<JobRunStatusView[]>([])
@@ -58,31 +59,22 @@ const problemCount = computed(
       .length,
 )
 
-// The erasure job runs daily at 03:00 UTC
-// (.github/workflows/erase-expired-identity-evidence.yml) — "stale"
-// means later than one scheduled run plus a couple of hours' grace for
-// a delayed CI run, not an arbitrary guess.
-const ERASURE_STALE_THRESHOLD_HOURS = 26
-
-const erasureStale = computed(() => {
-  const lastSuccess = erasureStatus.value?.latestSuccessfulRun
-  if (!lastSuccess) return true
-  const hoursSince = (Date.now() - new Date(lastSuccess.startedAt).getTime()) / (60 * 60 * 1000)
-  return hoursSince > ERASURE_STALE_THRESHOLD_HOURS
-})
+// Decided on the server (#315, ERASURE_STALE_THRESHOLD_HOURS in
+// server/utils/admin-attention.ts) — the browser does no date arithmetic.
+const erasureStale = ref(false)
 
 async function handleFetchError(err: unknown) {
-  const statusCode = (err as { statusCode?: number })?.statusCode
-  if (statusCode === 401) {
-    await nuxtApp.runWithContext(() => navigateTo('/login'))
-    return
-  }
+  if ((await handleAuthError(err)) !== 'unhandled') return
   error.value = sk.common.somethingWentWrong
 }
 
 async function load() {
   try {
-    statuses.value = await requestFetch<JobRunStatusView[]>('/api/admin/job-runs')
+    const result = await requestFetch<{ statuses: JobRunStatusView[]; erasureStale: boolean }>(
+      '/api/admin/job-runs',
+    )
+    statuses.value = result.statuses
+    erasureStale.value = result.erasureStale
   } catch (err: unknown) {
     await handleFetchError(err)
   }

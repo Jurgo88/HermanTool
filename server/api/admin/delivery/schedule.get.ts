@@ -1,4 +1,5 @@
 import { addRentalDays, todayRentalDay } from '../../../contexts/availability-reservation'
+import { DELIVERY_TIMES } from '../../../contexts/logistics-delivery'
 import { requireOperator } from '../../../utils/operator-session'
 import { listScheduledLegs } from '../../../utils/delivery-schedule'
 import { createLogisticsDeliveryDeps } from '../../../utils/logistics-delivery-deps'
@@ -13,6 +14,8 @@ export default defineEventHandler(async (event) => {
   const { sql } = createLogisticsDeliveryDeps(event)
   const fromDay = todayRentalDay()
   return {
+    // D-80 (#321): the times an agreed time may take; the page computes none.
+    times: DELIVERY_TIMES,
     fromDay,
     legs: await listScheduledLegs(sql, {
       tenantId: operator.tenantId,

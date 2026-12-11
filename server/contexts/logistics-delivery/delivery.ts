@@ -42,6 +42,7 @@ import {
   type DeliveryFeeCorrection,
   type DeliveryFeePayment,
   type DeliveryFeePaymentMethod,
+  type DeliveryPhoneConfirmation,
   type DeliveryRequest,
   type DeliverySettings,
   type RequestedTime,
@@ -364,4 +365,46 @@ export async function removeZoneMunicipality(
   const existing = await repo.getZoneMunicipality(params.tenantId, params.id)
   if (!existing) throw new MunicipalityNotInZoneError(params.id)
   await repo.markZoneMunicipalityRemoved(params.tenantId, params.id, params.operatorId)
+}
+
+// D-80 (#321): the Operator records the phone call D-75 asks for — no PIN
+// (not money, not evidence), attributed to the signed-in Operator (FR-34,
+// D-16). A different time agreed on the call must be one the service offers.
+export async function confirmDeliveryByPhone(
+  repo: LogisticsDeliveryRepository,
+  params: {
+    tenantId: TenantId
+    deliveryId: number
+    operatorId: string
+    agreedTime: RequestedTime | null
+  },
+): Promise<DeliveryPhoneConfirmation> {
+  const delivery = await repo.getDelivery(params.tenantId, params.deliveryId)
+  if (!delivery) throw new DeliveryNotFoundError(params.deliveryId)
+  if (params.agreedTime !== null && !DELIVERY_TIMES.includes(params.agreedTime)) {
+    throw new DeliveryTimeNotOfferedError(params.agreedTime)
+  }
+  return repo.insertPhoneConfirmation(params.tenantId, {
+    deliveryId: delivery.id,
+    operatorId: params.operatorId,
+    agreedTime: params.agreedTime,
+  })
+}
+
+// The confirmation in force: the latest call.
+export function currentPhoneConfirmation(
+  confirmations: DeliveryPhoneConfirmation[],
+): DeliveryPhoneConfirmation | null {
+  return confirmations.reduce<DeliveryPhoneConfirmation | null>(
+    (latest, c) => (latest === null || c.id > latest.id ? c : latest),
+    null,
+  )
+}
+
+// The time the leg will happen at: agreed on the call, else as requested.
+export function effectiveDeliveryTime(
+  requestedTime: RequestedTime | null,
+  confirmation: Pick<DeliveryPhoneConfirmation, 'agreedTime'> | null,
+): RequestedTime | null {
+  return confirmation?.agreedTime ?? requestedTime
 }

@@ -8,7 +8,6 @@
 // currently open on this Asset — both append a new fact, neither edits
 // what is already recorded (P1).
 import { sk } from '~/i18n/sk'
-import { loginLocation } from '~/utils/operator-redirect'
 import type { PhotoState } from '~/components/PhotoCapture.vue'
 import type { AttestationHistoryEntryView } from '~/components/AttestationTimeline.vue'
 import { getErrorCode } from '~/utils/error-code'
@@ -42,7 +41,7 @@ interface HistoryResponse {
 const route = useRoute()
 const assetId = Number(route.params.assetId)
 const requestFetch = useRequestFetch()
-const nuxtApp = useNuxtApp()
+const handleAuthError = useOperatorAuthError()
 
 const asset = ref<AssetView | null>(null)
 const assetTypeName = ref<string | null>(null)
@@ -69,12 +68,10 @@ const returnToPoolAgreement = computed(() =>
 )
 
 async function handleFetchError(err: unknown): Promise<boolean> {
-  const statusCode = (err as { statusCode?: number })?.statusCode
+  // #313: an ended sign-in is asked for again over the page (S-23);
+  // a wrong PIN (also a 401) falls through to its own message.
+  if ((await handleAuthError(err)) !== 'unhandled') return true
   const code = getErrorCode(err)
-  if (statusCode === 401 && code !== 'InvalidPinError') {
-    await nuxtApp.runWithContext(() => navigateTo(loginLocation(useRoute().fullPath)))
-    return true
-  }
   errorMessage.value = null
   errorCode.value = code ?? 'UNKNOWN'
   return false
@@ -141,10 +138,13 @@ async function confirmDeclareLost(pin: string) {
 // ---------------------------------------------------------------------
 // Return to the pool (D-09, W5; #235). The server refuses before X+1 and
 // before Settlement; the page only shows the button and maps the code.
+// D-81 (#243): PIN-confirmed (FR-36, D-48), so the history names who
+// actually inspected the Asset and put it back on offer.
 // ---------------------------------------------------------------------
+const showReturnToPoolPin = ref(false)
 const submittingReturnToPool = ref(false)
 
-async function returnToPool() {
+async function confirmReturnToPool(pin: string) {
   if (!returnToPoolAgreement.value) return
   errorCode.value = null
   errorMessage.value = null
@@ -153,6 +153,7 @@ async function returnToPool() {
   try {
     await $fetch(`/api/handover/rental-agreements/${returnToPoolAgreement.value.id}/return-to-pool`, {
       method: 'POST',
+      body: { pin },
     })
     info.value = sk.assetHistory.returnToPoolSuccess
     await load()
@@ -160,6 +161,7 @@ async function returnToPool() {
     await handleFetchError(err)
   } finally {
     submittingReturnToPool.value = false
+    showReturnToPoolPin.value = false
   }
 }
 
@@ -285,7 +287,7 @@ async function confirmLateAttestation(pin: string) {
 
       <section v-if="returnToPoolAgreement">
         <p>{{ sk.assetHistory.returnToPoolHint }}</p>
-        <AppButton size="counter" :disabled="submittingReturnToPool" @click="returnToPool">
+        <AppButton size="counter" :disabled="submittingReturnToPool" @click="showReturnToPoolPin = true">
           {{ submittingReturnToPool ? sk.assetHistory.returnToPoolSubmitting : sk.assetHistory.returnToPoolAction }}
         </AppButton>
       </section>
@@ -342,6 +344,13 @@ async function confirmLateAttestation(pin: string) {
       :reason-label="sk.assetHistory.declareLostReasonLabel"
       @confirm="onDeclareLostConfirm"
       @close="showDeclareLostConfirm = false"
+    />
+    <PinPrompt
+      :open="showReturnToPoolPin"
+      :pending="submittingReturnToPool"
+      :pending-label="sk.assetHistory.returnToPoolSubmitting"
+      @confirm="confirmReturnToPool"
+      @close="showReturnToPoolPin = false"
     />
     <PinPrompt
       :open="showDeclareLostPin"
