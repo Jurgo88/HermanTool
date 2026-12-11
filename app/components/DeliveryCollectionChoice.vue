@@ -48,6 +48,8 @@ const props = defineProps<{
   quoted?: DeliveryQuoteView | null
   disabled?: boolean
   showErrors?: boolean
+  // D-82: the signed-in person's saved addresses, offered as one tap each.
+  savedAddresses?: { id: number; label: string; address: string }[]
 }>()
 const emit = defineEmits<{ 'update:modelValue': [value: DeliveryRequestView[]] }>()
 
@@ -345,6 +347,22 @@ const status = computed(() => {
         </template>
       </AppField>
 
+      <div v-if="savedAddresses && savedAddresses.length > 0" class="delivery-choice__saved">
+        <span class="delivery-choice__saved-label">{{
+          sk.customerProfile.checkout.savedAddressesLabel
+        }}</span>
+        <button
+          v-for="saved in savedAddresses"
+          :key="saved.id"
+          type="button"
+          class="delivery-choice__saved-chip"
+          :aria-pressed="address === saved.address"
+          @click="commitValue(saved.address)"
+        >
+          {{ saved.label || saved.address }}
+        </button>
+      </div>
+
       <p
         v-if="status"
         class="delivery-choice__status"
@@ -585,5 +603,35 @@ const status = computed(() => {
 
 .delivery-choice__status--problem {
   color: var(--ht-danger);
+}
+
+.delivery-choice__saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ht-space-2);
+}
+
+.delivery-choice__saved-label {
+  color: var(--ht-ink-muted);
+  font-size: var(--ht-text-2);
+}
+
+.delivery-choice__saved-chip {
+  min-height: var(--ht-hit-min);
+  padding: 0 var(--ht-space-3);
+  border: 1px solid var(--ht-line-strong);
+  border-radius: var(--ht-radius-pill);
+  background: var(--ht-surface);
+  color: var(--ht-ink);
+  font: inherit;
+  font-size: var(--ht-text-2);
+  cursor: pointer;
+}
+
+.delivery-choice__saved-chip[aria-pressed='true'] {
+  border-color: var(--ht-brand);
+  color: var(--ht-brand-deep);
+  font-weight: 600;
 }
 </style>
