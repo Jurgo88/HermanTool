@@ -138,10 +138,13 @@ async function confirmDeclareLost(pin: string) {
 // ---------------------------------------------------------------------
 // Return to the pool (D-09, W5; #235). The server refuses before X+1 and
 // before Settlement; the page only shows the button and maps the code.
+// D-81 (#243): PIN-confirmed (FR-36, D-48), so the history names who
+// actually inspected the Asset and put it back on offer.
 // ---------------------------------------------------------------------
+const showReturnToPoolPin = ref(false)
 const submittingReturnToPool = ref(false)
 
-async function returnToPool() {
+async function confirmReturnToPool(pin: string) {
   if (!returnToPoolAgreement.value) return
   errorCode.value = null
   errorMessage.value = null
@@ -150,6 +153,7 @@ async function returnToPool() {
   try {
     await $fetch(`/api/handover/rental-agreements/${returnToPoolAgreement.value.id}/return-to-pool`, {
       method: 'POST',
+      body: { pin },
     })
     info.value = sk.assetHistory.returnToPoolSuccess
     await load()
@@ -157,6 +161,7 @@ async function returnToPool() {
     await handleFetchError(err)
   } finally {
     submittingReturnToPool.value = false
+    showReturnToPoolPin.value = false
   }
 }
 
@@ -282,7 +287,7 @@ async function confirmLateAttestation(pin: string) {
 
       <section v-if="returnToPoolAgreement">
         <p>{{ sk.assetHistory.returnToPoolHint }}</p>
-        <AppButton size="counter" :disabled="submittingReturnToPool" @click="returnToPool">
+        <AppButton size="counter" :disabled="submittingReturnToPool" @click="showReturnToPoolPin = true">
           {{ submittingReturnToPool ? sk.assetHistory.returnToPoolSubmitting : sk.assetHistory.returnToPoolAction }}
         </AppButton>
       </section>
@@ -339,6 +344,13 @@ async function confirmLateAttestation(pin: string) {
       :reason-label="sk.assetHistory.declareLostReasonLabel"
       @confirm="onDeclareLostConfirm"
       @close="showDeclareLostConfirm = false"
+    />
+    <PinPrompt
+      :open="showReturnToPoolPin"
+      :pending="submittingReturnToPool"
+      :pending-label="sk.assetHistory.returnToPoolSubmitting"
+      @confirm="confirmReturnToPool"
+      @close="showReturnToPoolPin = false"
     />
     <PinPrompt
       :open="showDeclareLostPin"
