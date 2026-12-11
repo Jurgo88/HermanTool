@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -354,6 +354,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-77** | **The late return of an hourly Reservation: past the 10-minute tolerance, every started hour after the reserved end at the hourly rate, at most the day rate per started late day. The server computes it; the Operator attests it like an OnSitePayment; it is never taken from the deposit; Settlement is refused until it is attested. A settled hourly Asset rejoins the pool the same day.** | P4 §16.13 | accepted — owner decision 7 Dec 2026; built (#289) |
 | **D-75** | **The Customer picks a requested time for Delivery and for Collection: 08:00–17:00 in 30-minute steps, the same list for both legs. The Operator confirms it by phone and may agree another. The half-day (`time_window`) is derived from the time and kept for older legs.** | P4 §16.11 | accepted — owner decision 6 Dec 2026; closes D-74's open delivery time; built (#282) |
 | **D-78** | **Catalog images are uploaded by the Operator to a dedicated R2 bucket, several per AssetType (position 0 is primary), and served same-origin. The 44 shipped files migrate into it once.** | P4 §16.14 | accepted — owner decision 7 Dec 2026; supersedes D-56 |
+| **D-79** | **`S-31` Dnes: a read-only overview of the Tenant's day (and a short look at tomorrow) at `/admin` is the admin's home; it composes existing views and links to where the work is done. Post-login stays the counter.** | P4 §16.15 | accepted — owner decision 11 Dec 2026; amends D-63 (brand link) |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -1073,6 +1074,35 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 **Consequences:** one more bucket, a handful of routes and one sweep to operate. Images become per-Tenant content, which a second Tenant needs anyway.
 
 **Left open:** OQ #30, the right to publish manufacturer product photographs, is unchanged by this decision.
+
+## 16.15 The admin opens on the day (11 December 2026)
+
+### D-79 — `S-31` Dnes: a read-only day overview is the admin's home (amends D-63)
+
+**Decided by the owner on 11 December 2026** (#316), after the admin UX audit (#312–#315).
+
+**Context:** the admin shell (`S-23`) had no home. `/admin` answered 404, the error page sent the Operator to the catalog, and the brand link landed on `S-25` Štatistiky (D-63) — a monthly report for the owner, not the day's work. What needs doing today was spread over `S-08` (counter worklist), the Overdue and NoShow views and `S-29` (Deliveries); the attention counts on the bar (#315) say only *that* work is waiting, not *what*.
+
+**Considered:** (a) keep `S-25` as the landing and add a row of "today" tiles to it; (b) send the admin to `S-08`; (c) a dedicated read-only overview at `/admin`.
+
+**Trade-offs:**
+- (a) mixes a monthly report with a daily worklist; `S-25`'s figures are period-based and its tiles would need a second, day-based vocabulary.
+- (b) `S-08` is the dark, single-task counter surface (P3, NFR-02) and must never grow into a dashboard (interface-design-foundation §2). It is right for acting, wrong for overseeing.
+- (c) one more screen, but it composes existing server views only — nothing new is stored or derived.
+
+**Decision: (c).**
+- **Route and role:** `S-31` at `/admin` (index). The admin brand link and `error.vue`'s admin home point here. `S-25` stays in the bar; D-63 is amended only where `S-25` said "the admin brand link lands here".
+- **Post-login and the installed app are unchanged (owner):** `OPERATOR_HOME` stays `/admin/counter` (`S-18`, NFR-12) — the counter phone opens on the counter.
+- **Read-only:** nothing on `S-31` changes state. Every row links to the surface where the work is done (`S-08`, the Overdue and NoShow views, `S-13`, `S-29`, `S-21`). No PIN, no attestation, nothing to confirm.
+- **Composition, not a new model:** one Tenant-scoped endpoint `GET /api/admin/today` (FR-33) composes the existing views — today's pickups and returns (FR-42), Overdue and NoShow (FR-28, D-17, D-77), the Delivery schedule (D-74, D-75), the job-run statuses (D-41) — with the same functions as the screens it links to and as the bar's counts (#315), so the three cannot disagree.
+- **Tomorrow (owner):** tomorrow's pickups and legs, collapsed at the end, so tools can be prepared the day before. Same functions, the Tenant's next RentalDay.
+- **Not shown (owner):** Pending Reservations still waiting for the Customer's confirmation — they wait on the Customer, not the Operator (as in #315).
+- **Derived stays derived (P1, FR-28):** Overdue and NoShow are computed per request and rendered with `C-08`.
+- **The day is the server's (D-51):** the page shows the days the lists were built for, as the server sent them, and computes no date.
+
+**Consequences:** one route, one composing endpoint, one page.
+
+**Left open:** none blocking. Cancelling a NoShow waits on OQ #1, as everywhere else.
 
 ## Appendix — Open Questions
 

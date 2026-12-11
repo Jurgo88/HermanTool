@@ -58,6 +58,10 @@ NORMATIVE. Read it before implementing anything non-trivial.
   0 primary; browser fits 800×800 WebP (JPEG on Safari), presigned PUT to
   the `hermantool-catalog-images` bucket, HEAD-confirmed (D-40), served by
   `server/routes/catalog-img/`; `asset_types.image_file` no longer read
+- Part 4 §16.15 — the admin opens on the day (D-79, amends D-63): `S-31`
+  Dnes at `/admin`, read-only, composes existing views (today, Overdue,
+  NoShow, Deliveries, job runs, tomorrow) via `GET /api/admin/today`;
+  post-login stays the counter
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)
