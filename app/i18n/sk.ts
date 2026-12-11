@@ -937,10 +937,17 @@ export const sk = {
     termsLink: 'Podmienky prenájmu',
     privacyLink: 'Ochrana súkromia',
     staffLogin: 'Prihlásenie pre personál',
+    // C-32: the footer's own lines.
+    tagline:
+      'Požičovňa náradia pre domácnosť aj remeselníkov. Rezervujte online, vyzdvihnite si u nás alebo si ho nechajte doviezť.',
+    catalogAction: 'Prezrieť katalóg',
+    catalogLink: 'Katalóg náradia',
+    infoHeading: 'Informácie',
+    mapAction: 'Ukázať na mape',
+    hoursNote: 'V tomto čase aj výdaj a vrátenie náradia.',
+    operatorLine: 'Prevádzkovateľ: {company}',
     // D-59 (#301): the legal identity, as in the terms (section 1).
     company: 'StarCompany s. r. o. · IČO 52467694',
-    phoneLabel: 'Telefón',
-    emailLabel: 'E-mail',
   },
   legalTerms: {
     title: 'Podmienky prenájmu',
