@@ -39,6 +39,9 @@ interface LegView {
   confirmed: boolean
   // D-75: null on legs recorded before D-75 (half-day only).
   requestedTime: string | null
+  // D-80 (#321): the phone call in force; the time agreed on it, else as requested.
+  phoneConfirmation: { agreedTime: string | null; confirmedAt: string } | null
+  effectiveTime: string | null
   outsideZone: boolean
   municipality: string | null
   address: string
@@ -61,6 +64,7 @@ const requestFetch = useRequestFetch()
 
 const zone = ref<ZoneView | null>(null)
 const legs = ref<LegView[]>([])
+const times = ref<string[]>([])
 const loadError = ref(false)
 const actionError = ref<string | null>(null)
 
@@ -78,10 +82,11 @@ async function load() {
   try {
     const [loadedZone, schedule] = await Promise.all([
       requestFetch<ZoneView>('/api/admin/delivery/zone'),
-      requestFetch<{ legs: LegView[] }>('/api/admin/delivery/schedule'),
+      requestFetch<{ legs: LegView[]; times: string[] }>('/api/admin/delivery/schedule'),
     ])
     zone.value = loadedZone
     legs.value = schedule.legs
+    times.value = schedule.times
     flatFeeEuros.value = toEuros(loadedZone.flatFee)
     perKmEuros.value = toEuros(loadedZone.perKmRate)
     originAddress.value = loadedZone.originAddress ?? ''
@@ -202,6 +207,38 @@ async function confirmPin(pin: string) {
   pinFor.value = null
 }
 
+// D-80 (#321): the phone call D-75 asks for. No PIN — not money, not
+// evidence; the server attributes it to the signed-in Operator (FR-34).
+// '' in the select means "as the Customer requested".
+const phoneTime = ref<Record<number, string>>({})
+const phoneEditing = ref<number | null>(null)
+
+function startPhoneEdit(leg: LegView) {
+  actionError.value = null
+  phoneTime.value[leg.deliveryId] = leg.phoneConfirmation?.agreedTime ?? ''
+  phoneEditing.value = leg.deliveryId
+}
+
+async function confirmByPhone(leg: LegView) {
+  const agreedTime = phoneTime.value[leg.deliveryId] || null
+  await run(`phone-${leg.deliveryId}`, async () => {
+    await $fetch(`/api/admin/delivery/${leg.deliveryId}/phone-confirmation`, {
+      method: 'POST',
+      body: { agreedTime },
+    })
+    phoneEditing.value = null
+  })
+}
+
+function legHeadTime(leg: LegView): string {
+  if (!leg.effectiveTime) return sk.adminDelivery.windows[leg.timeWindow]
+  const time = formatClockTime(leg.effectiveTime)
+  if (leg.phoneConfirmation?.agreedTime)
+    return sk.adminDelivery.phone.headAgreed.replace('{time}', time)
+  if (leg.phoneConfirmation) return sk.adminDelivery.phone.headConfirmed.replace('{time}', time)
+  return sk.adminDelivery.requestedTime.replace('{time}', time)
+}
+
 const kmValid = (id: number) => /^\d{1,4}$/.test(kmInput.value[id] ?? '')
 const correctionValid = (id: number) => kmValid(id) && correctionReason.value.trim() !== ''
 </script>
@@ -275,12 +312,7 @@ const correctionValid = (id: number) => kmValid(id) && correctionReason.value.tr
           <p class="delivery-admin__leg-head">
             <strong>{{ formatDay(leg.day) }}</strong>
             ·
-            <template v-if="leg.requestedTime">
-              {{
-                sk.adminDelivery.requestedTime.replace('{time}', formatClockTime(leg.requestedTime))
-              }}
-            </template>
-            <template v-else>{{ sk.adminDelivery.windows[leg.timeWindow] }}</template>
+            {{ legHeadTime(leg) }}
             · {{ sk.adminDelivery.legs[leg.leg] }}
             <!-- #285: a stored Reservation state (Pending), so a solid chip (FR-28). -->
             <StateChip
@@ -301,6 +333,70 @@ const correctionValid = (id: number) => kmValid(id) && correctionReason.value.tr
               leg.customerPhone
             }}</a>
           </p>
+          <!-- D-80 (#321): the phone call that confirms the time (D-75). -->
+          <div class="delivery-admin__phone">
+            <template v-if="leg.phoneConfirmation">
+              <p class="delivery-admin__done">
+                {{
+                  leg.phoneConfirmation.agreedTime
+                    ? sk.adminDelivery.phone.agreed
+                        .replace('{time}', formatClockTime(leg.phoneConfirmation.agreedTime))
+                        .replace('{when}', formatDateTime(leg.phoneConfirmation.confirmedAt))
+                    : sk.adminDelivery.phone.confirmed.replace(
+                        '{when}',
+                        formatDateTime(leg.phoneConfirmation.confirmedAt),
+                      )
+                }}
+              </p>
+              <p
+                v-if="leg.phoneConfirmation.agreedTime && leg.requestedTime"
+                class="delivery-admin__note"
+              >
+                {{
+                  sk.adminDelivery.phone.originalRequest.replace(
+                    '{time}',
+                    formatClockTime(leg.requestedTime),
+                  )
+                }}
+              </p>
+            </template>
+            <p v-else class="delivery-admin__note">{{ sk.adminDelivery.phone.notYet }}</p>
+            <form
+              v-if="!leg.phoneConfirmation || phoneEditing === leg.deliveryId"
+              class="delivery-admin__row"
+              @submit.prevent="confirmByPhone(leg)"
+            >
+              <AppField :label="sk.adminDelivery.phone.timeLabel">
+                <template #default="slotProps">
+                  <select :id="slotProps.id" v-model="phoneTime[leg.deliveryId]">
+                    <option value="">
+                      {{
+                        leg.requestedTime
+                          ? sk.adminDelivery.phone.asRequestedAt.replace(
+                              '{time}',
+                              formatClockTime(leg.requestedTime),
+                            )
+                          : sk.adminDelivery.phone.asRequested
+                      }}
+                    </option>
+                    <option v-for="time in times" :key="time" :value="time">
+                      {{ formatClockTime(time) }}
+                    </option>
+                  </select>
+                </template>
+              </AppField>
+              <AppButton
+                type="submit"
+                variant="secondary"
+                :pending="pending === `phone-${leg.deliveryId}`"
+              >
+                {{ sk.adminDelivery.phone.confirmAction }}
+              </AppButton>
+            </form>
+            <AppButton v-else variant="quiet" @click="startPhoneEdit(leg)">
+              {{ sk.adminDelivery.phone.changeAction }}
+            </AppButton>
+          </div>
           <p v-if="!leg.outsideZone && leg.fee" class="delivery-admin__note">
             {{
               leg.fee.amount === 0
@@ -524,6 +620,17 @@ const correctionValid = (id: number) => kmValid(id) && correctionReason.value.tr
   display: flex;
   flex-direction: column;
   gap: var(--ht-space-2);
+}
+
+.delivery-admin__phone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ht-space-2);
+  padding: var(--ht-space-2) 0;
+}
+
+.delivery-admin__phone p {
+  margin: 0;
 }
 
 .delivery-admin__done {

@@ -32,6 +32,8 @@ const leg = (overrides: Partial<ScheduledLeg>): ScheduledLeg =>
     distanceKm: 8,
     feeAttested: false,
     feePayment: null,
+    phoneConfirmation: null,
+    effectiveTime: '09:00',
     customerName: 'Jana',
     customerPhone: '+421900000000',
     ...overrides,
@@ -132,6 +134,27 @@ describe('buildAdminToday (S-31, D-79)', () => {
       [2, false, true],
     ])
     expect(view.tomorrowDeliveries[0]!.feeToAttest).toBe(false)
+  })
+
+  it('shows the agreed time and flags a leg still to call (D-80)', () => {
+    const view = buildAdminToday({
+      ...empty(),
+      legs: [
+        leg({ deliveryId: 1 }),
+        leg({
+          deliveryId: 2,
+          phoneConfirmation: { agreedTime: '11:00', confirmedAt: new Date() },
+          effectiveTime: '11:00',
+        }),
+      ],
+    })
+
+    expect(
+      view.deliveries.map((l) => [l.deliveryId, l.needsCall, l.phoneConfirmed, l.effectiveTime]),
+    ).toEqual([
+      [1, true, false, '09:00'],
+      [2, false, true, '11:00'],
+    ])
   })
 
   it('carries the Asset of an Overdue Possession, for the link to S-13', () => {
