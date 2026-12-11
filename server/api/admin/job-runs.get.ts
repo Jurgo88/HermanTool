@@ -1,5 +1,6 @@
 import { useRuntimeConfig } from '#imports'
 import { createDatabaseClient } from '../../utils/db'
+import { isErasureStale } from '../../utils/admin-attention'
 import { getJobRunStatuses } from '../../utils/job-run-ledger'
 import { requireOperator } from '../../utils/operator-session'
 
@@ -14,7 +15,10 @@ export default defineEventHandler(async (event) => {
   const sql = createDatabaseClient(config.databaseUrl)
 
   try {
-    return await getJobRunStatuses(sql, operator.tenantId)
+    const statuses = await getJobRunStatuses(sql, operator.tenantId)
+    // #315: the staleness rule lives on the server (no date arithmetic in
+    // the browser); S-21 and the OperatorBar dot read the same answer.
+    return { statuses, erasureStale: isErasureStale(statuses, new Date()) }
   } finally {
     await sql.end()
   }

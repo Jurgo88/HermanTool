@@ -116,16 +116,13 @@ async function findShortfallDay(
   return null
 }
 
-// FR-28/FR-29/D-17: an Overdue is a RentalAgreement whose Possession has
-// outlived its Reservation's RentalPeriod — handoverInAt still null,
-// past the period's own end day. Ranked by shortfallDay ascending, with
-// null (unaffected) last (Finding 12) — never by days late, which FR-29
-// explicitly rejects as the ranking key.
-export async function listOverdue(
-  deps: OverdueNoShowViewsDeps,
-  params: { tenantId: TenantId; today: string; now?: Date },
-): Promise<OverdueEntry[]> {
-  const { tenantId, today, now = new Date() } = params
+// The Possessions that are Overdue right now, unranked and undescribed —
+// shared by the Overdue list and the admin attention count (#315).
+async function overduePossessions(
+  deps: Pick<OverdueNoShowViewsDeps, 'availabilityRepo' | 'handoverRepo'>,
+  params: { tenantId: TenantId; today: string; now: Date },
+): Promise<{ reservation: Reservation; rentalAgreement: RentalAgreement }[]> {
+  const { tenantId, today, now } = params
   // D-67 (#289): an hourly Reservation ending today is Overdue too, once its
   // end plus the tolerance has passed — derived from the clock, never stored.
   const endingToday = (await deps.availabilityRepo.listReservationsEndingOn(tenantId, today)).filter(
@@ -136,15 +133,44 @@ export async function listOverdue(
     ...endingToday,
   ]
 
-  const entries: OverdueEntry[] = []
-  const shortfallByAssetType = new Map<number, string | null>()
-
+  const overdue: { reservation: Reservation; rentalAgreement: RentalAgreement }[] = []
   for (const reservation of candidates) {
     const rentalAgreement = await deps.handoverRepo.getRentalAgreementByReservation(tenantId, reservation.id)
     // never handed out, already back, or already declared LostAsset (#26) —
     // nothing left to get back through this view (D-17, FR-31).
     if (!rentalAgreement || rentalAgreement.handoverInAt || rentalAgreement.declaredLostAt) continue
+    overdue.push({ reservation, rentalAgreement })
+  }
+  return overdue
+}
 
+// #315 (S-23, FR-28): how many Possessions are Overdue — derived, never stored.
+export async function countOverdue(
+  deps: Pick<OverdueNoShowViewsDeps, 'availabilityRepo' | 'handoverRepo'>,
+  params: { tenantId: TenantId; today: string; now?: Date },
+): Promise<number> {
+  const { now = new Date(), ...rest } = params
+  return (await overduePossessions(deps, { ...rest, now })).length
+}
+
+// FR-28/FR-29/D-17: an Overdue is a RentalAgreement whose Possession has
+// outlived its Reservation's RentalPeriod — handoverInAt still null,
+// past the period's own end day. Ranked by shortfallDay ascending, with
+// null (unaffected) last (Finding 12) — never by days late, which FR-29
+// explicitly rejects as the ranking key.
+export async function listOverdue(
+  deps: OverdueNoShowViewsDeps,
+  params: { tenantId: TenantId; today: string; now?: Date },
+): Promise<OverdueEntry[]> {
+  const { tenantId, today, now = new Date() } = params
+  const entries: OverdueEntry[] = []
+  const shortfallByAssetType = new Map<number, string | null>()
+
+  for (const { reservation, rentalAgreement } of await overduePossessions(deps, {
+    tenantId,
+    today,
+    now,
+  })) {
     if (!shortfallByAssetType.has(reservation.assetTypeId)) {
       const shortfallDay = await findShortfallDay(deps, { tenantId, assetTypeId: reservation.assetTypeId, from: today })
       shortfallByAssetType.set(reservation.assetTypeId, shortfallDay)

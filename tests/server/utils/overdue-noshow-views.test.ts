@@ -17,7 +17,7 @@ import {
   createFakeHandoverPossessionRepository,
   type FakeHandoverPossessionRepository,
 } from '../contexts/handover-possession/fake-repository'
-import { listNoShows, listOverdue, type OverdueNoShowViewsDeps } from '../../../server/utils/overdue-noshow-views'
+import { countOverdue, listNoShows, listOverdue, type OverdueNoShowViewsDeps } from '../../../server/utils/overdue-noshow-views'
 import type { CatalogRepository } from '../../../server/contexts/catalog'
 import type { CustomerIdentityComplianceRepository } from '../../../server/contexts/customer-identity-compliance'
 
@@ -190,6 +190,19 @@ describe('listOverdue (FR-28, FR-29, D-17, W6, Finding 12)', () => {
 
     const overdue = await listOverdue(deps, { tenantId: tenantA, today: TODAY })
     expect(overdue).toHaveLength(0)
+  })
+
+  it('counts the Overdue Possessions the list shows — derived, never stored (#315, FR-28)', async () => {
+    const late = await confirmedReservation(HAMMER, '2026-03-05', '2026-03-07')
+    await handOverAndLeaveOpen(late.id, HAMMER)
+    const running = await confirmedReservation(HAMMER, '2026-03-08', '2026-03-15')
+    await handOverAndLeaveOpen(running.id, HAMMER)
+    await confirmedReservation(SCAFFOLD, '2026-03-05', '2026-03-07') // never handed out: NoShow, not Overdue
+
+    expect(await countOverdue(deps, { tenantId: tenantA, today: TODAY })).toBe(1)
+    expect(await countOverdue(deps, { tenantId: tenantA, today: TODAY })).toBe(
+      (await listOverdue(deps, { tenantId: tenantA, today: TODAY })).length,
+    )
   })
 
   it("ranks by earliest shortfall day, not by days late — an Overdue with no future demand pressure ranks last even though it's overdue longer (Finding 12)", async () => {

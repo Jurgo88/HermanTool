@@ -568,6 +568,15 @@ export const sk = {
     menuToggleLabelAnonymous: 'Nastavenia a odhlásenie',
     signedInCaption: 'Prihlásený',
     menuOperationsHeading: 'Prevádzka',
+    // #315: the counts on the bar, spelled out for a screen reader.
+    attention: {
+      counterToday: 'dnes {count}',
+      counterOverdue: 'po termíne {count}',
+      waiting: 'čaká {count}',
+      systemProblem: 'v stave systému je problém',
+      systemProblemShort: 'Problém',
+      overflow: '9+',
+    },
     // The counter's own bar (S-08): the way back to the admin surface.
     counterSuffix: 'Pult',
     adminLink: 'Administrácia',
