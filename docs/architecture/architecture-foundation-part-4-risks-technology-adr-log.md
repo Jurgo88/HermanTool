@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -356,6 +356,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-78** | **Catalog images are uploaded by the Operator to a dedicated R2 bucket, several per AssetType (position 0 is primary), and served same-origin. The 44 shipped files migrate into it once.** | P4 §16.14 | accepted — owner decision 7 Dec 2026; supersedes D-56 |
 | **D-79** | **`S-31` Dnes: a read-only overview of the Tenant's day (and a short look at tomorrow) at `/admin` is the admin's home; it composes existing views and links to where the work is done. Post-login stays the counter.** | P4 §16.15 | accepted — owner decision 11 Dec 2026; amends D-63 (brand link) |
 | **D-80** | **The Operator's phone call confirming a Delivery/Collection time is recorded, append-only, no PIN; a different time agreed on the call becomes the leg's time while the Customer's request stays as asked; legs today and tomorrow without a call are counted.** | P4 §16.16 | accepted — owner decision 11 Dec 2026; completes D-75 |
+| **D-81** | **Returning an Asset to the pool (D-09) is PIN-confirmed and attributed to the PIN's Operator; FR-36's list of PIN-gated attestations gains it.** | P4 §16.17 | accepted — owner decision 11 Dec 2026; extends FR-36 / D-48 |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -1131,6 +1132,22 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 **Consequences:** one table, one route (`POST /api/admin/delivery/:id/phone-confirmation`), a few lines on `S-29` and `S-31`.
 
 **Left open:** none.
+
+## 16.17 PIN for returning an Asset to the pool (11 December 2026)
+
+### D-81 — Return to the pool is PIN-confirmed (extends FR-36, D-48)
+
+**Decided by the owner on 11 December 2026** (#243), revisiting the 18 November 2026 choice to ship "Vrátiť do dostupných" (#236) without a PIN.
+
+**Context:** returning an Asset to the pool moves no money and creates no evidence, so FR-36 did not list it. But the counter phone is shared (F8): without a PIN the Asset history names whoever signed in that morning, not the person who inspected the Asset and put it back on offer — the one fact a later dispute about its condition turns on.
+
+**Decision:**
+- `POST /api/handover/rental-agreements/:id/return-to-pool` requires `pin`; the action is attributed to `verifyOperatorPin`'s Operator, exactly as the LostAsset declaration is (FR-34, D-16). A wrong PIN is `InvalidPinError` (401 with its code, D-50).
+- `S-13` opens `<PinPrompt>` (D-48: at the moment of the action, never remembered) before the call.
+- FR-36's list of PIN-gated attestations — DepositTaken, DepositReturned, ConditionReport, LostAsset declaration — gains the return to the pool. Part 3 is frozen; this entry records the extension.
+- Nothing else changes: the server still refuses before X+1 and before Settlement (D-09, D-77 for hourly Reservations).
+
+**Consequences:** one more PIN prompt on a low-frequency action.
 
 ## Appendix — Open Questions
 

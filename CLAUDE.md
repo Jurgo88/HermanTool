@@ -66,6 +66,8 @@ NORMATIVE. Read it before implementing anything non-trivial.
   D-75): append-only `delivery_phone_confirmations`, no PIN, latest in force;
   an agreed time becomes the leg's time (`effectiveDeliveryTime`), the
   request stays; legs today/tomorrow without a call are counted
+- Part 4 §16.17 — returning an Asset to the pool is PIN-confirmed (D-81,
+  extends FR-36's PIN list and D-48)
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)
