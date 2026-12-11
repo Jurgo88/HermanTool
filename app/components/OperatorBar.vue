@@ -164,21 +164,45 @@ watch(
   },
 )
 
+// --- Admin: the bar sticks (S-23, #314). Its measured height is published
+// as --ht-operator-bar-height so the page can keep focused and scrolled-to
+// content clear of it (scroll-padding in the admin layout, WCAG 2.4.11).
+const bar = ref<HTMLElement | null>(null)
+let barObserver: ResizeObserver | null = null
+
+function publishBarHeight() {
+  const el = bar.value
+  if (!el) return
+  const sticks = getComputedStyle(el).position === 'sticky'
+  document.documentElement.style.setProperty(
+    '--ht-operator-bar-height',
+    `${sticks ? el.offsetHeight : 0}px`,
+  )
+}
+
 onMounted(() => {
   revealActiveLink()
   window.addEventListener('resize', updateFades, { passive: true })
+  if (!onCounter.value && bar.value) {
+    barObserver = new ResizeObserver(publishBarHeight)
+    barObserver.observe(bar.value)
+    window.addEventListener('resize', publishBarHeight, { passive: true })
+  }
 })
 
 onBeforeUnmount(() => {
   stopListening()
   window.removeEventListener('resize', updateFades)
+  window.removeEventListener('resize', publishBarHeight)
+  barObserver?.disconnect()
+  document.documentElement.style.removeProperty('--ht-operator-bar-height')
 })
 
 await load()
 </script>
 
 <template>
-  <header class="operator-bar" :class="{ 'operator-bar--counter': onCounter }">
+  <header ref="bar" class="operator-bar" :class="{ 'operator-bar--counter': onCounter }">
     <div class="operator-bar__top">
       <NuxtLink
         :to="onCounter ? '/admin/counter' : '/admin/statistics'"
@@ -330,6 +354,18 @@ await load()
   background: var(--ht-ink);
   color: var(--ht-paper);
   padding-top: var(--ht-safe-top);
+}
+
+/* Admin: navigation and the signed-in Operator stay in reach on long lists
+ * (Katalóg, Kusy a štítky). Not on a short viewport (a phone on its side),
+ * where two rows of chrome would eat the page. The menu panel and native
+ * <dialog>s (top layer) still sit above it. */
+@media (min-height: 560px) {
+  .operator-bar:not(.operator-bar--counter) {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
 }
 
 .operator-bar__top {
