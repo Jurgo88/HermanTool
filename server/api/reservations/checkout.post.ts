@@ -17,6 +17,8 @@ import {
   translateCustomerIdentityComplianceError,
 } from '../../utils/customer-identity-compliance-deps'
 import { MARKETING_CONSENT_TEXT_VERSION } from '#shared/marketing-consent'
+import { linkGroupToProfile } from '../../utils/customer-profile-links'
+import { findCustomerProfile } from '../../utils/customer-session'
 import {
   LogisticsDeliveryError,
   assertDeliveryTimesChosen,
@@ -36,7 +38,8 @@ import { createCatalogDeps } from '../../utils/catalog-deps'
 import { assertOnlinePaymentEnabled } from '../../utils/online-payment'
 
 // W1, FR-06, D-14: entry point of the checkout flow — public, no
-// Operator/Customer session (D-14: Customer has no account). Issues the
+// Operator session; a Customer may be signed in to an optional
+// CustomerProfile (D-82), which only links the group. Issues the
 // httpOnly cookie (server/utils/checkout-session.ts) that scopes the
 // rest of this browser's pre-payment flow (accept-terms,
 // checkout-session) to the ReservationGroup just created.
@@ -127,6 +130,18 @@ export default defineEventHandler(async (event) => {
       reservationGroupId: group.id,
       quoted: quotedDeliveries,
     })
+
+    // D-82: a checkout while signed in joins the person's CustomerProfile.
+    // Guest checkout is unchanged; a sign-in that cannot be resolved never
+    // fails the checkout — the group simply stays unlinked.
+    const signedIn = await findCustomerProfile(event).catch(() => null)
+    if (signedIn) {
+      await linkGroupToProfile(availability.sql, {
+        tenantId,
+        reservationGroupId: group.id,
+        profileId: signedIn.profile.id,
+      })
+    }
 
     // #216: recorded with the Customer, only on an explicit yes, with the
     // version of the text shown — refused if the page showed another one.

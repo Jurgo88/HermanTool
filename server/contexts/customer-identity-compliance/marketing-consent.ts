@@ -26,7 +26,8 @@ export interface MarketingConsentEvent {
   customerId: number | null
   granted: boolean
   consentTextVersion: string | null
-  source: 'checkout' | 'unsubscribe'
+  // D-82: 'profile' — the choice made in the person's CustomerProfile.
+  source: 'checkout' | 'unsubscribe' | 'profile'
   recordedAt: Date
 }
 

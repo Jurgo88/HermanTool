@@ -102,3 +102,25 @@ export {
   reanchorCustomerRetentionDeadlineAtLoss,
   reanchorRetentionDeadlineForCustomer,
 } from './retention'
+
+// D-82: the optional CustomerProfile.
+export type {
+  CustomerProfile,
+  CustomerProfileAddress,
+  CustomerProfileRepository,
+} from './customer-profile'
+export {
+  CustomerProfileAddressLimitError,
+  CustomerProfileAddressNotFoundError,
+  CustomerProfileNotFoundError,
+  InvalidCustomerProfileError,
+  MAX_PROFILE_ADDRESSES,
+  addCustomerProfileAddress,
+  createPostgresCustomerProfileRepository,
+  deleteCustomerProfileAddress,
+  ensureCustomerProfile,
+  profileMarketingConsent,
+  setProfileMarketingConsent,
+  updateCustomerProfileAddress,
+  updateCustomerProfileDetails,
+} from './customer-profile'
