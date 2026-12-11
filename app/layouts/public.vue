@@ -46,26 +46,7 @@ const draftUnits = computed(() => lines.value.reduce((sum, line) => sum + line.q
       </div>
     </header>
     <slot />
-    <footer class="public-surface__footer">
-      <!-- D-59 (#301): who rents the tools and how to reach them, on every
-        public page. -->
-      <div class="public-surface__identity">
-        <span>{{ sk.publicFooter.company }}</span>
-        <a v-if="shopInfo?.phone && shopInfo.phoneHref" :href="shopInfo.phoneHref">
-          {{ sk.publicFooter.phoneLabel }} {{ shopInfo.phone }}
-        </a>
-        <a v-if="shopInfo?.email" :href="`mailto:${shopInfo.email}`">
-          {{ sk.publicFooter.emailLabel }} {{ shopInfo.email }}
-        </a>
-      </div>
-      <NuxtLink to="/podmienky">{{ sk.publicFooter.termsLink }}</NuxtLink>
-      <NuxtLink to="/sukromie">{{ sk.publicFooter.privacyLink }}</NuxtLink>
-      <!-- The way in for Rent Star's own people. Customers have no account
-        (D-14), so it is not in the header where a Customer would look for one. -->
-      <NuxtLink to="/login" class="public-surface__staff-link">{{
-        sk.publicFooter.staffLogin
-      }}</NuxtLink>
-    </footer>
+    <PublicFooter :info="shopInfo" />
   </div>
 </template>
 
@@ -188,41 +169,5 @@ const draftUnits = computed(() => lines.value.reduce((sum, line) => sum + line.q
 .public-header a:focus-visible {
   outline: 3px solid var(--ht-on-brand);
   outline-offset: 2px;
-}
-
-.public-surface__footer a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--ht-hit-min);
-}
-
-/* Its own row on every width, set apart from the pages a Customer reads. */
-.public-surface__footer .public-surface__staff-link {
-  flex: 1 0 100%;
-  justify-content: center;
-  margin-top: var(--ht-space-2);
-  padding-top: var(--ht-space-2);
-  border-top: 1px solid var(--ht-line);
-}
-
-.public-surface__identity {
-  flex: 1 0 100%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 0 var(--ht-space-4);
-  color: var(--ht-ink-muted);
-}
-
-.public-surface__footer {
-  flex-wrap: wrap;
-  margin-top: auto;
-  padding: var(--ht-space-5) var(--ht-space-5) calc(var(--ht-space-5) + var(--ht-safe-bottom));
-  display: flex;
-  gap: var(--ht-space-4);
-  justify-content: center;
-  font-size: var(--ht-text-2);
-  color: var(--ht-ink-muted);
 }
 </style>
