@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -357,6 +357,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-79** | **`S-31` Dnes: a read-only overview of the Tenant's day (and a short look at tomorrow) at `/admin` is the admin's home; it composes existing views and links to where the work is done. Post-login stays the counter.** | P4 §16.15 | accepted — owner decision 11 Dec 2026; amends D-63 (brand link) |
 | **D-80** | **The Operator's phone call confirming a Delivery/Collection time is recorded, append-only, no PIN; a different time agreed on the call becomes the leg's time while the Customer's request stays as asked; legs today and tomorrow without a call are counted.** | P4 §16.16 | accepted — owner decision 11 Dec 2026; completes D-75 |
 | **D-81** | **Returning an Asset to the pool (D-09) is PIN-confirmed and attributed to the PIN's Operator; FR-36's list of PIN-gated attestations gains it.** | P4 §16.17 | accepted — owner decision 11 Dec 2026; extends FR-36 / D-48 |
+| **D-82** | **A Customer may keep an optional CustomerProfile, signed in by an e-mail link through Supabase Auth: it prefills checkout, lists the person's ReservationGroups, keeps Delivery addresses and the marketing choice. The per-group Customer record stays as D-14 has it; guest checkout stays. Kept until the person deletes it (owner; counsel to confirm).** | P4 §16.18 | accepted — owner decision 11 Dec 2026; amends D-14 (no persistent identity), resolves #306 (option C) |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -501,7 +502,7 @@ Parts 1–3 remain frozen. D-38 and D-42 are the only two of these that touch a 
 
 **Trade-offs:** (a) builds a UI surface, a consent-state cookie of its own, and a piece of user friction against cookies that, on inspection, need no consent in the first place — training Visitors to click through a banner that protects nothing is worse than not asking, because it teaches the same reflex for the day a banner *does* matter. (b) costs one audit.
 
-**The inventory.** Every cookie this platform sets, found by grepping every `setCookie` call in `server/`: `ht_operator_at` / `ht_operator_rt` (`server/utils/operator-session.ts` — the Operator's own session, D-22) and `ht_checkout_group` (`server/utils/checkout-session.ts` — scopes the checkout → accept-terms → pay sequence to the browser that started it, D-14). All three are httpOnly, first-party, and set only in service of an action the person in front of the browser explicitly took (logging in as an Operator; starting a checkout) — the ePrivacy Directive Article 5(3) "strictly necessary for the service explicitly requested" exemption, which is what FR-38 exists to satisfy compliance with in the first place. No analytics, no advertising, no third-party embed sets anything. Client-side code sets no cookie of its own (`app/` has no `document.cookie` or `useCookie` call).
+**The inventory.** Every cookie this platform sets, found by grepping every `setCookie` call in `server/`: `ht_operator_at` / `ht_operator_rt` (`server/utils/operator-session.ts` — the Operator's own session, D-22) and `ht_checkout_group` (`server/utils/checkout-session.ts` — scopes the checkout → accept-terms → pay sequence to the browser that started it, D-14). (§16.18, D-82, adds `ht_customer_at` / `ht_customer_rt` and `ht_customer_pkce` for the optional CustomerProfile sign-in, same properties.) All three are httpOnly, first-party, and set only in service of an action the person in front of the browser explicitly took (logging in as an Operator; starting a checkout) — the ePrivacy Directive Article 5(3) "strictly necessary for the service explicitly requested" exemption, which is what FR-38 exists to satisfy compliance with in the first place. No analytics, no advertising, no third-party embed sets anything. Client-side code sets no cookie of its own (`app/` has no `document.cookie` or `useCookie` call).
 
 **A second thing the inventory found, and where it does *not* belong.** `sentry.client.config.ts` (D-29/IR-05) shipped with Sentry's default client integrations, which include automatic browser-session tracking — a network beacon to Sentry on every page load and route change, for every Visitor, not only ones who error. Read directly against the installed SDK: this touches no cookie and no `localStorage`/`sessionStorage`, so it does not implicate FR-38 at all. It is real, though — it is a per-Visitor request to a third-party processor — and it belongs in OQ #4's controller-processor conversation, not this one. Disabled pending that conversation (issue #81), since NFR-04 already scoped Sentry to "error tracking only" and nobody had opted into session tracking specifically.
 
@@ -1148,6 +1149,33 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 - Nothing else changes: the server still refuses before X+1 and before Settlement (D-09, D-77 for hourly Reservations).
 
 **Consequences:** one more PIN prompt on a low-frequency action.
+
+## 16.18 Customer profiles (11 December 2026)
+
+### D-82 — An optional CustomerProfile, signed in by an e-mail link (amends D-14)
+
+**Decided by the owner on 11 December 2026**, choosing option C of #306 (`docs/client-feedback/2026-12-10-navrhy-rozhodnuti-zakaznik.md`).
+
+**Context:** D-14 made checkout guest-only: a Customer record belongs to exactly one ReservationGroup and is never deduplicated, so a returning Customer types everything again and cannot see what they rented. The owner wants returning Customers to sign in, have their details filled in, see their Reservations, keep Delivery addresses and manage the marketing choice themselves.
+
+**Considered:** (a) remember details on the device only (#306 A); (b) a link by e-mail for each visit (#306 B); (c) a persistent profile with sign-in (#306 C). For (c), sign-in by (c1) Supabase Auth or (c2) our own link through Resend.
+
+**Decision: (c), signed in through Supabase Auth (c1), by an e-mail link first.**
+
+- **Ubiquitous Language — CustomerProfile:** a person's own, optional, persistent record with this Tenant: name, phone, the e-mail they sign in with, Delivery addresses, the marketing choice. It is **not** a Customer. The **Customer** keeps D-14's meaning — the contact details captured for one ReservationGroup, as given at checkout, never deduplicated, erased on D-69's clock. A CustomerProfile prefills checkout and links the person's ReservationGroups; editing it never rewrites a past Customer. (Never "account" — banned term.)
+- **Sign-in (D-25, D-31):** Supabase Auth's e-mail link with PKCE, driven from Nitro only — the browser never talks to Supabase Auth and never sees a token. `POST /api/customer/session/link` asks Supabase to e-mail the link (the PKCE verifier in a short-lived httpOnly cookie); the link lands on `/prihlasenie/overenie`, whose page posts the code to `POST /api/customer/session/verify`, which exchanges it and sets the Customer's own httpOnly cookies (`ht_customer_at` / `ht_customer_rt`), separate from the Operator's. The answer to "send me a link" never says whether the e-mail is known. Password and Google sign-in can be switched on later in Supabase Auth without a new sign-in design.
+- **Separation from Operators:** a CustomerProfile is found by the auth identity in `customer_profiles`; `requireOperator` still requires an Operator seat, so a signed-in Customer reaches no admin route. Customer routes (`/api/customer/*`) require a CustomerProfile and are scoped to it and to the seeded Tenant (D-01, FR-33).
+- **Linking ReservationGroups (owner):** a checkout while signed in sets `reservation_groups.customer_profile_id`. On the first sign-in, the person's earlier guest groups whose Customer has the same, now verified, e-mail and is not yet erased are linked too.
+- **Contents (owner):** prefilled checkout; "Moje rezervácie" (the linked groups, read-only, as long as their Customer record exists); saved Delivery addresses (text, as D-74 takes them); the marketing choice, recorded in the existing consent log with source `profile` (#216 pattern: yes/no, timestamp, text version).
+- **Keeping and deleting (owner):** a CustomerProfile is kept until the person deletes it ("Zmazať profil"): the profile, its addresses and the auth identity are deleted, the links on ReservationGroups are cleared; the per-group Customer records stay on D-69's clock (they evidence contracts). Withdrawal of marketing consent is recorded on deletion.
+- **Data (D-30, expand):** `customer_profiles`, `customer_profile_addresses`, nullable `reservation_groups.customer_profile_id`, `profile` added to the consent log's allowed sources. RLS on, no policies.
+- **Cookies (D-42 inventory):** `ht_customer_at`, `ht_customer_rt` (the Customer's own sign-in) and `ht_customer_pkce` (10 minutes, the sign-in in progress) — httpOnly, first-party, set only for an action the person asked for.
+
+**For counsel (added to `docs/client-feedback/2026-12-10-kontrola-podmienok.md` part C):** a new purpose in the privacy notice and its legal basis (contract for the profile, consent for marketing); keeping a profile "until the person deletes it" against data minimisation (a reminder or deletion after long inactivity may be required); the three cookies in the inventory.
+
+**Setup outside the code (Supabase Auth):** e-mail link sign-in enabled; custom SMTP through Resend; a Slovak e-mail template; `https://rentstar.sk/prihlasenie/overenie` (and the preview hosts) in the redirect allow-list.
+
+**Consequences:** guest checkout is unchanged. A person can have several Customer records (one per group) and one CustomerProfile linking them.
 
 ## Appendix — Open Questions
 

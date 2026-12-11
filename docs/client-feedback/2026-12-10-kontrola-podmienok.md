@@ -53,6 +53,12 @@ Nadväzuje na [otázky z 27. 11.](2026-11-27-otazky-k-podmienkam.md), časť
 - **Čl. 3 – obmedzenie zodpovednosti** voči spotrebiteľovi.
 - **Čl. 13 – inšpektorát SOI.** Sídlo je v Bratislave, prevádzka v
   Jacovciach (Nitriansky kraj). Ktorý inšpektorát uviesť?
+- **Zákaznícky profil (D-82, 11. 12.).** Ochrana súkromia potrebuje nový
+  účel (profil, „Moje rezervácie“, uložené adresy) a jeho právny základ
+  (zmluva? oprávnený záujem?). Klient chce profil uchovávať, kým ho
+  zákazník sám nezmaže — obstojí to pri minimalizácii údajov, alebo treba
+  pripomienku či zmazanie po dlhej nečinnosti? Tri nové nevyhnutné cookies
+  (`ht_customer_at`, `ht_customer_rt`, `ht_customer_pkce`) do zoznamu.
 
 ## D. Po stretnutí
 
