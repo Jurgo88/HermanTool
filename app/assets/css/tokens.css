@@ -61,6 +61,9 @@
   --ht-hit-min: 44px; /* admin, public */
   --ht-hit-counter: 56px; /* counter primary controls */
   --ht-motion: 120ms;
+  /* The admin OperatorBar's measured height while it sticks (S-23, #314);
+   * 0 everywhere else. Set at runtime by OperatorBar. */
+  --ht-operator-bar-height: 0px;
   --ht-radius-pill: 999px;
   /* Buttons, chips and catalog tiles. */
   --ht-radius-tile: var(--ht-radius-card);

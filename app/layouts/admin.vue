@@ -29,3 +29,11 @@ usePwaHead('operator', 'public')
   padding-bottom: var(--ht-safe-bottom);
 }
 </style>
+
+<style>
+/* S-23, #314: keep a focused or scrolled-to element clear of the sticky
+ * OperatorBar (WCAG 2.4.11). The height is 0 when the bar does not stick. */
+html:has(.admin-surface) {
+  scroll-padding-top: calc(var(--ht-operator-bar-height) + var(--ht-space-2));
+}
+</style>
