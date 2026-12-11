@@ -8,7 +8,6 @@
 // currently open on this Asset — both append a new fact, neither edits
 // what is already recorded (P1).
 import { sk } from '~/i18n/sk'
-import { loginLocation } from '~/utils/operator-redirect'
 import type { PhotoState } from '~/components/PhotoCapture.vue'
 import type { AttestationHistoryEntryView } from '~/components/AttestationTimeline.vue'
 import { getErrorCode } from '~/utils/error-code'
@@ -42,7 +41,7 @@ interface HistoryResponse {
 const route = useRoute()
 const assetId = Number(route.params.assetId)
 const requestFetch = useRequestFetch()
-const nuxtApp = useNuxtApp()
+const handleAuthError = useOperatorAuthError()
 
 const asset = ref<AssetView | null>(null)
 const assetTypeName = ref<string | null>(null)
@@ -69,12 +68,10 @@ const returnToPoolAgreement = computed(() =>
 )
 
 async function handleFetchError(err: unknown): Promise<boolean> {
-  const statusCode = (err as { statusCode?: number })?.statusCode
+  // #313: an ended sign-in is asked for again over the page (S-23);
+  // a wrong PIN (also a 401) falls through to its own message.
+  if ((await handleAuthError(err)) !== 'unhandled') return true
   const code = getErrorCode(err)
-  if (statusCode === 401 && code !== 'InvalidPinError') {
-    await nuxtApp.runWithContext(() => navigateTo(loginLocation(useRoute().fullPath)))
-    return true
-  }
   errorMessage.value = null
   errorCode.value = code ?? 'UNKNOWN'
   return false

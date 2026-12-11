@@ -31,6 +31,7 @@ const requestFetch = useRequestFetch()
 const route = useRoute()
 
 const displayName = ref<string | null>(null)
+const reauth = useOperatorReauth()
 const loggingOut = ref(false)
 
 // Order of use, not order of build (S-23).
@@ -132,8 +133,10 @@ const menuToggleLabel = computed(() =>
 
 async function load() {
   try {
-    const me = await requestFetch<{ displayName: string }>('/api/operators/me')
+    const me = await requestFetch<{ id: string; displayName: string }>('/api/operators/me')
     displayName.value = me.displayName
+    // #313: who this page belongs to, should the sign-in end mid-task.
+    reauth.state.value.operatorId = me.id
   } catch (err: unknown) {
     const statusCode = (err as { statusCode?: number })?.statusCode
     if (statusCode === 401) {

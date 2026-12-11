@@ -15,6 +15,7 @@ usePwaHead('operator')
 <template>
   <div data-surface="counter" class="counter-surface">
     <slot />
+    <OperatorReauthDialog />
   </div>
 </template>
 

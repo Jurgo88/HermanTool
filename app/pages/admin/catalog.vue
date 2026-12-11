@@ -3,8 +3,8 @@
 // from the counter interaction). Every request goes through the Nitro
 // routes under server/api/catalog/asset-types/*, which gate on
 // requireOperator — a 401 here means the session is missing or expired,
-// so this page sends the Operator back to /login rather than showing an
-// error.
+// so this page sends the Operator back to /login (mid-task: asks for the
+// password over the page instead, #313) rather than showing an error.
 //
 // Three tabs (owner review, 20 October 2026): the tools as a searchable
 // list, edited in a side panel (C-29); every day rate and deposit in one
@@ -14,7 +14,6 @@
 // goes through ConfirmAction (C-19).
 import { sk } from '~/i18n/sk'
 import { formatMoney } from '~/utils/format'
-import { loginLocation } from '~/utils/operator-redirect'
 import { getErrorCode } from '~/utils/error-code'
 import type { EditableAssetType } from '~/components/AssetTypeEditor.vue'
 import type { CatalogImageView } from '~/components/CatalogImageGallery.vue'
@@ -36,7 +35,7 @@ interface Entry {
 // the top of setup, before any `await` — that's the only point where
 // Nuxt's composable context is guaranteed available. runWithContext()
 // below re-establishes it inside the nested async catch handlers.
-const nuxtApp = useNuxtApp()
+const handleAuthError = useOperatorAuthError()
 const requestFetch = useRequestFetch()
 const route = useRoute()
 const router = useRouter()
@@ -78,11 +77,7 @@ async function loadEditorOptions() {
 }
 
 async function handleFetchError(err: unknown) {
-  const statusCode = (err as { statusCode?: number })?.statusCode
-  if (statusCode === 401) {
-    await nuxtApp.runWithContext(() => navigateTo(loginLocation(useRoute().fullPath)))
-    return
-  }
+  if ((await handleAuthError(err)) !== 'unhandled') return
   errorCode.value = getErrorCode(err) ?? 'UNKNOWN'
 }
 

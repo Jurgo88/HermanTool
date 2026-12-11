@@ -4,7 +4,8 @@
 // through GET /api/admin/job-runs (route path unchanged — only this
 // page moved), which gates on requireOperator — a 401 here means the
 // session is missing or expired, so this page sends the Operator back
-// to /login rather than showing an error.
+// to /login (mid-task: asks for the password over the page instead, #313)
+// rather than showing an error.
 //
 // NFR-14's own argument: every other failure in this product is loud —
 // a scan fails, a payment fails, the Operator sees it. The erasure job
@@ -43,7 +44,7 @@ interface JobRunStatusView {
   latestSuccessfulRun: JobRunView | null
 }
 
-const nuxtApp = useNuxtApp()
+const handleAuthError = useOperatorAuthError()
 const requestFetch = useRequestFetch()
 
 const statuses = ref<JobRunStatusView[]>([])
@@ -63,11 +64,7 @@ const problemCount = computed(
 const erasureStale = ref(false)
 
 async function handleFetchError(err: unknown) {
-  const statusCode = (err as { statusCode?: number })?.statusCode
-  if (statusCode === 401) {
-    await nuxtApp.runWithContext(() => navigateTo('/login'))
-    return
-  }
+  if ((await handleAuthError(err)) !== 'unhandled') return
   error.value = sk.common.somethingWentWrong
 }
 
