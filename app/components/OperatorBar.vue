@@ -7,6 +7,15 @@
   guaranteed authenticated, so this component owning the concern keeps
   the layout itself trivial.
 
+  Admin: the surfaces used every week sit in the bar, in order of use —
+  daily work first (Reservations, Delivery), set-up next (catalog,
+  registry), the overview last. Low-frequency tenant surfaces (settings,
+  system status) and the Operator's own (PIN, logout) live behind the
+  Operator's name, so the bar stays one line on a laptop and the name
+  is still the visible attribution. The name button is marked active when
+  the current page is one of those, so the Operator always sees where
+  they are.
+
   `surface="counter"` is the same bar on the counter home (S-08): no admin
   links, so the counter stays single-task, but who is signed in, the way
   back to admin, and logout. Every Operator sees it (FR-36, D-16). -->
@@ -19,9 +28,44 @@ const onCounter = computed(() => props.surface === 'counter')
 
 const nuxtApp = useNuxtApp()
 const requestFetch = useRequestFetch()
+const route = useRoute()
 
 const displayName = ref<string | null>(null)
 const loggingOut = ref(false)
+
+// Order of use, not order of build (S-23).
+const primaryLinks = [
+  { to: '/admin/reservations', label: sk.operatorBar.reservationsLink },
+  { to: '/admin/delivery', label: sk.operatorBar.deliveryLink },
+  { to: '/admin/catalog', label: sk.operatorBar.catalogLink },
+  { to: '/admin/asset-registry', label: sk.operatorBar.assetRegistryLink },
+  { to: '/admin/statistics', label: sk.operatorBar.statisticsLink },
+]
+const operationsLinks = [
+  { to: '/admin/settings', label: sk.operatorBar.settingsLink },
+  { to: '/admin/status', label: sk.operatorBar.statusLink },
+]
+const menuPaths = [...operationsLinks.map((link) => link.to), '/admin/pin']
+
+const menuPathActive = computed(() =>
+  menuPaths.some((path) => route.path === path || route.path.startsWith(`${path}/`)),
+)
+
+const initials = computed(() =>
+  (displayName.value ?? '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join(''),
+)
+
+const menuToggleLabel = computed(() =>
+  displayName.value
+    ? sk.operatorBar.menuToggleLabel.replace('{name}', displayName.value)
+    : sk.operatorBar.menuToggleLabelAnonymous,
+)
 
 async function load() {
   try {
@@ -44,6 +88,92 @@ async function logout() {
   }
 }
 
+// --- The Operator menu: a disclosure, not an ARIA menu — it holds links,
+// and links keep their native keyboard behaviour (Tab, Enter). Escape and a
+// click or focus outside close it.
+const menuId = useId()
+const operationsHeadingId = useId()
+const menuOpen = ref(false)
+const menuRoot = ref<HTMLElement | null>(null)
+const menuToggle = ref<HTMLButtonElement | null>(null)
+
+function closeMenu(returnFocus = false) {
+  if (!menuOpen.value) return
+  menuOpen.value = false
+  if (returnFocus) menuToggle.value?.focus()
+}
+
+function onDocumentPointerDown(event: PointerEvent) {
+  if (menuRoot.value && !menuRoot.value.contains(event.target as Node)) closeMenu()
+}
+
+function onDocumentKeyDown(event: KeyboardEvent) {
+  if (event.key === 'Escape') closeMenu(true)
+}
+
+function onMenuFocusOut(event: FocusEvent) {
+  const next = event.relatedTarget as Node | null
+  if (next && menuRoot.value && !menuRoot.value.contains(next)) closeMenu()
+}
+
+function stopListening() {
+  document.removeEventListener('pointerdown', onDocumentPointerDown)
+  document.removeEventListener('keydown', onDocumentKeyDown)
+}
+
+watch(menuOpen, (open) => {
+  if (open) {
+    document.addEventListener('pointerdown', onDocumentPointerDown)
+    document.addEventListener('keydown', onDocumentKeyDown)
+  } else {
+    stopListening()
+  }
+})
+
+// --- Phone: the links scroll sideways in their own row. The current page is
+// scrolled into view, and a fade on either edge says there is more.
+const nav = ref<HTMLElement | null>(null)
+const fadeStart = ref(false)
+const fadeEnd = ref(false)
+
+function updateFades() {
+  const el = nav.value
+  if (!el) return
+  fadeStart.value = el.scrollLeft > 1
+  fadeEnd.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+}
+
+function revealActiveLink() {
+  const el = nav.value
+  const active = el?.querySelector<HTMLElement>('.operator-bar__link--active')
+  if (el && active) {
+    const start = active.offsetLeft
+    const end = start + active.offsetWidth
+    if (start < el.scrollLeft || end > el.scrollLeft + el.clientWidth) {
+      el.scrollLeft = start - (el.clientWidth - active.offsetWidth) / 2
+    }
+  }
+  updateFades()
+}
+
+watch(
+  () => route.fullPath,
+  () => {
+    closeMenu()
+    nextTick(revealActiveLink)
+  },
+)
+
+onMounted(() => {
+  revealActiveLink()
+  window.addEventListener('resize', updateFades, { passive: true })
+})
+
+onBeforeUnmount(() => {
+  stopListening()
+  window.removeEventListener('resize', updateFades)
+})
+
 await load()
 </script>
 
@@ -62,78 +192,126 @@ await load()
 
       <!-- On a wide screen the links sit in this row; on a phone they move to
         a row of their own below, which scrolls sideways. -->
-      <nav v-if="!onCounter" class="operator-bar__nav" :aria-label="sk.operatorBar.navLabel">
+      <nav
+        v-if="!onCounter"
+        ref="nav"
+        class="operator-bar__nav"
+        :class="{
+          'operator-bar__nav--fade-start': fadeStart,
+          'operator-bar__nav--fade-end': fadeEnd,
+        }"
+        :aria-label="sk.operatorBar.navLabel"
+        @scroll.passive="updateFades"
+      >
         <NuxtLink
-          to="/admin/statistics"
+          v-for="link in primaryLinks"
+          :key="link.to"
+          :to="link.to"
           class="operator-bar__link"
           active-class="operator-bar__link--active"
         >
-          {{ sk.operatorBar.statisticsLink }}
-        </NuxtLink>
-        <NuxtLink
-          to="/admin/reservations"
-          class="operator-bar__link"
-          active-class="operator-bar__link--active"
-        >
-          {{ sk.operatorBar.reservationsLink }}
-        </NuxtLink>
-        <NuxtLink
-          to="/admin/catalog"
-          class="operator-bar__link"
-          active-class="operator-bar__link--active"
-        >
-          {{ sk.operatorBar.catalogLink }}
-        </NuxtLink>
-        <NuxtLink
-          to="/admin/asset-registry"
-          class="operator-bar__link"
-          active-class="operator-bar__link--active"
-        >
-          {{ sk.operatorBar.assetRegistryLink }}
-        </NuxtLink>
-        <NuxtLink
-          to="/admin/status"
-          class="operator-bar__link"
-          active-class="operator-bar__link--active"
-        >
-          {{ sk.operatorBar.statusLink }}
-        </NuxtLink>
-        <NuxtLink
-          to="/admin/delivery"
-          class="operator-bar__link"
-          active-class="operator-bar__link--active"
-        >
-          {{ sk.operatorBar.deliveryLink }}
-        </NuxtLink>
-        <NuxtLink
-          to="/admin/settings"
-          class="operator-bar__link"
-          active-class="operator-bar__link--active"
-        >
-          {{ sk.operatorBar.settingsLink }}
-        </NuxtLink>
-        <NuxtLink
-          to="/admin/pin"
-          class="operator-bar__link"
-          active-class="operator-bar__link--active"
-        >
-          {{ sk.operatorBar.pinLink }}
+          {{ link.label }}
         </NuxtLink>
       </nav>
 
-      <div class="operator-bar__identity">
+      <!-- S-08: unchanged — who, the way back to admin, logout, all visible. -->
+      <div v-if="onCounter" class="operator-bar__identity">
         <span v-if="displayName" class="operator-bar__who">
           {{ sk.operatorBar.signedInAs.replace('{name}', displayName) }}
         </span>
-        <NuxtLink v-if="onCounter" to="/admin/catalog" class="operator-bar__switch">
+        <NuxtLink to="/admin/catalog" class="operator-bar__switch">
           {{ sk.operatorBar.adminLink }}
-        </NuxtLink>
-        <NuxtLink v-else to="/admin/counter" class="operator-bar__switch">
-          {{ sk.operatorBar.counterLink }}
         </NuxtLink>
         <button type="button" class="operator-bar__logout" :disabled="loggingOut" @click="logout">
           {{ loggingOut ? sk.operatorBar.loggingOut : sk.operatorBar.logoutAction }}
         </button>
+      </div>
+
+      <div v-else ref="menuRoot" class="operator-bar__identity" @focusout="onMenuFocusOut">
+        <NuxtLink to="/admin/counter" class="operator-bar__switch">
+          {{ sk.operatorBar.counterLink }}
+        </NuxtLink>
+
+        <button
+          ref="menuToggle"
+          type="button"
+          class="operator-bar__menu-toggle"
+          :class="{ 'operator-bar__menu-toggle--active': menuPathActive }"
+          :aria-label="menuToggleLabel"
+          :aria-expanded="menuOpen"
+          :aria-controls="menuId"
+          @click="menuOpen = !menuOpen"
+        >
+          <span v-if="initials" class="operator-bar__initials" aria-hidden="true">{{
+            initials
+          }}</span>
+          <span v-if="displayName" class="operator-bar__toggle-name">{{ displayName }}</span>
+          <svg
+            class="operator-bar__chevron"
+            :class="{ 'operator-bar__chevron--open': menuOpen }"
+            viewBox="0 0 12 12"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path
+              d="M2.5 4.5 6 8l3.5-3.5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+
+        <div v-show="menuOpen" :id="menuId" class="operator-bar__menu">
+          <p v-if="displayName" class="operator-bar__menu-who">
+            <span class="operator-bar__menu-caption">{{ sk.operatorBar.signedInCaption }}</span>
+            <span class="operator-bar__menu-name">{{ displayName }}</span>
+          </p>
+
+          <p
+            :id="operationsHeadingId"
+            class="operator-bar__menu-caption operator-bar__menu-heading"
+          >
+            {{ sk.operatorBar.menuOperationsHeading }}
+          </p>
+          <ul class="operator-bar__menu-list" :aria-labelledby="operationsHeadingId">
+            <li v-for="link in operationsLinks" :key="link.to">
+              <NuxtLink
+                :to="link.to"
+                class="operator-bar__menu-link"
+                active-class="operator-bar__menu-link--active"
+              >
+                {{ link.label }}
+              </NuxtLink>
+            </li>
+          </ul>
+
+          <hr class="operator-bar__menu-divider" />
+
+          <ul class="operator-bar__menu-list">
+            <li>
+              <NuxtLink
+                to="/admin/pin"
+                class="operator-bar__menu-link"
+                active-class="operator-bar__menu-link--active"
+              >
+                {{ sk.operatorBar.pinLink }}
+              </NuxtLink>
+            </li>
+            <li>
+              <button
+                type="button"
+                class="operator-bar__menu-link operator-bar__menu-logout"
+                :disabled="loggingOut"
+                @click="logout"
+              >
+                {{ loggingOut ? sk.operatorBar.loggingOut : sk.operatorBar.logoutAction }}
+              </button>
+            </li>
+          </ul>
+        </div>
       </div>
     </div>
   </header>
@@ -164,7 +342,7 @@ await load()
   gap: var(--ht-space-4);
   padding: 0 max(var(--ht-space-4), var(--ht-safe-right)) 0
     max(var(--ht-space-4), var(--ht-safe-left));
-  min-height: calc(var(--ht-hit-min) + var(--ht-space-4));
+  min-height: calc(var(--ht-hit-min) + var(--ht-space-3));
 }
 
 .operator-bar__brand {
@@ -196,6 +374,7 @@ await load()
 
 .operator-bar__nav {
   grid-area: nav;
+  position: relative; /* offsetLeft of the links is measured against it */
   display: flex;
   gap: var(--ht-space-1);
   overflow-x: auto;
@@ -206,36 +385,65 @@ await load()
   display: none;
 }
 
-.operator-bar__link {
+/* The mask uses alpha only; any opaque token does. */
+.operator-bar__nav--fade-end {
+  mask-image: linear-gradient(to right, var(--ht-ink) calc(100% - var(--ht-space-6)), transparent);
+}
+
+.operator-bar__nav--fade-start {
+  mask-image: linear-gradient(to left, var(--ht-ink) calc(100% - var(--ht-space-6)), transparent);
+}
+
+.operator-bar__nav--fade-start.operator-bar__nav--fade-end {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    var(--ht-ink) var(--ht-space-6),
+    var(--ht-ink) calc(100% - var(--ht-space-6)),
+    transparent
+  );
+}
+
+.operator-bar__link,
+.operator-bar__menu-toggle {
   flex: none;
   display: inline-flex;
   align-items: center;
   min-height: var(--ht-hit-min);
   padding: 0 var(--ht-space-3);
+  border: 0;
   border-bottom: 3px solid transparent;
+  background: transparent;
   color: var(--ht-line-strong);
+  font: inherit;
   font-weight: 600;
   font-size: var(--ht-text-2);
   text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
   transition:
     color var(--ht-motion),
     border-color var(--ht-motion);
 }
 
-.operator-bar__link:hover {
+.operator-bar__link:hover,
+.operator-bar__menu-toggle:hover,
+.operator-bar__menu-toggle[aria-expanded='true'] {
   color: var(--ht-paper);
 }
 
-.operator-bar__link--active {
+.operator-bar__link--active,
+.operator-bar__menu-toggle--active {
   color: var(--ht-paper);
   border-bottom-color: var(--ht-signal);
 }
 
 .operator-bar__identity {
   grid-area: identity;
+  position: relative; /* anchors the menu */
   display: flex;
   align-items: center;
-  gap: var(--ht-space-3);
+  gap: var(--ht-space-2);
   font-size: var(--ht-text-2);
 }
 
@@ -256,6 +464,7 @@ await load()
   text-transform: uppercase;
   letter-spacing: 0.04em;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .operator-bar__logout {
@@ -272,14 +481,148 @@ await load()
   color: var(--ht-paper);
 }
 
+/* --- Operator menu toggle: initials, the name, a chevron. */
+.operator-bar__menu-toggle {
+  gap: var(--ht-space-2);
+  padding: 0 var(--ht-space-2);
+}
+
+.operator-bar__initials {
+  display: inline-grid;
+  place-items: center;
+  width: var(--ht-space-6);
+  height: var(--ht-space-6);
+  border: 1px solid var(--ht-line-strong);
+  border-radius: var(--ht-radius-pill);
+  font-family: var(--ht-font-condensed);
+  font-weight: 700;
+  font-size: var(--ht-text-1);
+  letter-spacing: 0.04em;
+  color: var(--ht-paper);
+}
+
+.operator-bar__chevron {
+  width: var(--ht-space-3);
+  height: var(--ht-space-3);
+  transition: transform var(--ht-motion);
+}
+
+.operator-bar__chevron--open {
+  transform: rotate(180deg);
+}
+
+/* --- The menu panel: a light card off the dark bar. */
+.operator-bar__menu {
+  position: absolute;
+  top: calc(100% + var(--ht-space-1));
+  right: 0;
+  z-index: 20;
+  min-width: calc(var(--ht-space-7) * 5);
+  padding: var(--ht-space-2) 0;
+  border: 1px solid var(--ht-line);
+  border-radius: var(--ht-radius-card);
+  background: var(--ht-surface);
+  color: var(--ht-ink);
+  box-shadow: var(--ht-shadow-dialog);
+}
+
+.operator-bar__menu-who {
+  display: grid;
+  gap: var(--ht-space-1);
+  margin: 0 0 var(--ht-space-2);
+  padding: var(--ht-space-2) var(--ht-space-4) var(--ht-space-3);
+  border-bottom: 1px solid var(--ht-line);
+}
+
+.operator-bar__menu-caption {
+  font-family: var(--ht-font-condensed);
+  font-weight: 600;
+  font-size: var(--ht-text-1);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ht-ink-muted);
+}
+
+.operator-bar__menu-name {
+  font-weight: 700;
+  font-size: var(--ht-text-3);
+}
+
+.operator-bar__menu-heading {
+  margin: 0;
+  padding: var(--ht-space-1) var(--ht-space-4);
+}
+
+.operator-bar__menu-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.operator-bar__menu-link {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--ht-hit-min);
+  padding: 0 var(--ht-space-4);
+  border: 0;
+  border-left: 3px solid transparent;
+  background: transparent;
+  color: var(--ht-ink);
+  font: inherit;
+  font-size: var(--ht-text-3);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.operator-bar__menu-link:hover {
+  background: var(--ht-surface-sunk);
+}
+
+.operator-bar__menu-link--active {
+  border-left-color: var(--ht-signal-deep);
+  font-weight: 700;
+}
+
+.operator-bar__menu-logout {
+  color: var(--ht-ink-muted);
+}
+
+.operator-bar__menu-divider {
+  margin: var(--ht-space-2) 0;
+  border: 0;
+  border-top: 1px solid var(--ht-line);
+}
+
 .operator-bar a:focus-visible,
 .operator-bar button:focus-visible {
   outline: 3px solid var(--ht-signal);
   outline-offset: 2px;
 }
 
-/* Phone: brand and the counter in the first row, the links in a second,
- * scrollable row; the name gives way to them. */
+/* Yellow on white fails 3:1; the deep signal is the focus ring on light. */
+.operator-bar .operator-bar__menu a:focus-visible,
+.operator-bar .operator-bar__menu button:focus-visible {
+  outline-color: var(--ht-signal-deep);
+  outline-offset: -3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .operator-bar__chevron {
+    transition: none;
+  }
+}
+
+/* Laptop: the name gives way to the initials before the links do. */
+@media (max-width: 1099px) {
+  .operator-bar__toggle-name {
+    display: none;
+  }
+}
+
+/* Phone: brand, the counter and the menu in the first row, the links in a
+ * second, scrollable row. */
 @media (max-width: 419px) {
   .operator-bar__suffix {
     display: none;
@@ -293,7 +636,7 @@ await load()
       'brand identity'
       'nav nav';
     row-gap: 0;
-    padding-top: var(--ht-space-2);
+    padding-top: var(--ht-space-1);
   }
 
   .operator-bar__who {
@@ -307,6 +650,10 @@ await load()
 
   .operator-bar__nav {
     margin: 0 calc(var(--ht-space-4) * -1);
+    padding: 0 var(--ht-space-2);
+  }
+
+  .operator-bar__link {
     padding: 0 var(--ht-space-2);
   }
 }

@@ -561,7 +561,13 @@ export const sk = {
     assetRegistryLink: 'Kusy a štítky',
     statusLink: 'Stav systému',
     pinLink: 'Môj PIN',
-    counterLink: 'Prejsť na pult',
+    counterLink: 'Pult',
+    // The Operator menu behind the name (S-23): tenant set-up and the
+    // Operator's own PIN and logout.
+    menuToggleLabel: '{name} – nastavenia a odhlásenie',
+    menuToggleLabelAnonymous: 'Nastavenia a odhlásenie',
+    signedInCaption: 'Prihlásený',
+    menuOperationsHeading: 'Prevádzka',
     // The counter's own bar (S-08): the way back to the admin surface.
     counterSuffix: 'Pult',
     adminLink: 'Administrácia',
