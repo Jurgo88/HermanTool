@@ -569,6 +569,22 @@ export const sk = {
     menuToggleLabelAnonymous: 'Nastavenia a odhlásenie',
     signedInCaption: 'Prihlásený',
     menuOperationsHeading: 'Prevádzka',
+    // #318 (C-30): the admin quick search.
+    search: {
+      action: 'Hľadať',
+      shortcut: 'Ctrl K',
+      shortcutMac: '⌘ K',
+      triggerLabel: 'Hľadať ({shortcut})',
+      title: 'Hľadať',
+      label: 'Zákazník, rezervácia, štítok alebo náradie',
+      placeholder: 'Meno, telefón, e-mail, číslo rezervácie, kód štítku…',
+      hint: 'Zadajte aspoň 2 znaky.',
+      loading: 'Hľadám…',
+      empty: 'Nič sa nenašlo.',
+      error: 'Hľadanie sa nepodarilo. Skúste to znova.',
+      groupNumber: 'rezervácia č. {id}',
+      groups: { reservationGroups: 'Rezervácie', assets: 'Kusy', assetTypes: 'Náradie' },
+    },
     // #315: the counts on the bar, spelled out for a screen reader.
     attention: {
       counterToday: 'dnes {count}',
