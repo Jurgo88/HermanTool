@@ -61,10 +61,73 @@ const initials = computed(() =>
     .join(''),
 )
 
+// --- #315: where work is waiting. A hint, not a gate: fetched in the
+// browser after the page is up, and a failed fetch simply shows nothing.
+interface AdminAttention {
+  counter: { pickups: number; returns: number; overdue: number }
+  delivery: { unpriced: number; feeToAttest: number }
+  systemNeedsAttention: boolean
+}
+
+const attention = ref<AdminAttention | null>(null)
+const ATTENTION_MIN_INTERVAL_MS = 10_000
+let attentionFetchedAt = 0
+
+async function loadAttention(force = false) {
+  if (onCounter.value) return
+  if (!force && Date.now() - attentionFetchedAt < ATTENTION_MIN_INTERVAL_MS) return
+  attentionFetchedAt = Date.now()
+  try {
+    attention.value = await $fetch<AdminAttention>('/api/admin/attention')
+  } catch {
+    attention.value = null
+  }
+}
+
+const counterToday = computed(() =>
+  attention.value ? attention.value.counter.pickups + attention.value.counter.returns : 0,
+)
+const counterOverdue = computed(() => attention.value?.counter.overdue ?? 0)
+const deliveryWaiting = computed(() =>
+  attention.value ? attention.value.delivery.unpriced + attention.value.delivery.feeToAttest : 0,
+)
+const systemProblem = computed(() => attention.value?.systemNeedsAttention === true)
+
+function badgeText(count: number): string {
+  return count > 9 ? sk.operatorBar.attention.overflow : String(count)
+}
+
+function withCounts(label: string, parts: (string | false)[]): string {
+  return [label, ...parts.filter((part): part is string => Boolean(part))].join(', ')
+}
+
+const counterLinkLabel = computed(() =>
+  withCounts(sk.operatorBar.counterLink, [
+    counterToday.value > 0 &&
+      sk.operatorBar.attention.counterToday.replace('{count}', String(counterToday.value)),
+    counterOverdue.value > 0 &&
+      sk.operatorBar.attention.counterOverdue.replace('{count}', String(counterOverdue.value)),
+  ]),
+)
+
+function linkCount(to: string): number {
+  return to === '/admin/delivery' ? deliveryWaiting.value : 0
+}
+
+function linkLabel(link: { to: string; label: string }): string | undefined {
+  const count = linkCount(link.to)
+  return count > 0
+    ? withCounts(link.label, [sk.operatorBar.attention.waiting.replace('{count}', String(count))])
+    : undefined
+}
+
 const menuToggleLabel = computed(() =>
-  displayName.value
-    ? sk.operatorBar.menuToggleLabel.replace('{name}', displayName.value)
-    : sk.operatorBar.menuToggleLabelAnonymous,
+  withCounts(
+    displayName.value
+      ? sk.operatorBar.menuToggleLabel.replace('{name}', displayName.value)
+      : sk.operatorBar.menuToggleLabelAnonymous,
+    [systemProblem.value && sk.operatorBar.attention.systemProblem],
+  ),
 )
 
 async function load() {
@@ -161,8 +224,13 @@ watch(
   () => {
     closeMenu()
     nextTick(revealActiveLink)
+    loadAttention()
   },
 )
+
+function onVisibilityChange() {
+  if (document.visibilityState === 'visible') loadAttention()
+}
 
 // --- Admin: the bar sticks (S-23, #314). Its measured height is published
 // as --ht-operator-bar-height so the page can keep focused and scrolled-to
@@ -183,6 +251,10 @@ function publishBarHeight() {
 onMounted(() => {
   revealActiveLink()
   window.addEventListener('resize', updateFades, { passive: true })
+  if (!onCounter.value) {
+    loadAttention(true)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+  }
   if (!onCounter.value && bar.value) {
     barObserver = new ResizeObserver(publishBarHeight)
     barObserver.observe(bar.value)
@@ -194,6 +266,7 @@ onBeforeUnmount(() => {
   stopListening()
   window.removeEventListener('resize', updateFades)
   window.removeEventListener('resize', publishBarHeight)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
   barObserver?.disconnect()
   document.documentElement.style.removeProperty('--ht-operator-bar-height')
 })
@@ -233,8 +306,12 @@ await load()
           :to="link.to"
           class="operator-bar__link"
           active-class="operator-bar__link--active"
+          :aria-label="linkLabel(link)"
         >
           {{ link.label }}
+          <span v-if="linkCount(link.to) > 0" class="operator-bar__count" aria-hidden="true">{{
+            badgeText(linkCount(link.to))
+          }}</span>
         </NuxtLink>
       </nav>
 
@@ -252,8 +329,20 @@ await load()
       </div>
 
       <div v-else ref="menuRoot" class="operator-bar__identity" @focusout="onMenuFocusOut">
-        <NuxtLink to="/admin/counter" class="operator-bar__switch">
+        <NuxtLink to="/admin/counter" class="operator-bar__switch" :aria-label="counterLinkLabel">
           {{ sk.operatorBar.counterLink }}
+          <span
+            v-if="counterToday > 0"
+            class="operator-bar__count operator-bar__count--on-signal"
+            aria-hidden="true"
+            >{{ badgeText(counterToday) }}</span
+          >
+          <span
+            v-if="counterOverdue > 0"
+            class="operator-bar__count operator-bar__count--on-signal operator-bar__count--overdue"
+            aria-hidden="true"
+            >{{ badgeText(counterOverdue) }}</span
+          >
         </NuxtLink>
 
         <button
@@ -266,9 +355,10 @@ await load()
           :aria-controls="menuId"
           @click="menuOpen = !menuOpen"
         >
-          <span v-if="initials" class="operator-bar__initials" aria-hidden="true">{{
-            initials
-          }}</span>
+          <span v-if="initials" class="operator-bar__initials" aria-hidden="true"
+            >{{ initials
+            }}<span v-if="systemProblem" class="operator-bar__dot operator-bar__dot--toggle"
+          /></span>
           <span v-if="displayName" class="operator-bar__toggle-name">{{ displayName }}</span>
           <svg
             class="operator-bar__chevron"
@@ -308,6 +398,11 @@ await load()
                 active-class="operator-bar__menu-link--active"
               >
                 {{ link.label }}
+                <span
+                  v-if="link.to === '/admin/status' && systemProblem"
+                  class="operator-bar__menu-flag"
+                  >{{ sk.operatorBar.attention.systemProblemShort }}</span
+                >
               </NuxtLink>
             </li>
           </ul>
@@ -517,6 +612,66 @@ await load()
   color: var(--ht-paper);
 }
 
+/* --- #315 counts. Derived facts (FR-28): dashed outline, transparent fill,
+ * never the solid StateChip treatment (C-08's rule, here on the dark bar). */
+.operator-bar__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--ht-space-5);
+  height: var(--ht-space-5);
+  margin-left: var(--ht-space-2);
+  padding: 0 var(--ht-space-1);
+  border: 1px dashed var(--ht-line-strong);
+  border-radius: var(--ht-radius-pill);
+  font-family: var(--ht-font-condensed);
+  font-weight: 700;
+  font-size: var(--ht-text-1);
+  letter-spacing: 0;
+  color: var(--ht-paper);
+}
+
+.operator-bar__count--on-signal {
+  margin-left: var(--ht-space-1);
+  border-color: var(--ht-on-signal);
+  color: var(--ht-on-signal);
+}
+
+.operator-bar__count--on-signal:first-of-type {
+  margin-left: var(--ht-space-2);
+}
+
+.operator-bar__count--overdue {
+  border-width: 2px;
+  border-color: var(--ht-derived-overdue);
+  color: var(--ht-derived-overdue);
+}
+
+/* "Look at Stav systému": the signal is attention, not a derived state. */
+.operator-bar__dot {
+  width: var(--ht-space-2);
+  height: var(--ht-space-2);
+  border-radius: var(--ht-radius-pill);
+  background: var(--ht-signal);
+}
+
+.operator-bar__dot--toggle {
+  position: absolute;
+  top: calc(var(--ht-space-1) * -1);
+  right: calc(var(--ht-space-1) * -1);
+  box-shadow: 0 0 0 2px var(--ht-ink);
+}
+
+.operator-bar__menu-flag {
+  margin-left: auto;
+  padding-left: var(--ht-space-3);
+  font-family: var(--ht-font-condensed);
+  font-weight: 600;
+  font-size: var(--ht-text-1);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ht-derived-overdue);
+}
+
 /* --- Operator menu toggle: initials, the name, a chevron. */
 .operator-bar__menu-toggle {
   gap: var(--ht-space-2);
@@ -524,6 +679,7 @@ await load()
 }
 
 .operator-bar__initials {
+  position: relative; /* anchors the attention dot */
   display: inline-grid;
   place-items: center;
   width: var(--ht-space-6);

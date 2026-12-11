@@ -89,19 +89,31 @@ export async function listTodaysPickups(
   deps: OperatorCounterViewsDeps,
   params: { tenantId: TenantId; today: string },
 ): Promise<TodaysPickup[]> {
+  const pickups: TodaysPickup[] = []
+  for (const reservation of await pendingPickups(deps, params)) {
+    const described = await describeReservation(deps, params.tenantId, reservation)
+    pickups.push({ reservation, ...described })
+  }
+  return pickups
+}
+
+// The pickups still to hand out today, undescribed — shared by the counter's
+// list and the admin attention count (#315), so the two can never disagree.
+async function pendingPickups(
+  deps: Pick<OperatorCounterViewsDeps, 'availabilityRepo' | 'handoverRepo'>,
+  params: { tenantId: TenantId; today: string },
+): Promise<Reservation[]> {
   const { tenantId, today } = params
   // D-67 (#289): hourly pickups in time order, after the day ones.
   const reservations = byTime(await deps.availabilityRepo.listReservationsStartingOn(tenantId, today), 'start')
 
-  const pickups: TodaysPickup[] = []
+  const pending: Reservation[] = []
   for (const reservation of reservations) {
     const existingAgreement = await deps.handoverRepo.getRentalAgreementByReservation(tenantId, reservation.id)
     if (existingAgreement) continue // already handed out — not a pending pickup
-
-    const described = await describeReservation(deps, tenantId, reservation)
-    pickups.push({ reservation, ...described })
+    pending.push(reservation)
   }
-  return pickups
+  return pending
 }
 
 // FR-42: Confirmed Reservations ending `today` whose Asset has been
@@ -111,16 +123,36 @@ export async function listTodaysReturns(
   deps: OperatorCounterViewsDeps,
   params: { tenantId: TenantId; today: string },
 ): Promise<TodaysReturn[]> {
-  const { tenantId, today } = params
-  const reservations = byTime(await deps.availabilityRepo.listReservationsEndingOn(tenantId, today), 'end')
-
   const returns: TodaysReturn[] = []
-  for (const reservation of reservations) {
-    const rentalAgreement = await deps.handoverRepo.getRentalAgreementByReservation(tenantId, reservation.id)
-    if (!rentalAgreement || rentalAgreement.handoverInAt) continue // never handed out, or already back
-
-    const described = await describeReservation(deps, tenantId, reservation)
+  for (const { reservation, rentalAgreement } of await expectedReturns(deps, params)) {
+    const described = await describeReservation(deps, params.tenantId, reservation)
     returns.push({ reservation, rentalAgreement, ...described })
   }
   return returns
+}
+
+async function expectedReturns(
+  deps: Pick<OperatorCounterViewsDeps, 'availabilityRepo' | 'handoverRepo'>,
+  params: { tenantId: TenantId; today: string },
+): Promise<{ reservation: Reservation; rentalAgreement: RentalAgreement }[]> {
+  const { tenantId, today } = params
+  const reservations = byTime(await deps.availabilityRepo.listReservationsEndingOn(tenantId, today), 'end')
+
+  const expected: { reservation: Reservation; rentalAgreement: RentalAgreement }[] = []
+  for (const reservation of reservations) {
+    const rentalAgreement = await deps.handoverRepo.getRentalAgreementByReservation(tenantId, reservation.id)
+    if (!rentalAgreement || rentalAgreement.handoverInAt) continue // never handed out, or already back
+    expected.push({ reservation, rentalAgreement })
+  }
+  return expected
+}
+
+// #315 (S-23, FR-42): how much of today's counter worklist is still open —
+// the same filters as the two lists above, without describing each entry.
+export async function countTodaysCounterWork(
+  deps: Pick<OperatorCounterViewsDeps, 'availabilityRepo' | 'handoverRepo'>,
+  params: { tenantId: TenantId; today: string },
+): Promise<{ pickups: number; returns: number }> {
+  const [pickups, returns] = await Promise.all([pendingPickups(deps, params), expectedReturns(deps, params)])
+  return { pickups: pickups.length, returns: returns.length }
 }
