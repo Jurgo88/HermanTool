@@ -24,6 +24,8 @@ import {
   RetentionWindowNotConfiguredError,
   type CustomerIdentityComplianceRepository,
   type IdentityEvidenceStorageGateway,
+  CustomerProfileAddressLimitError,
+  CustomerProfileAddressNotFoundError,
 } from '../contexts/customer-identity-compliance'
 
 export function createCustomerIdentityComplianceDeps(event: H3Event): {
@@ -87,7 +89,11 @@ export function customerAccessLinkNotFoundError(): never {
 
 // The HTTP layer translates typed domain errors into responses (CLAUDE.md).
 export function translateCustomerIdentityComplianceError(err: unknown): never {
-  if (err instanceof CustomerNotFoundError || err instanceof IdentityEvidenceNotFoundError) {
+  if (
+    err instanceof CustomerNotFoundError ||
+    err instanceof IdentityEvidenceNotFoundError ||
+    err instanceof CustomerProfileAddressNotFoundError
+  ) {
     throw createError({ statusCode: 404, statusMessage: err.message, data: { code: err.constructor.name } })
   }
   if (err instanceof InvalidCustomerDetailsError || err instanceof IdentityVerificationReasonRequiredError) {
@@ -98,7 +104,8 @@ export function translateCustomerIdentityComplianceError(err: unknown): never {
     err instanceof ReservationGroupNotConfirmedError ||
     err instanceof RetentionWindowNotConfiguredError ||
     err instanceof IdentityEvidenceCustomerMismatchError ||
-    err instanceof OnSitePaymentLimitReachedError
+    err instanceof OnSitePaymentLimitReachedError ||
+    err instanceof CustomerProfileAddressLimitError
   ) {
     throw createError({ statusCode: 409, statusMessage: err.message, data: { code: err.constructor.name } })
   }

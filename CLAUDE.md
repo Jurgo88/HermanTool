@@ -68,6 +68,11 @@ NORMATIVE. Read it before implementing anything non-trivial.
   request stays; legs today/tomorrow without a call are counted
 - Part 4 §16.17 — returning an Asset to the pool is PIN-confirmed (D-81,
   extends FR-36's PIN list and D-48)
+- Part 4 §16.18 — optional CustomerProfile (D-82, amends D-14): e-mail-link
+  sign-in through Supabase Auth (PKCE, Nitro only, `ht_customer_*` cookies),
+  prefilled checkout, linked ReservationGroups, saved addresses, marketing
+  choice; the per-group Customer record stays as D-14 has it; guest checkout
+  stays; kept until the person deletes it
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)
@@ -90,7 +95,7 @@ For catalog classification never `category` or `tag` (AssetTag is the
 QR code); say PowerSource / UseArea. An add-on is an Accessory, never
 an option, variant or extra (D-57).
 
-Use instead: Reservation, AssetType, Asset, Operator, Customer, 
+Use instead: Reservation, AssetType, Asset, Operator, Customer, CustomerProfile, 
 HandoverOut/HandoverIn, RentalAgreement, Possession, ReservationGroup,
 PowerSource, UseArea, Accessory.
 

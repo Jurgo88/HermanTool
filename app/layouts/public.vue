@@ -17,6 +17,10 @@ const { data: shopInfo } = await useShopInfo()
 const route = useRoute()
 const joined = computed(() => route.meta.hero === true)
 const draftUnits = computed(() => lines.value.reduce((sum, line) => sum + line.quantity, 0))
+
+// D-82: who is signed in to a CustomerProfile, asked once the page is up.
+const { status: customerStatus, load: loadCustomerProfile } = useCustomerProfile()
+onMounted(() => loadCustomerProfile())
 </script>
 
 <template>
@@ -39,6 +43,19 @@ const draftUnits = computed(() => lines.value.reduce((sum, line) => sum + line.q
           <NuxtLink to="/podmienky" class="public-header__terms">{{
             sk.publicHeader.termsLink
           }}</NuxtLink>
+          <!-- D-82: the optional CustomerProfile (the staff sign-in stays in
+            the footer). Shown once the browser knows who is signed in. -->
+          <NuxtLink
+            v-if="customerStatus !== 'unknown'"
+            :to="customerStatus === 'signed-in' ? '/profil' : '/prihlasenie'"
+            class="public-header__terms public-header__profile"
+          >
+            {{
+              customerStatus === 'signed-in'
+                ? sk.customerProfile.headerProfile
+                : sk.customerProfile.headerSignIn
+            }}
+          </NuxtLink>
           <NuxtLink v-if="draftUnits > 0" to="/checkout" class="public-header__draft">
             {{ sk.publicHeader.draftLink.replace('{count}', String(draftUnits)) }}
           </NuxtLink>

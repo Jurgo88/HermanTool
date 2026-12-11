@@ -136,6 +136,31 @@ onMounted(async () => {
   }
 })
 
+// D-82: a signed-in CustomerProfile fills the details the person has not
+// typed yet; anyone else is offered the sign-in. Guest checkout unchanged.
+const {
+  profile: customerProfile,
+  status: customerStatus,
+  load: loadCustomerProfile,
+} = useCustomerProfile()
+const prefilledFromProfile = ref(false)
+onMounted(async () => {
+  await loadCustomerProfile()
+  const p = customerProfile.value
+  if (!p) return
+  const fill = (field: Ref<string>, value: string) => {
+    if (field.value || !value) return false
+    field.value = value
+    return true
+  }
+  const filled = [
+    fill(customerName, p.name),
+    fill(customerEmail, p.email),
+    fill(customerPhone, p.phone),
+  ]
+  prefilledFromProfile.value = filled.some(Boolean)
+})
+
 async function loadQuote() {
   if (draftLines.value.length === 0) {
     quote.value = null
@@ -463,6 +488,12 @@ async function pay() {
         <h2 id="checkout-details" class="checkout__heading">
           <span class="checkout__step" aria-hidden="true">2</span>{{ sk.checkout.customerDetailsHeading }}
         </h2>
+        <p v-if="prefilledFromProfile" class="checkout__note" role="status">
+          {{ sk.customerProfile.checkout.prefilled }}
+        </p>
+        <p v-else-if="customerStatus === 'signed-out'" class="checkout__note">
+          <NuxtLink to="/prihlasenie">{{ sk.customerProfile.checkout.signInHint }}</NuxtLink>
+        </p>
         <AppField :label="sk.checkout.nameLabel" :error="fieldErrors.name">
           <template #default="slotProps">
             <span class="checkout__input">
@@ -543,6 +574,7 @@ async function pay() {
           :quoted="quote?.delivery ?? null"
           :disabled="paying"
           :show-errors="attempted"
+          :saved-addresses="customerProfile?.addresses ?? []"
         />
       </section>
 
