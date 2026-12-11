@@ -18,6 +18,7 @@ usePwaHead('operator', 'public')
   <div class="admin-surface">
     <OperatorBar />
     <slot />
+    <OperatorReauthDialog />
   </div>
 </template>
 

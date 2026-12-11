@@ -23,7 +23,7 @@ interface SettingsView {
   publicEmail: string | null
 }
 
-const nuxtApp = useNuxtApp()
+const handleAuthError = useOperatorAuthError()
 const requestFetch = useRequestFetch()
 
 const settings = ref<SettingsView | null>(null)
@@ -60,10 +60,7 @@ async function load() {
     const bp = settings.value.onlinePaymentDiscountBasisPoints
     percent.value = bp === null ? '' : String(bp / 100)
   } catch (err) {
-    if ((err as { statusCode?: number })?.statusCode === 401) {
-      await nuxtApp.runWithContext(() => navigateTo('/login?redirect=/admin/settings'))
-      return
-    }
+    if ((await handleAuthError(err)) !== 'unhandled') return
     loadError.value = true
   }
 }

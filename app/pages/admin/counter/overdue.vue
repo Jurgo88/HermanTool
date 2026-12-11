@@ -6,7 +6,6 @@
 // Declare lost (S-16) is reachable from here too — same ConfirmAction +
 // PinPrompt sequence as the Asset view (S-13).
 import { sk } from '~/i18n/sk'
-import { loginLocation } from '~/utils/operator-redirect'
 import { getErrorCode } from '~/utils/error-code'
 import { formatDay, formatLateMinutes, formatRentalPeriod } from '~/utils/format'
 import { phoneHref } from '~/utils/phone'
@@ -26,7 +25,7 @@ interface OverdueEntryView {
 }
 
 const requestFetch = useRequestFetch()
-const nuxtApp = useNuxtApp()
+const handleAuthError = useOperatorAuthError()
 
 const overdue = ref<OverdueEntryView[]>([])
 const errorCode = ref<string | null>(null)
@@ -34,12 +33,10 @@ const errorMessage = ref<string | null>(null)
 const info = ref<string | null>(null)
 
 async function handleFetchError(err: unknown): Promise<boolean> {
-  const statusCode = (err as { statusCode?: number })?.statusCode
+  // #313: an ended sign-in is asked for again over the page (S-23);
+  // a wrong PIN (also a 401) falls through to its own message.
+  if ((await handleAuthError(err)) !== 'unhandled') return true
   const code = getErrorCode(err)
-  if (statusCode === 401 && code !== 'InvalidPinError') {
-    await nuxtApp.runWithContext(() => navigateTo(loginLocation(useRoute().fullPath)))
-    return true
-  }
   errorMessage.value = null
   errorCode.value = code ?? 'UNKNOWN'
   return false

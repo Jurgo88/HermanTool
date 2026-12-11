@@ -51,7 +51,7 @@ interface ListView {
 
 const MAX_ROWS = 500
 
-const nuxtApp = useNuxtApp()
+const handleAuthError = useOperatorAuthError()
 const route = useRoute()
 const router = useRouter()
 const requestFetch = useRequestFetch()
@@ -79,12 +79,7 @@ async function load() {
     })
     status.value = 'idle'
   } catch (err) {
-    if ((err as { statusCode?: number })?.statusCode === 401) {
-      await nuxtApp.runWithContext(() =>
-        navigateTo(`/login?redirect=${encodeURIComponent(route.fullPath)}`),
-      )
-      return
-    }
+    if ((await handleAuthError(err)) !== 'unhandled') return
     errorMessage.value = errorText(err)
     status.value = 'error'
   }

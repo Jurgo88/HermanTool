@@ -15,7 +15,7 @@ const errorMessage = ref<string | null>(null)
 const success = ref(false)
 const submitting = ref(false)
 
-const nuxtApp = useNuxtApp()
+const handleAuthError = useOperatorAuthError()
 
 async function submit() {
   errorCode.value = null
@@ -34,11 +34,7 @@ async function submit() {
     pin.value = ''
     confirmPin.value = ''
   } catch (err: unknown) {
-    const statusCode = (err as { statusCode?: number })?.statusCode
-    if (statusCode === 401) {
-      await nuxtApp.runWithContext(() => navigateTo('/login'))
-      return
-    }
+    if ((await handleAuthError(err)) !== 'unhandled') return
     errorCode.value = getErrorCode(err) ?? 'UNKNOWN'
   } finally {
     submitting.value = false

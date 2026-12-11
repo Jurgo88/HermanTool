@@ -13,7 +13,6 @@
 import QRCode from 'qrcode'
 import { sk } from '~/i18n/sk'
 import { formatCount } from '~/utils/format'
-import { loginLocation } from '~/utils/operator-redirect'
 import { getErrorCode } from '~/utils/error-code'
 import type { AssetTagSheetEntry } from '~/components/AssetTagSheet.vue'
 
@@ -48,7 +47,7 @@ interface BuilderLine {
   quantity: number
 }
 
-const nuxtApp = useNuxtApp()
+const handleAuthError = useOperatorAuthError()
 const requestFetch = useRequestFetch()
 const route = useRoute()
 const router = useRouter()
@@ -64,11 +63,7 @@ const typeById = computed(() => new Map(assetTypes.value.map((t) => [t.id, t])))
 const assetTypeName = (id: number) => typeById.value.get(id)?.name ?? String(id)
 
 async function handleFetchError(err: unknown) {
-  const statusCode = (err as { statusCode?: number })?.statusCode
-  if (statusCode === 401) {
-    await nuxtApp.runWithContext(() => navigateTo(loginLocation(useRoute().fullPath)))
-    return
-  }
+  if ((await handleAuthError(err)) !== 'unhandled') return
   errorMessage.value = null
   errorCode.value = getErrorCode(err) ?? 'UNKNOWN'
 }

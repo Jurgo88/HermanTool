@@ -56,7 +56,7 @@ interface LegView {
   customerPhone: string | null
 }
 
-const nuxtApp = useNuxtApp()
+const handleAuthError = useOperatorAuthError()
 const requestFetch = useRequestFetch()
 
 const zone = ref<ZoneView | null>(null)
@@ -87,10 +87,7 @@ async function load() {
     originAddress.value = loadedZone.originAddress ?? ''
     maxDistanceInput.value = loadedZone.maxDistanceKm === null ? '' : String(loadedZone.maxDistanceKm)
   } catch (err) {
-    if ((err as { statusCode?: number })?.statusCode === 401) {
-      await nuxtApp.runWithContext(() => navigateTo('/login?redirect=/admin/delivery'))
-      return
-    }
+    if ((await handleAuthError(err)) !== 'unhandled') return
     loadError.value = true
   }
 }

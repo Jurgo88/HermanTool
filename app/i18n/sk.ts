@@ -584,6 +584,13 @@ export const sk = {
     logoutAction: 'Odhlásiť sa',
     loggingOut: 'Odhlasujem…',
   },
+  // S-23, #313: the sign-in ended mid-task; asked for again over the page.
+  reauth: {
+    title: 'Prihláste sa znova',
+    lead:
+      'Vaše prihlásenie vypršalo. Rozpracovaná práca na tejto stránke zostane. Po prihlásení poslednú akciu zopakujte.',
+    toLoginAction: 'Prejsť na prihlásenie',
+  },
   login: {
     title: 'Prihlásenie operátora',
     email: 'Email',
