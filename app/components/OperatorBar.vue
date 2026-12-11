@@ -30,103 +30,31 @@ const nuxtApp = useNuxtApp()
 const requestFetch = useRequestFetch()
 const route = useRoute()
 
-const displayName = ref<string | null>(null)
+const { displayName, initials } = useOperatorMe()
 const reauth = useOperatorReauth()
-const loggingOut = ref(false)
+const { loggingOut, logout } = useOperatorLogout()
 
-// Order of use, not order of build (S-23).
-const primaryLinks = [
-  // S-31 (D-79): the admin's home; exact match, or it would be active
-  // everywhere under /admin.
-  { to: '/admin', label: sk.operatorBar.todayLink, exact: true },
-  { to: '/admin/reservations', label: sk.operatorBar.reservationsLink },
-  { to: '/admin/delivery', label: sk.operatorBar.deliveryLink },
-  { to: '/admin/catalog', label: sk.operatorBar.catalogLink },
-  { to: '/admin/asset-registry', label: sk.operatorBar.assetRegistryLink },
-  { to: '/admin/statistics', label: sk.operatorBar.statisticsLink },
-]
-const operationsLinks = [
-  { to: '/admin/settings', label: sk.operatorBar.settingsLink },
-  { to: '/admin/status', label: sk.operatorBar.statusLink },
-]
-const menuPaths = [...operationsLinks.map((link) => link.to), '/admin/pin']
+const primaryLinks = ADMIN_PRIMARY_LINKS
+const operationsLinks = ADMIN_OPERATIONS_LINKS
+const menuPaths = [...operationsLinks.map((link) => link.to), ADMIN_PIN_LINK.to]
 
 const menuPathActive = computed(() =>
   menuPaths.some((path) => route.path === path || route.path.startsWith(`${path}/`)),
 )
 
-const initials = computed(() =>
-  (displayName.value ?? '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join(''),
-)
+const {
+  load: loadAdminAttention,
+  counterToday,
+  counterOverdue,
+  systemProblem,
+  linkCount,
+  linkLabel,
+  counterLinkLabel,
+} = useAdminAttention()
 
-// --- #315: where work is waiting. A hint, not a gate: fetched in the
-// browser after the page is up, and a failed fetch simply shows nothing.
-interface AdminAttention {
-  counter: { pickups: number; returns: number; overdue: number }
-  delivery: { unpriced: number; feeToAttest: number; toCall: number }
-  systemNeedsAttention: boolean
-}
-
-const attention = ref<AdminAttention | null>(null)
-const ATTENTION_MIN_INTERVAL_MS = 10_000
-let attentionFetchedAt = 0
-
-async function loadAttention(force = false) {
+function loadAttention(force = false) {
   if (onCounter.value) return
-  if (!force && Date.now() - attentionFetchedAt < ATTENTION_MIN_INTERVAL_MS) return
-  attentionFetchedAt = Date.now()
-  try {
-    attention.value = await $fetch<AdminAttention>('/api/admin/attention')
-  } catch {
-    attention.value = null
-  }
-}
-
-const counterToday = computed(() =>
-  attention.value ? attention.value.counter.pickups + attention.value.counter.returns : 0,
-)
-const counterOverdue = computed(() => attention.value?.counter.overdue ?? 0)
-const deliveryWaiting = computed(() =>
-  attention.value
-    ? attention.value.delivery.unpriced +
-      attention.value.delivery.feeToAttest +
-      attention.value.delivery.toCall
-    : 0,
-)
-const systemProblem = computed(() => attention.value?.systemNeedsAttention === true)
-
-function badgeText(count: number): string {
-  return count > 9 ? sk.operatorBar.attention.overflow : String(count)
-}
-
-function withCounts(label: string, parts: (string | false)[]): string {
-  return [label, ...parts.filter((part): part is string => Boolean(part))].join(', ')
-}
-
-const counterLinkLabel = computed(() =>
-  withCounts(sk.operatorBar.counterLink, [
-    counterToday.value > 0 &&
-      sk.operatorBar.attention.counterToday.replace('{count}', String(counterToday.value)),
-    counterOverdue.value > 0 &&
-      sk.operatorBar.attention.counterOverdue.replace('{count}', String(counterOverdue.value)),
-  ]),
-)
-
-function linkCount(to: string): number {
-  return to === '/admin/delivery' ? deliveryWaiting.value : 0
-}
-
-function linkLabel(link: { to: string; label: string }): string | undefined {
-  const count = linkCount(link.to)
-  return count > 0
-    ? withCounts(link.label, [sk.operatorBar.attention.waiting.replace('{count}', String(count))])
-    : undefined
+  void loadAdminAttention(force)
 }
 
 const menuToggleLabel = computed(() =>
@@ -149,15 +77,6 @@ async function load() {
     if (statusCode === 401) {
       await nuxtApp.runWithContext(() => navigateTo(loginLocation(useRoute().fullPath)))
     }
-  }
-}
-
-async function logout() {
-  loggingOut.value = true
-  try {
-    await $fetch('/api/auth/logout', { method: 'POST' })
-  } finally {
-    await nuxtApp.runWithContext(() => navigateTo('/login'))
   }
 }
 
@@ -469,6 +388,13 @@ await load()
     position: sticky;
     top: 0;
     z-index: 30;
+  }
+}
+
+/* From 1280 px the admin chrome is the sidebar (C-31, #317). */
+@media (min-width: 1280px) {
+  .operator-bar:not(.operator-bar--counter) {
+    display: none;
   }
 }
 
