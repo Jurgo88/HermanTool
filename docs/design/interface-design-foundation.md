@@ -419,13 +419,13 @@ Erasure job's last successful run is the headline, per `NFR-14`'s argument, with
 Set / change own PIN. Route exists, surface does not, and `S-10`–`S-12` are unusable without it.
 
 **`S-23` App shell** — layout · `UIF-05`, `NFR-09`, `FR-34`
-`C-20`: signed-in Operator visible (attribution is only meaningful if the Operator can see who they are), navigation between admin surfaces, explicit counter entry, logout. Session expiry surfaces as a clear re-authentication prompt, not a redirect mid-task.
+`C-20`: signed-in Operator visible (attribution is only meaningful if the Operator can see who they are), navigation between admin surfaces, explicit counter entry, logout. Session expiry surfaces as a clear re-authentication prompt, not a redirect mid-task (#313). The admin's home is `S-31` at `/admin`; the counter (`S-08`) stays the post-login destination (D-79). Links in order of use, low-frequency surfaces behind the Operator's name, counts where work waits (#312, #315).
 
 **`S-24` Not found / error boundary** — `NFR-11`, `D-20`
 One screen, Slovak, no stack traces, a route home per surface.
 
 **`S-25` Štatistiky** — `/admin/statistics` · `D-63`, `FR-28`, `D-38`, `D-21`, `P6` (added 19 November 2026, Part 4 §16.6)
-Read-only. Overview tiles (confirmed online revenue this month vs last, pool-based utilisation, Reservations starting this month, out now with Overdue as a `C-08` derived badge, deposits held as attested cash on their own tile), a single-series revenue-by-month bar chart with a table view, and a per-AssetType table for a month, a year or a custom range, sortable "čo zarába / čo leží", with unmet-demand days and a CSV export. The page formats and sorts; every figure and every period is computed on the server. The admin brand link lands here.
+Read-only. Overview tiles (confirmed online revenue this month vs last, pool-based utilisation, Reservations starting this month, out now with Overdue as a `C-08` derived badge, deposits held as attested cash on their own tile), a single-series revenue-by-month bar chart with a table view, and a per-AssetType table for a month, a year or a custom range, sortable "čo zarába / čo leží", with unmet-demand days and a CSV export. The page formats and sorts; every figure and every period is computed on the server. Reached from the bar; the admin brand link lands on `S-31` (D-79).
 
 **`S-26` Potvrdenie rezervácie s platbou na mieste** — `/reservations/confirm/:token` · `D-65`, `D-28`
 Opened from the e-mail. Opening the page changes nothing; one button POSTs the confirmation, so a mail scanner prefetching the link confirms nobody. States: idle, pending, confirmed, link invalid or used, days taken in the meantime.
@@ -441,6 +441,17 @@ The DeliveryZone (municipalities), the flat fee and per-km rate (empty until set
 
 **`S-30` Rezervácie** — `/admin/reservations` · `D-13`, `FR-07`, `FR-28`, `FR-33`, `D-51` (added 7 December 2026)
 Read-only. Reservations grouped by ReservationGroup (Customer, phone, payment method, a Delivery chip), one `C-16` `TwoClockRow` per Reservation: the stored state as a `C-07` `StateChip` and the RentalPeriod on the commercial side, the physical side derived from the RentalAgreement (nevydané / u zákazníka / vrátené / stratené) — never written back, no Fulfilled. A Pending Reservation whose hold has lapsed is shown as Expired before the expiry job writes it (D-18). Filter in the URL: window (next 30 days by start — default, overlapping today, or a custom range of at most 92 days), states (Pending + Confirmed by default), Customer name or phone. Days are resolved on the server against the Tenant's today; at most 500 rows, with a truncation notice. The only action is a link to `S-08` for a Confirmed Reservation starting today and not yet handed out; cancelling waits on OQ #1.
+
+**`S-31` Dnes** — `/admin` · `D-79`, `FR-42`, `FR-28`, `FR-40`, `D-51`, `D-17`, `D-74` (added 11 December 2026)
+Read-only overview of the Tenant's day on the light admin surface; the admin's home (brand link, admin error home). Never an action surface — each row links to the screen where the work is done. Title "Dnes" with the day as the server sent it. Blocks, in this order, each hidden when empty except where noted:
+- **Upozornenia** — from `S-21`: a failed job, a backup that never ran, a stale erasure (#315's rule). One line each, linking to `S-21`. First, because it is the silent failure (`NFR-14`).
+- **Po termíne** — Overdue Possessions, ranked as the Overdue view ranks them (shortfall first, `FR-29`), `C-08` overdue, Customer and phone, linking to the Asset (`S-13`).
+- **Výdaje dnes / Vrátenia dnes** — the `S-08` worklist still open, in time order (hourly after day rentals, `D-77`): AssetType, Customer, phone; a Delivery note when the group has one. Each links to `S-08`. Empty state shown ("Dnes už nič nečaká") — an empty day is information.
+- **Nedostavili sa** — NoShows, `C-08` noshow, linking to the NoShow view. No cancel action (OQ #1).
+- **Dovoz a odvoz dnes** — today's legs from `S-29`: requested time, address, Customer phone; "bez ceny" / "platba vodičovi nepotvrdená" as derived notes (#315's rules). Links to `S-29`.
+- **Zajtra** — collapsed (`<details>`): tomorrow's pickups and legs, so tools can be prepared the day before.
+
+Pending Reservations waiting for the Customer's confirmation are not shown. States: loading, loaded, error (one `AppAlert`, error code mapped, never server text), each block's own empty state. Refetched when the tab becomes visible again. No figure, day or period computed in the browser.
 
 **AI tool recommendation on `S-01`** — #214, `D-64`, `D-58`, `D-25`
 `ToolRecommendation` sits above the filters and appears only when `/api/public/tool-recommendation/status` says so (key configured, model priced, cap above 0 and not reached). Four states: idle (submit disabled until text, live character counter to 500), pending, result (`C-23` cards linking to `S-02`, one reason under each, an optional safety note, a disclaimer, no availability), error. No match shows „S týmto vám poradíme osobne“ with the Tenant's contact (draft slot until supplied). A visitor-limit refusal keeps the input with its own message; a 503 (cap reached, provider down) hides the input for the visit and the filters remain. `S-25` gains „Čo ľudia hľadali“ (`VisitorQuestions`: the stored questions, newest first, those that found nothing outlined and filterable). `S-27` gains the monthly cap in € (empty → the owner's 10 € default, 0 → off) and this month's spend in USD, with the 1 USD = 1 € note (OQ #34).

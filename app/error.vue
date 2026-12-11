@@ -18,7 +18,7 @@ const route = useRoute()
 const homePath = computed(() => {
   const path = route.path
   if (path.startsWith('/admin/counter')) return '/admin/counter'
-  if (path.startsWith('/admin')) return '/admin/catalog'
+  if (path.startsWith('/admin')) return '/admin' // S-31 (D-79)
   return '/'
 })
 

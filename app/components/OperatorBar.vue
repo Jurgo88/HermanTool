@@ -8,8 +8,8 @@
   the layout itself trivial.
 
   Admin: the surfaces used every week sit in the bar, in order of use —
-  daily work first (Reservations, Delivery), set-up next (catalog,
-  registry), the overview last. Low-frequency tenant surfaces (settings,
+  the day (S-31, the admin's home), daily work (Reservations, Delivery),
+  set-up next (catalog, registry), the overview last. Low-frequency tenant surfaces (settings,
   system status) and the Operator's own (PIN, logout) live behind the
   Operator's name, so the bar stays one line on a laptop and the name
   is still the visible attribution. The name button is marked active when
@@ -36,6 +36,9 @@ const loggingOut = ref(false)
 
 // Order of use, not order of build (S-23).
 const primaryLinks = [
+  // S-31 (D-79): the admin's home; exact match, or it would be active
+  // everywhere under /admin.
+  { to: '/admin', label: sk.operatorBar.todayLink, exact: true },
   { to: '/admin/reservations', label: sk.operatorBar.reservationsLink },
   { to: '/admin/delivery', label: sk.operatorBar.deliveryLink },
   { to: '/admin/catalog', label: sk.operatorBar.catalogLink },
@@ -280,10 +283,7 @@ await load()
 <template>
   <header ref="bar" class="operator-bar" :class="{ 'operator-bar--counter': onCounter }">
     <div class="operator-bar__top">
-      <NuxtLink
-        :to="onCounter ? '/admin/counter' : '/admin/statistics'"
-        class="operator-bar__brand"
-      >
+      <NuxtLink :to="onCounter ? '/admin/counter' : '/admin'" class="operator-bar__brand">
         <span class="operator-bar__wordmark">{{ sk.operatorBar.brandName }}</span>
         <span class="operator-bar__suffix">{{
           onCounter ? sk.operatorBar.counterSuffix : sk.operatorBar.brandSuffix
@@ -308,7 +308,8 @@ await load()
           :key="link.to"
           :to="link.to"
           class="operator-bar__link"
-          active-class="operator-bar__link--active"
+          :active-class="'exact' in link ? '' : 'operator-bar__link--active'"
+          exact-active-class="operator-bar__link--active"
           :aria-label="linkLabel(link)"
         >
           {{ link.label }}
