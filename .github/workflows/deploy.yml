@@ -1,0 +1,70 @@
+# Production deploy to Netlify (D-25, D-34, #337).
+#
+# The production build runs here, on GitHub Actions minutes, instead of on
+# Netlify (free plan: 300 build minutes a month). `netlify deploy --build`
+# runs the same build Netlify would (netlify.toml, Nitro `netlify` preset,
+# functions) and pulls the project's environment variables from Netlify, so
+# no build secret (Sentry, R2, Stripe, ...) is duplicated in GitHub.
+#
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   NETLIFY_AUTH_TOKEN  Netlify personal access token
+#   NETLIFY_SITE_ID     6800dc24-f5cd-4f6b-9c0e-53b45cea1b07
+#
+# Once this workflow has deployed successfully, Netlify builds are stopped
+# (Project configuration > Build & deploy > Build settings > Stopped builds),
+# otherwise every push would be built twice.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    # Changes that cannot affect the deployed site do not trigger a deploy.
+    # Nothing under docs/ is imported by the build (only cited in comments).
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - 'tests/**'
+      - 'supabase/**'
+      - '.github/**'
+      - '!.github/workflows/deploy.yml'
+      - '.agents/**'
+      - '.env.example'
+      - '.mcp.json'
+      - 'skills-lock.json'
+      - 'vitest.config.ts'
+      - '.prettierrc.json'
+      - '.prettierignore'
+  workflow_dispatch:
+
+# A newer push to main supersedes a deploy still in progress.
+concurrency:
+  group: netlify-production
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # Same pin as local, CI and Netlify (Node 26, .node-version)
+          node-version-file: '.node-version'
+
+      - name: Enable Corepack (pnpm via packageManager field)
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build and deploy
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+        run: >
+          pnpm dlx netlify-cli@latest deploy
+          --build
+          --prod
+          --message "GitHub Actions ${{ github.sha }}"
