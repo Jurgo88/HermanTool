@@ -2,7 +2,7 @@
 // §5, §6; D-04, D-08, D-13, D-18). See ./index.ts for the context's
 // boundary and citations.
 import type { MonetaryAmount, TenantId } from '../_shared'
-import type { RentalPeriod } from './rental-period'
+import type { HoldsRelease, RentalPeriod } from './rental-period'
 
 export type { RentalPeriod } from './rental-period'
 
@@ -57,6 +57,9 @@ export interface Reservation {
   // D-76: where an intra-day Reservation's hold ends (its end plus the
   // buffer in force at checkout); null for a day Reservation.
   holdEndMinute: number | null
+  // D-84: from where the Reservation no longer holds capacity, once its
+  // Asset is back in the pool early; null while it holds its whole period.
+  holdsReleasedFrom: HoldsRelease | null
 }
 
 export class AvailabilityReservationError extends Error {

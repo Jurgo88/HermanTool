@@ -21,7 +21,6 @@ import { createPostgresCustomerIdentityComplianceRepository } from '../../../../
 import { completeSettlement, markAssetReturnedToPool, performHandoverIn } from '../../../../server/contexts/handover-possession/handover-in'
 import { performHandoverOut } from '../../../../server/contexts/handover-possession/handover-out'
 import { createPostgresHandoverPossessionRepository } from '../../../../server/contexts/handover-possession/repository'
-import { AssetNotYetReturnableError } from '../../../../server/contexts/handover-possession/types'
 import { createFakeConditionReportStorageGateway } from './fake-conditions-gateway'
 
 const databaseUrl = process.env.NUXT_DATABASE_URL ?? ''
@@ -228,36 +227,35 @@ describe.skipIf(!databaseUrl)('HandoverIn & Settlement migration (integration)',
     })
     expect(afterSettlement.settlementCompletedAt).not.toBeNull()
 
-    // D-09: still Tuesday (the RentalPeriod's own final day) — refused.
-    await expect(
-      markAssetReturnedToPool(
-        { repo: handoverRepo, assetRegistryRepo, availabilityRepo },
-        {
-          tenantId,
-          rentalAgreementId: afterSettlement.id,
-          operatorId,
-          today: new Date('2026-03-05T20:00:00.000Z'),
-        },
-      ),
-    ).rejects.toThrow(AssetNotYetReturnableError)
-
-    const stillUnderInspection = await assetRegistryRepo.getAsset(tenantId, asset.id)
-    expect(stillUnderInspection?.status).toBe('under_inspection')
-
-    // The day after — succeeds.
+    // D-84 (supersedes D-09): the RentalPeriod's own final day, 21:00 in
+    // Bratislava — back in the pool at once, the rest of the day released.
     const returned = await markAssetReturnedToPool(
       { repo: handoverRepo, assetRegistryRepo, availabilityRepo },
       {
         tenantId,
         rentalAgreementId: afterSettlement.id,
         operatorId,
-        today: new Date('2026-03-06T09:00:00.000Z'),
+        today: new Date('2026-03-05T20:00:00.000Z'),
       },
     )
     expect(returned.returnedToPoolAt).not.toBeNull()
 
     const rentableAgain = await assetRegistryRepo.getAsset(tenantId, asset.id)
     expect(rentableAgain?.status).toBe('rentable')
+
+    const slotHolds = await sql<{ slot: number; held_count: number }[]>`
+      select slot, held_count from asset_type_slot_holds
+      where tenant_id = ${tenantId} and asset_type_id = ${hammerTypeId} and rental_day = '2026-03-05'
+      order by slot
+    `
+    expect(slotHolds.filter((h) => h.held_count === 1).map((h) => h.slot)).toEqual(
+      Array.from({ length: 42 }, (_, i) => i),
+    )
+    const [released] = await sql<{ day: string; minute: number }[]>`
+      select holds_released_day::text as day, holds_released_minute as minute
+      from reservations where id = ${reservations[0]!.id}
+    `
+    expect(released).toEqual({ day: '2026-03-05', minute: 21 * 60 })
 
     // FR-43: getDepositReturnedForAgreement finds the real row once
     // Settlement has completed.

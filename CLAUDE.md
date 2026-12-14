@@ -76,6 +76,11 @@ NORMATIVE. Read it before implementing anything non-trivial.
 - Part 4 §16.19 — the on-site confirmation link confirms on open (D-83,
   amends D-65's S-26): the page POSTs on load (never the GET), an automated
   browser gets the button, a used link answers "already confirmed", one e-mail
+- Part 4 §16.20 — an early return releases the rest of the Reservation
+  (D-84, supersedes D-09): once the Asset is back in the pool (any day after
+  Settlement), its holds are released from the next 30-minute slot; the
+  release point is stored on the Reservation and every hold read/release
+  derives from it; no refund (OQ #1 stays open)
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)

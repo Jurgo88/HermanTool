@@ -22,8 +22,12 @@ import {
   eachDayOfPeriod,
   heldSlotsByDay,
   holdEndMinuteOf,
+  holdsReleaseAt,
   isIntraDay,
+  remainingHeldSlotsByDay,
+  slotsFreedByRelease,
   validateRentalPeriod,
+  type HoldsRelease,
   type RentalPeriod,
 } from './rental-period'
 import {
@@ -126,9 +130,51 @@ async function releasePeriodHolds(
   params: { tenantId: TenantId; reservation: Reservation },
 ): Promise<void> {
   const { tenantId, reservation } = params
-  for (const { day, slots } of heldSlotsByDay(reservation.period, reservation.holdEndMinute)) {
+  // D-84: only what is still held — slots an early return already gave
+  // back are not given back again. Callers pass the row returned by their
+  // state transition, read under its row lock, so a release recorded
+  // concurrently is seen here.
+  const held = remainingHeldSlotsByDay(
+    reservation.period,
+    reservation.holdEndMinute,
+    reservation.holdsReleasedFrom,
+  )
+  for (const { day, slots } of held) {
     await repo.decrementHolds(tenantId, reservation.assetTypeId, day, slots)
   }
+}
+
+// D-84 (supersedes D-09; #343): once its Asset is back in the pool, a
+// Confirmed Reservation stops holding capacity from the next 30-minute slot
+// to the end of its period. The period, state and price are untouched —
+// nothing is refunded (OQ #1 stays open). Atomic and once: the release
+// point is recorded conditionally in the same transaction that decrements
+// exactly the freed slots (D-33), so a retry or a concurrent request
+// releases nothing. Returns the release point, or null when nothing was
+// released (period already over, not Confirmed, or released before).
+export async function releaseRemainingHolds(
+  repo: AvailabilityReservationRepository,
+  params: { tenantId: TenantId; reservationId: number; now?: Date },
+): Promise<HoldsRelease | null> {
+  const { tenantId, reservationId, now = new Date() } = params
+  const release = holdsReleaseAt(now)
+
+  return repo.transaction(async (trx) => {
+    const reservation = await trx.getReservation(tenantId, reservationId)
+    if (!reservation) throw new ReservationNotFoundError(reservationId)
+    if (reservation.state !== 'confirmed' || reservation.holdsReleasedFrom) return null
+
+    const freed = slotsFreedByRelease(reservation.period, reservation.holdEndMinute, null, release)
+    if (freed.length === 0) return null
+
+    const recorded = await trx.recordHoldsRelease(tenantId, reservationId, release)
+    if (!recorded) return null
+
+    for (const { day, slots } of freed) {
+      await trx.decrementHolds(tenantId, reservation.assetTypeId, day, slots)
+    }
+    return release
+  })
 }
 
 // Transitions a Pending Reservation to Expired and releases every day it
@@ -150,7 +196,7 @@ async function reapReservation(
   })
   if (!transitioned) return null
 
-  await releasePeriodHolds(repo, { tenantId, reservation })
+  await releasePeriodHolds(repo, { tenantId, reservation: transitioned })
 
   return transitioned
 }
@@ -396,7 +442,7 @@ export async function cancelReservation(
     })
     if (!transitioned) throw new ReservationNotActiveError(reservationId, reservation.state)
 
-    await releasePeriodHolds(trx, { tenantId, reservation })
+    await releasePeriodHolds(trx, { tenantId, reservation: transitioned })
 
     return transitioned
   })

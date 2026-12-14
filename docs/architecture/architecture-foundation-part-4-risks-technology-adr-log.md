@@ -284,7 +284,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | D-06 | Customer Identity & Compliance is its own context, not fields on Customer. | P1 §4 | accepted |
 | D-07 | Deposit is a DepositObligation the platform records, not a Payment it processes. Verified against card holds. | P1 §6 | accepted |
 | D-08 | Strict no-overbooking. No buffer. | P1 §6 | accepted |
-| D-09 | The final RentalDay is consumed; the Asset rejoins the pool the next day. | P1 §6 | accepted |
+| D-09 | The final RentalDay is consumed; the Asset rejoins the pool the next day. | P1 §6 | superseded by D-84 (and by D-67 for hourly Reservations) |
 | **D-10** | **Append-only event history for Possession and condition; ordinary mutable state elsewhere; not system-wide event sourcing.** Written in §16 reconciliation due to frozen Parts 1–3. | P4 §16 (supersedes missing pointer from P1 §2) | accepted |
 | D-11 | IdentityEvidence retained for Possession plus a dispute window, auto-erased; longer only with a named statute and basis in writing. | P1 §6 | accepted — **value launch-blocking (R-02)** |
 | D-12 | No `rentalGranularity` property on AssetType. RentalPeriod owns its own arithmetic instead. | P1 §6 | accepted |
@@ -359,6 +359,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-81** | **Returning an Asset to the pool (D-09) is PIN-confirmed and attributed to the PIN's Operator; FR-36's list of PIN-gated attestations gains it.** | P4 §16.17 | accepted — owner decision 11 Dec 2026; extends FR-36 / D-48 |
 | **D-82** | **A Customer may keep an optional CustomerProfile, signed in by an e-mail link through Supabase Auth: it prefills checkout, lists the person's ReservationGroups, keeps Delivery addresses and the marketing choice. The per-group Customer record stays as D-14 has it; guest checkout stays. Kept until the person deletes it (owner; counsel to confirm).** | P4 §16.18 | accepted — owner decision 11 Dec 2026; amends D-14 (no persistent identity), resolves #306 (option C) |
 | **D-83** | **Opening the e-mailed on-site confirmation link confirms the ReservationGroup: S-26 POSTs on load in a browser, no second click. Still a POST from the page's script, never the GET of the link; an automated browser (`navigator.webdriver`) gets the button. A used link answers "already confirmed", at any age; only the request that marks the link sends the e-mail.** | P4 §16.19 | accepted — owner decision 14 Dec 2026; amends D-65's S-26 mechanics |
+| **D-84** | **Once a returned Asset is back in the pool, its Reservation stops holding capacity from the next 30-minute slot to the end of its period: the rest of that day and every later day are released, at once and automatically. The paid period and the price do not change and nothing is refunded. Return to the pool no longer waits for the day after the period.** | P4 §16.20 | accepted — owner decision 14 Dec 2026; supersedes D-09 (and FR-05's "rejoins the pool the following day"); OQ #1 stays open |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -1198,6 +1199,29 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 - The request e-mail already says the Customer confirms „kliknutím na tento odkaz“; it is unchanged.
 
 **Consequences:** one click fewer for every on-site Reservation; a scanner that executes scripts can confirm on the Customer's behalf (accepted above).
+
+## 16.20 An early return releases the rest of the Reservation (14 December 2026)
+
+### D-84 — Released holds after an early return (supersedes D-09)
+
+**Decided by the owner on 14 December 2026** (#343).
+
+**Context:** under D-09 a day Reservation holds every slot of every day of its period (D-33, D-76), and its Asset rejoins the pool only on the day after the period. An Asset brought back early, or in the morning of the last day, therefore stays blocked in the calendar until the period has run out, although it is on the shelf, inspected and settled. The owner wants it offered again the same day, for example for an hourly rental.
+
+**Considered:** (a) keep D-09; (b) release from the next day, the return day stays consumed for inspection; (c) release from the moment the Operator puts the Asset back in the pool, the rest of that day included. And for the money: no refund; a refund of the unused days; leave it open.
+
+**Trade-offs:** D-09 kept the return day because the Asset comes back at an unknown hour and needs inspection. (c) keeps that reason intact: nothing is released at the return itself, only when the Operator, after Settlement, confirms with a PIN (D-81) that the Asset is back in the pool, i.e. inspected. (b) wastes the afternoon of an Asset that is ready. A refund is a cancellation and refund policy, which OQ #1 leaves open, and is not decided here.
+
+**Decision: (c), with no refund, automatically.**
+
+- **When:** returning the Asset to the pool is allowed as soon as Settlement is complete, whatever the day; `AssetNotYetReturnableError` is no longer raised. Right after it, the Reservation releases its holds.
+- **From where:** the release point is the Tenant's today and the next 30-minute slot boundary at or after now (D-76's slots, Europe/Bratislava). Slots before it stay held; slots from it on that day and every later day of the period are released. A release past the period's last held slot releases nothing and records nothing.
+- **Recorded, not only counted:** the Reservation keeps the release point (`holds_released_day`, `holds_released_minute`). Which slots a Reservation still holds is derived from its period, its hold end and this point, in one function. The display read (S-02 calendar, hourly picker, FR-03) and every later release (cancellation, expiry) use it, so no slot is ever given back twice and no other Reservation's hold is taken (D-08).
+- **Atomic and once:** the point is written by a conditional update (`where holds_released_day is null and state = 'confirmed'`) in the same transaction that decrements exactly the freed slots (D-33). A retry, or a second request, releases nothing.
+- **Fail-safe order:** the release runs after the Asset is Rentable and the return to the pool is recorded. If it fails, the calendar stays blocked; capacity is never released for an Asset that is not back.
+- **Unchanged:** the Reservation's period, state, day rate and price (nothing is refunded, D-21); Overdue and NoShow (still derived from the period and the Possession clock, FR-28); D-38's pool; hourly Reservations keep D-77, and an early hourly return releases the rest of its hold the same way.
+
+**Consequences:** an Asset is offered again as soon as it is ready. The commercial period and the held capacity can now differ, so reports of utilisation that read the period keep counting the paid days. The `asset_type_day_holds` mirror trigger only mirrors writes to that table and is unaffected.
 
 ## Appendix — Open Questions
 
