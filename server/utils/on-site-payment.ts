@@ -106,12 +106,35 @@ export async function resolveOnSiteConfirmationToken(
   return row ? { id: row.id, reservationGroupId: row.reservation_group_id } : null
 }
 
+// D-83: true only for the request that marked it. Opening the link confirms
+// on load, so two requests can race (a double load, a second tab); only the
+// one that marks the link sends the confirmation e-mail.
 export async function markOnSiteConfirmationTokenUsed(
   sql: postgres.Sql,
   params: { tenantId: TenantId; id: number },
-): Promise<void> {
-  await sql`
+): Promise<boolean> {
+  const rows = await sql<{ id: number }[]>`
     update on_site_confirmation_tokens set used_at = now()
     where tenant_id = ${params.tenantId} and id = ${params.id} and used_at is null
+    returning id
   `
+  return rows.length > 0
+}
+
+// D-83: the link confirms when it is opened, so the Customer opens it again
+// from the e-mail as a matter of course. A link that was already used answers
+// "already confirmed" instead of "invalid" — at any age, because its use is
+// the fact being reported. An unused link still expires.
+export async function findOnSiteConfirmationLink(
+  sql: postgres.Sql,
+  params: { tenantId: TenantId; token: string },
+): Promise<{ id: number; reservationGroupId: number; used: boolean } | null> {
+  const rows = await sql<{ id: number; reservation_group_id: number; used: boolean }[]>`
+    select id, reservation_group_id, used_at is not null as used
+    from on_site_confirmation_tokens
+    where tenant_id = ${params.tenantId} and token_hash = ${hashConfirmationToken(params.token)}
+      and (used_at is not null or expires_at > now())
+  `
+  const row = rows[0]
+  return row ? { id: row.id, reservationGroupId: row.reservation_group_id, used: row.used } : null
 }

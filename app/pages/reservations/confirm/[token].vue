@@ -1,9 +1,12 @@
 <script setup lang="ts">
-// S-26 (D-65, D-28; issue #215): the Customer follows the e-mailed link of
-// a ReservationGroup paid on site and confirms it with one button. Opening
-// the page changes nothing — a mail scanner prefetching the link must not
-// confirm anyone's reservation — only the POST does. The page shows what
-// the server answered and nothing it did not confirm (§7.1).
+// S-26 (D-65, D-28, D-83): the Customer follows the e-mailed link and the
+// page confirms the ReservationGroup as soon as it opens in a browser — no
+// second click. The confirmation is still a POST sent by this page's script,
+// never the GET of the link, so a mail scanner that only fetches the link
+// confirms nobody; a headless browser that announces itself
+// (`navigator.webdriver`) gets the button instead of the automatic POST.
+// The button stays as the retry after an error. The page shows what the
+// server answered and nothing it did not confirm (§7.1).
 import { sk } from '~/i18n/sk'
 import { getErrorCode } from '~/utils/error-code'
 
@@ -12,16 +15,21 @@ definePageMeta({ layout: 'public', hero: true })
 const route = useRoute()
 const token = String(route.params.token ?? '')
 
-const status = ref<'idle' | 'pending' | 'confirmed' | 'error'>('idle')
+// 'pending' from the start: the page is about to confirm on mount, so the
+// button must not flash first. Only an automated browser falls back to idle.
+const status = ref<'idle' | 'pending' | 'confirmed' | 'error'>('pending')
+const alreadyConfirmed = ref(false)
 const error = ref<string | null>(null)
 
 async function confirm() {
   status.value = 'pending'
   error.value = null
   try {
-    await $fetch(`/api/public/on-site-confirmation/${encodeURIComponent(token)}`, {
-      method: 'POST',
-    })
+    const answer = await $fetch<{ confirmed: boolean; alreadyConfirmed?: boolean }>(
+      `/api/public/on-site-confirmation/${encodeURIComponent(token)}`,
+      { method: 'POST' },
+    )
+    alreadyConfirmed.value = answer.alreadyConfirmed === true
     status.value = 'confirmed'
   } catch (err) {
     const code = getErrorCode(err)
@@ -31,6 +39,14 @@ async function confirm() {
     status.value = 'error'
   }
 }
+
+onMounted(() => {
+  if (navigator.webdriver) {
+    status.value = 'idle'
+    return
+  }
+  void confirm()
+})
 </script>
 
 <template>
@@ -48,7 +64,13 @@ async function confirm() {
 
     <section class="on-site-confirm__card">
       <template v-if="status === 'confirmed'">
-        <p role="status">{{ sk.onSiteConfirmation.confirmedBody }}</p>
+        <p role="status">
+          {{
+            alreadyConfirmed
+              ? sk.onSiteConfirmation.alreadyConfirmedBody
+              : sk.onSiteConfirmation.confirmedBody
+          }}
+        </p>
         <NuxtLink to="/">
           <AppButton variant="secondary">{{ sk.onSiteConfirmation.backToCatalogAction }}</AppButton>
         </NuxtLink>
@@ -64,7 +86,9 @@ async function confirm() {
           {{
             status === 'pending'
               ? sk.onSiteConfirmation.confirming
-              : sk.onSiteConfirmation.confirmAction
+              : status === 'error'
+                ? sk.onSiteConfirmation.retryAction
+                : sk.onSiteConfirmation.confirmAction
           }}
         </AppButton>
       </template>

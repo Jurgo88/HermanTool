@@ -10,20 +10,24 @@ import { createCustomerIdentityComplianceDeps } from '../../../utils/customer-id
 import { buildConfirmationSummary, deliveryLinesForEmail } from '../../../utils/customer-email-data'
 import { createNotificationDeps } from '../../../utils/notification-deps'
 import {
+  findOnSiteConfirmationLink,
   markOnSiteConfirmationTokenUsed,
-  resolveOnSiteConfirmationToken,
 } from '../../../utils/on-site-payment'
 import { getAppBaseUrl } from '../../../utils/payments-deps'
 import { createPostgresLogisticsDeliveryRepository } from '../../../contexts/logistics-delivery'
 import { computeGroupCharges } from '../../../utils/group-charges'
 import { getSeededTenantId } from '../../../utils/tenant'
 
-// D-65 (#215), S-26: the Customer follows the e-mailed link and presses
-// "Potvrdiť" (a POST, so a mail scanner prefetching the link confirms
-// nothing). The group's Reservations become Confirmed through the same
-// confirmReservationGroup a successful Payment uses — including D-37's
-// re-acquire when the brief hold has already lapsed. Nothing is paid: the
-// rental fee is attested at the counter later.
+// D-65 (#215), S-26, D-83: the Customer follows the e-mailed link and the
+// page POSTs this on load (a POST, so a mail scanner merely prefetching the
+// link confirms nothing). The group's Reservations become Confirmed through
+// the same confirmReservationGroup a successful Payment uses — including
+// D-37's re-acquire when the brief hold has already lapsed. Nothing is paid:
+// the rental fee is attested at the counter later.
+//
+// Idempotent (D-83): a link already used answers `alreadyConfirmed` and
+// changes nothing, and only the request that marks the link sends the
+// confirmation e-mail, so opening the link twice never mails twice.
 export default defineEventHandler(async (event) => {
   const token = getRouterParam(event, 'token') ?? ''
   const availability = createAvailabilityReservationDeps(event)
@@ -34,7 +38,7 @@ export default defineEventHandler(async (event) => {
   try {
     const tenantId = await getSeededTenantId(availability.sql)
     const resolved = token
-      ? await resolveOnSiteConfirmationToken(availability.sql, { tenantId, token })
+      ? await findOnSiteConfirmationLink(availability.sql, { tenantId, token })
       : null
     if (!resolved) {
       throw createError({
@@ -44,12 +48,20 @@ export default defineEventHandler(async (event) => {
       })
     }
 
+    if (resolved.used) return { confirmed: true, alreadyConfirmed: true }
+
     const { reservationGroupId } = resolved
     const reservations = await confirmReservationGroup(availability.repo, {
       tenantId,
       reservationGroupId,
     })
-    await markOnSiteConfirmationTokenUsed(availability.sql, { tenantId, id: resolved.id })
+    const marked = await markOnSiteConfirmationTokenUsed(availability.sql, {
+      tenantId,
+      id: resolved.id,
+    })
+    // Another request for the same link got here first and mails the
+    // Customer; confirmReservationGroup above was a no-op for it.
+    if (!marked) return { confirmed: true, alreadyConfirmed: true }
 
     // Side effects after the commit, swallowed on failure, exactly as the
     // Stripe webhook does: the confirmation itself already stands.
@@ -106,7 +118,7 @@ export default defineEventHandler(async (event) => {
       )
     }
 
-    return { reservationGroupId, confirmed: true }
+    return { confirmed: true, alreadyConfirmed: false }
   } catch (err) {
     if (err instanceof ReservationGroupReacquireFailedError) {
       throw createError({
