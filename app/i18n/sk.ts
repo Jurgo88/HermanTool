@@ -1421,6 +1421,13 @@ export const sk = {
     pairedEvidenceMissing: 'nepotvrdená',
     pairedEvidenceIncompleteNote:
       'Kým nie sú potvrdené fotografie z oboch strán, zrážku zo zálohy nie je možné zapísať.',
+    // S-12 (#341): what the Customer handed over at HandoverOut, and what
+    // goes back as the Operator types.
+    depositTakenLabel: 'Zložená záloha',
+    returnToCustomerLabel: 'Vrátiť zákazníkovi',
+    deductionLabel: 'Zrážka zo zálohy',
+    returnedExceedsDeposit: 'Vrátená suma nemôže byť vyššia ako zložená záloha.',
+    returnedAmountInvalid: 'Zadajte sumu v eurách, napríklad 50 alebo 42,50.',
     returnedAmountLabel: 'Vrátená suma (EUR)',
     deductionReasonLabel: 'Dôvod zrážky (ak je suma nižšia než záloha)',
     submitSettlementAction: 'Potvrdiť vyrovnanie',

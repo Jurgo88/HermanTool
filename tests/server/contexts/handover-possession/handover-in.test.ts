@@ -124,6 +124,15 @@ describe('performHandoverIn / completeSettlement / markAssetReturnedToPool', () 
       expect(result.rentalAgreement.handoverInBackdateReason).toBeNull()
     })
 
+    it('hands Settlement the deposit taken at HandoverOut, with its currency (S-12, FR-21, D-21, #341)', async () => {
+      const result = await performHandoverIn(
+        { repo: handoverRepo, conditionsGateway: gateway },
+        { tenantId: tenantA, tagCode, operatorId, conditionPhotoContentTypes: ['image/jpeg'] },
+      )
+
+      expect(result.depositTaken).toEqual(depositAmount)
+    })
+
     it('records a backdated HandoverIn — the "return went unscanned" repair (D-10, FR-24, Finding 9)', async () => {
       const occurredAt = new Date('2026-03-07T18:00:00.000Z')
 

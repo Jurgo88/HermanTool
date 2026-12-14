@@ -81,6 +81,9 @@ export interface PerformHandoverInResult {
   rentalAgreement: RentalAgreement
   conditionReport: ConditionReport
   conditionPhotoUploadUrls: string[]
+  // S-12 (FR-21, #341): the deposit recorded at HandoverOut, so Settlement
+  // shows what was taken and what to hand back instead of an empty field.
+  depositTaken: MonetaryAmount
 }
 
 // W5: "the Operator scans; the domain resolves the ScanEvent to
@@ -151,7 +154,17 @@ export async function performHandoverIn(
       operatorId,
     })
 
-    return { rentalAgreement: updated, conditionReport, conditionPhotoUploadUrls: uploads.map((u) => u.uploadUrl) }
+    // Unreachable via HandoverOut, which records the deposit in the same
+    // transaction as the RentalAgreement — kept as a checked invariant.
+    const depositTaken = await trx.getDepositTakenForAgreement(tenantId, agreement.id)
+    if (!depositTaken) throw new RentalAgreementNotFoundError(agreement.id)
+
+    return {
+      rentalAgreement: updated,
+      conditionReport,
+      conditionPhotoUploadUrls: uploads.map((u) => u.uploadUrl),
+      depositTaken: depositTaken.amount,
+    }
   })
 }
 
