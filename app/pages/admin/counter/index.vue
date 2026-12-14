@@ -18,6 +18,7 @@ import { getErrorCode } from '~/utils/error-code'
 import { formatDateTime, formatRentalPeriod, formatMoney, formatWeekdayDay } from '~/utils/format'
 import { assetStatusLabel } from '~/utils/asset-status'
 import { phoneHref } from '~/utils/phone'
+import { minorToEuroInput, settlementPreview } from '~/utils/settlement'
 import {
   emptyLateAttestation,
   isLateAttestationComplete,
@@ -503,6 +504,7 @@ async function confirmHandoverIn(pin: string) {
       rentalAgreement: { id: number }
       conditionReport: { id: number }
       conditionPhotoUploadUrls: string[]
+      depositTaken: { amount: number; currency: string }
     }>('/api/handover/handover-in', {
       method: 'POST',
       body: {
@@ -516,6 +518,10 @@ async function confirmHandoverIn(pin: string) {
     inUploadUrls.value = result.conditionPhotoUploadUrls
     inConditionReportId.value = result.conditionReport.id
     settlingAgreementId.value = result.rentalAgreement.id
+    // S-12 (#341): start from the full deposit back; the Operator lowers it
+    // only for a deduction.
+    depositTaken.value = result.depositTaken
+    returnedAmountEuros.value = minorToEuroInput(result.depositTaken.amount)
 
     await Promise.all(inPhotos.value.map((_, i) => uploadOneInPhoto(i)))
     if (inPhotoStates.value.every((s) => s === 'uploaded')) {
@@ -534,8 +540,20 @@ async function confirmHandoverIn(pin: string) {
 
 // D-77 (#289): Settlement waits for an attested late-return surcharge.
 const lateReturnBlocking = ref(false)
-const returnedAmountEuros = ref('')
+const returnedAmountEuros = ref<string | number>('')
 const deductionReason = ref('')
+// S-12 (FR-21, #341): the deposit recorded at HandoverOut, from the server.
+const depositTaken = ref<{ amount: number; currency: string } | null>(null)
+const preview = computed(() =>
+  depositTaken.value ? settlementPreview(depositTaken.value, returnedAmountEuros.value) : null,
+)
+const settlementSubmittable = computed(
+  () =>
+    !lateReturnBlocking.value &&
+    preview.value !== null &&
+    preview.value.returned !== null &&
+    !preview.value.exceedsDeposit,
+)
 const submittingSettlement = ref(false)
 const showSettlementPinPrompt = ref(false)
 
@@ -563,7 +581,8 @@ async function loadPairedEvidenceStatus(rentalAgreementId: number) {
 }
 
 async function confirmSettlement(pin: string) {
-  if (!settlingAgreementId.value) return
+  const returnedAmount = preview.value?.returned
+  if (!settlingAgreementId.value || !returnedAmount || preview.value?.exceedsDeposit) return
   errorCode.value = null
   errorMessage.value = null
   submittingSettlement.value = true
@@ -571,10 +590,7 @@ async function confirmSettlement(pin: string) {
     await $fetch(`/api/handover/rental-agreements/${settlingAgreementId.value}/settlement`, {
       method: 'POST',
       body: {
-        returnedAmount: {
-          amount: Math.round(Number(returnedAmountEuros.value) * 100),
-          currency: 'EUR',
-        },
+        returnedAmount,
         deductionReason: deductionReason.value || undefined,
         pin,
       },
@@ -584,6 +600,7 @@ async function confirmSettlement(pin: string) {
     settlingAgreementId.value = null
     returnedAmountEuros.value = ''
     deductionReason.value = ''
+    depositTaken.value = null
     pairedEvidenceOut.value = false
     pairedEvidenceIn.value = false
     await loadWorklist()
@@ -948,8 +965,33 @@ async function confirmSettlement(pin: string) {
         :rental-agreement-id="settlingAgreementId"
         @status="lateReturnBlocking = $event.blocking"
       />
+      <!-- S-12 (FR-21, #341): what was taken and what goes back — cash the
+        Operator hands over, so large and first, like S-10's deposit. -->
+      <dl v-if="depositTaken" class="counter-settlement">
+        <div>
+          <dt>{{ sk.adminCounter.depositTakenLabel }}</dt>
+          <dd>{{ formatMoney(depositTaken) }}</dd>
+        </div>
+        <div v-if="preview?.returned && !preview.exceedsDeposit" class="counter-settlement__return">
+          <dt>{{ sk.adminCounter.returnToCustomerLabel }}</dt>
+          <dd>{{ formatMoney(preview.returned) }}</dd>
+        </div>
+        <div v-if="preview?.deduction">
+          <dt>{{ sk.adminCounter.deductionLabel }}</dt>
+          <dd>{{ formatMoney(preview.deduction) }}</dd>
+        </div>
+      </dl>
       <form @submit.prevent="showSettlementPinPrompt = true">
-        <AppField :label="sk.adminCounter.returnedAmountLabel">
+        <AppField
+          :label="sk.adminCounter.returnedAmountLabel"
+          :error="
+            preview?.exceedsDeposit
+              ? sk.adminCounter.returnedExceedsDeposit
+              : preview && preview.returned === null && returnedAmountEuros !== ''
+                ? sk.adminCounter.returnedAmountInvalid
+                : null
+          "
+        >
           <template #default="slotProps">
             <input
               :id="slotProps.id"
@@ -957,6 +999,7 @@ async function confirmSettlement(pin: string) {
               type="number"
               inputmode="decimal"
               min="0"
+              :max="depositTaken ? minorToEuroInput(depositTaken.amount) : undefined"
               step="0.01"
               required
             />
@@ -969,11 +1012,12 @@ async function confirmSettlement(pin: string) {
               v-model="deductionReason"
               type="text"
               autocomplete="off"
+              :required="!!preview?.deduction"
               :disabled="!pairedEvidenceComplete"
             />
           </template>
         </AppField>
-        <AppButton type="submit" size="counter" class="counter-submit" :disabled="lateReturnBlocking">{{
+        <AppButton type="submit" size="counter" class="counter-submit" :disabled="!settlementSubmittable">{{
           sk.adminCounter.submitSettlementAction
         }}</AppButton>
       </form>
@@ -1121,5 +1165,35 @@ async function confirmSettlement(pin: string) {
   font-family: var(--ht-font-mono);
   font-size: var(--ht-text-5);
   font-weight: 600;
+}
+
+/* S-12 (#341): the deposit taken and the cash to hand back, read at arm's
+ * length like S-10's deposit; the amount to return is the one acted on. */
+.counter-settlement {
+  display: grid;
+  gap: var(--ht-space-2);
+  margin: var(--ht-space-3) 0;
+}
+
+.counter-settlement div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--ht-space-3);
+}
+
+.counter-settlement dt {
+  color: var(--ht-ink-muted);
+}
+
+.counter-settlement dd {
+  margin: 0;
+  font-family: var(--ht-font-mono);
+  font-size: var(--ht-text-4);
+  font-weight: 600;
+}
+
+.counter-settlement__return dd {
+  font-size: var(--ht-text-5);
 }
 </style>
