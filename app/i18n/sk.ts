@@ -400,11 +400,15 @@ export const sk = {
       RentalFeeNotSettledError:
         'Nájomné ešte nie je zaplatené. Prijmite platbu na mieste a potvrďte ju, až potom vydajte náradie.',
       OnSitePaymentAlreadyAttestedError: 'Platba na mieste je už potvrdená.',
-      OnSitePaymentNotExpectedError: 'Táto rezervácia je zaplatená online, na mieste sa nič neplatí.',
-      OnSitePaymentCorrectionError: 'Opravu platby sa nepodarilo uložiť. Uveďte dôvod a skúste to znova.',
+      OnSitePaymentNotExpectedError:
+        'Táto rezervácia je zaplatená online, na mieste sa nič neplatí.',
+      OnSitePaymentCorrectionError:
+        'Opravu platby sa nepodarilo uložiť. Uveďte dôvod a skúste to znova.',
       // D-66.
-      DeliveryNotOfferedError: 'Dovoz sa neponúka — najprv nastavte adresu prevádzky a sadzbu za km.',
-      OutsideZonePricingError: 'Cenu mimo zóny sa nepodarilo vypočítať. Skontrolujte km a sadzbu za km.',
+      DeliveryNotOfferedError:
+        'Dovoz sa neponúka — najprv nastavte adresu prevádzky a sadzbu za km.',
+      OutsideZonePricingError:
+        'Cenu mimo zóny sa nepodarilo vypočítať. Skontrolujte km a sadzbu za km.',
       DeliveryFeeAlreadyAttestedError:
         'Platba za túto dopravu je už potvrdená. Ak je v nej chyba, použite Opraviť.',
       DeliveryFeeCorrectionError:
@@ -413,7 +417,8 @@ export const sk = {
       MunicipalityNameRequiredError: 'Zadajte názov obce.',
       MunicipalityNotInZoneError: 'Táto obec v zóne nie je.',
       // D-64.
-      InvalidRecommendationCapError: 'Strop musí byť od 0 do 1 000 €, najviac s dvomi desatinnými miestami.',
+      InvalidRecommendationCapError:
+        'Strop musí byť od 0 do 1 000 €, najviac s dvomi desatinnými miestami.',
       DeliveryNotFoundError: 'Tento dovoz sa nenašiel.',
       AssetTypeNotFoundError: 'Tento typ náradia neexistuje.',
       AssetNotFoundError: 'Tento kus náradia neexistuje.',
@@ -428,12 +433,15 @@ export const sk = {
         'Poradie sa medzičasom zmenilo. Obnovte stránku a skúste to znova.',
       InvalidSpecificationError: 'Každý parameter musí mať názov aj hodnotu.',
       CatalogImageNotFoundError: 'Táto fotka už neexistuje. Obnovte stránku.',
-      CatalogImageLimitReachedError: 'Typ náradia môže mať najviac 8 fotiek. Najprv niektorú odstráňte.',
-      CatalogImageSequenceMismatchError: 'Fotky sa medzičasom zmenili. Obnovte stránku a skúste to znova.',
+      CatalogImageLimitReachedError:
+        'Typ náradia môže mať najviac 8 fotiek. Najprv niektorú odstráňte.',
+      CatalogImageSequenceMismatchError:
+        'Fotky sa medzičasom zmenili. Obnovte stránku a skúste to znova.',
       CatalogImageNotYetUploaded: 'Fotka sa nenahrala. Skúste to znova.',
       CatalogImageOversized: 'Fotka je po zmenšení stále väčšia ako 1 MB. Skúste inú fotku.',
       CatalogImageUnreadable: 'Tento súbor sa nedá otvoriť ako fotka. Skúste JPG, PNG alebo WebP.',
-      CatalogImageUploadFailed: 'Nahranie fotky zlyhalo. Skontrolujte pripojenie a skúste to znova.',
+      CatalogImageUploadFailed:
+        'Nahranie fotky zlyhalo. Skontrolujte pripojenie a skúste to znova.',
       AccessoryChainError: 'Doplnok nemôže mať vlastné doplnky a nemôže patriť k inému doplnku.',
       AccessoryOfItselfError: 'Náradie nemôže byť doplnkom samého seba.',
       CompatibleWithAccessoryError:
@@ -609,8 +617,7 @@ export const sk = {
   // S-23, #313: the sign-in ended mid-task; asked for again over the page.
   reauth: {
     title: 'Prihláste sa znova',
-    lead:
-      'Vaše prihlásenie vypršalo. Rozpracovaná práca na tejto stránke zostane. Po prihlásení poslednú akciu zopakujte.',
+    lead: 'Vaše prihlásenie vypršalo. Rozpracovaná práca na tejto stránke zostane. Po prihlásení poslednú akciu zopakujte.',
     toLoginAction: 'Prejsť na prihlásenie',
   },
   login: {
@@ -674,7 +681,8 @@ export const sk = {
       'Výber pripravuje umelá inteligencia z našej ponuky. Pred rezerváciou si pozrite popis náradia; postup práce neradíme.',
     askAgainAction: 'Opýtať sa inak',
     error: 'Poradiť sa teraz nepodarilo. Skúste to znova alebo použite filtre nižšie.',
-    limitHour: 'Za poslednú hodinu ste sa pýtali už veľakrát. Skúste to neskôr alebo použite filtre nižšie.',
+    limitHour:
+      'Za poslednú hodinu ste sa pýtali už veľakrát. Skúste to neskôr alebo použite filtre nižšie.',
     limitDay: 'Dnes ste sa pýtali už veľakrát. Skúste to zajtra alebo použite filtre nižšie.',
     unavailable: 'Poradenstvo teraz nie je k dispozícii. Použite, prosím, filtre nižšie.',
   },
@@ -720,7 +728,8 @@ export const sk = {
     accessoryHourlyPrice: '+{amount} / hod.',
     accessoryDaysOnly: 'Toto príslušenstvo sa požičiava len na dni.',
     cappedAtDayRate: 'Za tento čas účtujeme cenu za deň, je nižšia.',
-    hourlyNote: 'Na hodiny len s osobným odberom. Nájomné zaplatíte pri prevzatí, zálohu v hotovosti.',
+    hourlyNote:
+      'Na hodiny len s osobným odberom. Nájomné zaplatíte pri prevzatí, zálohu v hotovosti.',
     quantityLabel: 'Počet kusov',
     quantityDecrease: 'Menej kusov',
     quantityIncrease: 'Viac kusov',
@@ -790,7 +799,8 @@ export const sk = {
       online_payment_not_offered: 'Prenájom na hodiny sa platí pri prevzatí.',
     },
     lead: 'Skontrolujte náradie, zadajte svoje údaje a zaplaťte prenájom kartou.',
-    leadOnSiteOnly: 'Skontrolujte náradie, zadajte svoje údaje a rezervujte. Nájomné zaplatíte pri prevzatí.',
+    leadOnSiteOnly:
+      'Skontrolujte náradie, zadajte svoje údaje a rezervujte. Nájomné zaplatíte pri prevzatí.',
     restoring: 'Načítavam váš výber…',
     emptyDraft: 'Zatiaľ ste nepridali žiadne náradie.',
     backToCatalogAction: 'Vybrať náradie',
@@ -855,15 +865,19 @@ export const sk = {
     onSiteLimitContactUs:
       'Na tento e-mail alebo telefón už máte jednu rezerváciu, ktorú ešte len zaplatíte na mieste. Ak potrebujete ďalšiu, kontaktujte nás.',
   },
-  // S-26 (D-65): the Customer confirms an on-site ReservationGroup.
+  // S-26 (D-65, D-83): opening the e-mailed link confirms an on-site
+  // ReservationGroup; the button is the fallback and the retry.
   onSiteConfirmation: {
     title: 'Potvrdenie rezervácie',
     lead: 'Rezervácia s platbou na mieste začne platiť, keď ju potvrdíte.',
     confirmAction: 'Potvrdiť rezerváciu',
+    retryAction: 'Skúsiť znova',
     confirming: 'Potvrdzujem…',
     confirmedTitle: 'Rezervácia je potvrdená',
     confirmedBody:
       'Ďakujeme. Potvrdenie s prehľadom vám príde e-mailom. Nájomné zaplatíte pri prevzatí a prineste si doklad totožnosti.',
+    alreadyConfirmedBody:
+      'Táto rezervácia už je potvrdená. Prehľad ste dostali e-mailom. Nájomné zaplatíte pri prevzatí a prineste si doklad totožnosti.',
     backToCatalogAction: 'Späť do katalógu',
   },
   checkoutResult: {
@@ -1107,14 +1121,16 @@ export const sk = {
       basics: 'Názov, opis, denná cena a záloha.',
       classification: 'Pohon, použitie a súvisiace náradie.',
       content: 'Informácie a parametre zobrazené zákazníkovi.',
-      image: 'Nahrajte fotky náradia. Prvá fotka sa zobrazí v katalógu, ostatné na stránke náradia.',
+      image:
+        'Nahrajte fotky náradia. Prvá fotka sa zobrazí v katalógu, ostatné na stránke náradia.',
     },
     editorSpecificationsHint: 'Poradie parametrov určuje ich poradie na stránke náradia.',
     gallery: {
       empty: 'Zatiaľ bez fotky. V katalógu sa zobrazí neutrálny zástupný obrázok.',
       dropHint: 'Pretiahnite sem fotky alebo',
       chooseAction: 'Vyberte súbory',
-      formatsHint: 'JPG, PNG, WebP alebo HEIC. Fotka sa zmenší na 800 × 800 px na bielom pozadí. Najviac {max} fotiek.',
+      formatsHint:
+        'JPG, PNG, WebP alebo HEIC. Fotka sa zmenší na 800 × 800 px na bielom pozadí. Najviac {max} fotiek.',
       limitReached: 'Dosiahli ste maximum {max} fotiek.',
       uploading: 'Nahrávam {done} z {total}…',
       primary: 'Hlavná fotka',
@@ -1131,7 +1147,8 @@ export const sk = {
     noPowerSource: '— bez pohonu —',
     fieldUseAreas: 'Oblasti použitia',
     fieldIncludedContents: 'V cene je',
-    fieldHandlingNotice: 'Upozornenie (zobrazí sa červeno v katalógu, na detaile náradia a pri výdaji na pulte)',
+    fieldHandlingNotice:
+      'Upozornenie (zobrazí sa červeno v katalógu, na detaile náradia a pri výdaji na pulte)',
     specificationsHeading: 'Technické parametre',
     specificationLabel: 'Názov',
     specificationValue: 'Hodnota',
@@ -1214,7 +1231,8 @@ export const sk = {
     noMatch: 'Hľadaniu nezodpovedá žiadne náradie.',
     // Add units
     addHeading: 'Ktoré náradie pridávate?',
-    addIntro: 'Vyberte náradie z katalógu a zadajte, koľko kusov máte. Každý kus dostane vlastný štítok.',
+    addIntro:
+      'Vyberte náradie z katalógu a zadajte, koľko kusov máte. Každý kus dostane vlastný štítok.',
     pickLabel: 'Náradie',
     pickPlaceholder: 'Začnite písať názov…',
     pickNoMatch: 'V katalógu také náradie nie je.',
@@ -1237,7 +1255,8 @@ export const sk = {
     csvSubmitAction: 'Zaregistrovať zo súboru',
     emptyCsvError: 'Zoznam je prázdny. Pridajte náradie alebo vložte riadky CSV.',
     // To label
-    registeredNotice: 'Hotovo, zaregistrované: {count}. Teraz vytlačte ich štítky a nalepte ich na náradie.',
+    registeredNotice:
+      'Hotovo, zaregistrované: {count}. Teraz vytlačte ich štítky a nalepte ich na náradie.',
     stepsHeading: 'Ako na to',
     steps: [
       'Vytlačte štítky na A4 v mierke 100 % (bez prispôsobenia stránke). Na hárok sa zmestí 21 štítkov.',
@@ -1291,7 +1310,8 @@ export const sk = {
     capped: 'Účtuje sa najviac cena za deň za každý začatý deň.',
     due: 'Prijmite na mieste {amount}',
     attestAction: 'Potvrdiť prijatie doplatku',
-    requiredHint: 'Doplatok sa nestrháva zo zálohy. Kým ho nepotvrdíte, vyúčtovanie zálohy sa nedá dokončiť.',
+    requiredHint:
+      'Doplatok sa nestrháva zo zálohy. Kým ho nepotvrdíte, vyúčtovanie zálohy sa nedá dokončiť.',
     attested: 'Doplatok prijatý {amount} ({method}), {time}.',
   },
   onSitePayment: {
@@ -1301,7 +1321,8 @@ export const sk = {
     retryAction: 'Skúsiť znova',
     paidOnline: 'Zaplatené online kartou.',
     due: 'Prijmite na mieste {amount}',
-    ekasaHint: 'Platbu zaevidujte v eKase. Systém peniaze nespracúva, iba zaznamená, že ste ich prijali.',
+    ekasaHint:
+      'Platbu zaevidujte v eKase. Systém peniaze nespracúva, iba zaznamená, že ste ich prijali.',
     methodLegend: 'Forma platby',
     methods: { cash: 'Hotovosť', card_terminal: 'Karta na termináli', qr: 'QR kód' },
     attestAction: 'Potvrdiť prijatie platby',
@@ -1483,10 +1504,12 @@ export const sk = {
     // D-76 (#288).
     notForHourly:
       'Náradie požičané na hodiny si vyzdvihnete a vrátite osobne. Dovoz a odvoz pri ňom neponúkame.',
-    rateNote: 'Náradie vám privezieme v prvý deň a odvezieme v posledný deň prenájmu za {rate} za kilometer cesty z našej prevádzky ({origin}).',
+    rateNote:
+      'Náradie vám privezieme v prvý deň a odvezieme v posledný deň prenájmu za {rate} za kilometer cesty z našej prevádzky ({origin}).',
     flatFeeNote: 'K tomu paušál {amount}.',
     maxDistanceNote: 'Dovážame do {km} km.',
-    phoneOnlyNote: 'Náradie vám privezieme v prvý deň a odvezieme v posledný deň prenájmu. Cenu vám povieme telefonicky.',
+    phoneOnlyNote:
+      'Náradie vám privezieme v prvý deň a odvezieme v posledný deň prenájmu. Cenu vám povieme telefonicky.',
     phoneConfirmNote: 'Vzdialenosť a cenu vám potvrdíme telefonicky.',
     suggestionsLabel: 'Návrhy adries',
     serviceLabel: 'Dovoz a odvoz až k vám',
@@ -1496,9 +1519,12 @@ export const sk = {
     callMeLabel: 'Zavolajte mi, cenu dohodneme telefonicky',
     callMeStatus: 'Zavoláme vám a dohodneme cenu. Zaplatíte ju vodičovi.',
     pricedStatus: '{address}: {km} km od nás. Dovoz a odvoz {amount}.',
-    addressNotFound: 'Adresu sme na mape nenašli. Skontrolujte ulicu, číslo a obec, alebo zvoľte „Zavolajte mi“.',
-    beyondMaxDistance: 'Adresa je {km} km od nás, dovážame do {max} km. Zvoľte „Zavolajte mi“ a dohodneme sa.',
-    distanceUnavailable: 'Cenu dovozu teraz nevieme vypočítať. Skúste to o chvíľu, alebo zvoľte „Zavolajte mi“.',
+    addressNotFound:
+      'Adresu sme na mape nenašli. Skontrolujte ulicu, číslo a obec, alebo zvoľte „Zavolajte mi“.',
+    beyondMaxDistance:
+      'Adresa je {km} km od nás, dovážame do {max} km. Zvoľte „Zavolajte mi“ a dohodneme sa.',
+    distanceUnavailable:
+      'Cenu dovozu teraz nevieme vypočítať. Skúste to o chvíľu, alebo zvoľte „Zavolajte mi“.',
     unpricedError: 'Dovoz zatiaľ nemá cenu. Upravte adresu, alebo zvoľte „Zavolajte mi“.',
     legs: { delivery: 'Čas dovozu', collection: 'Čas odvozu' },
     legDays: { delivery: 'v prvý deň prenájmu', collection: 'v posledný deň prenájmu' },
@@ -1563,8 +1589,10 @@ export const sk = {
     loadError: 'Údaje o dovoze sa nepodarilo načítať.',
     feesHeading: 'Ceny dopravy',
     // D-74 (#268): one service, priced from the road distance.
-    offeredNote: 'Dovoz a odvoz sa zákazníkom ponúka. Cena = km cesty z prevádzky × sadzba (+ paušál, ak je vyplnený).',
-    notOfferedNote: 'Kým nevyplníte adresu prevádzky a sadzbu za km, dovoz a odvoz sa zákazníkom neponúka.',
+    offeredNote:
+      'Dovoz a odvoz sa zákazníkom ponúka. Cena = km cesty z prevádzky × sadzba (+ paušál, ak je vyplnený).',
+    notOfferedNote:
+      'Kým nevyplníte adresu prevádzky a sadzbu za km, dovoz a odvoz sa zákazníkom neponúka.',
     mapPricingOffNote:
       'Výpočet z mapy nie je zapnutý (chýba kľúč Mapy.com). Zákazníci zatiaľ môžu len požiadať o zavolanie.',
     originLabel: 'Adresa prevádzky',
@@ -1672,7 +1700,8 @@ export const sk = {
     updatedAt: 'zmenené {time}',
     discountLabel: 'Zľava v %',
     discountHint: 'Napríklad 10 alebo 7,5. Prázdne pole = bez zľavy.',
-    discountInvalid: 'Zadajte číslo väčšie ako 0 a menšie ako 100, najviac s dvomi desatinnými miestami.',
+    discountInvalid:
+      'Zadajte číslo väčšie ako 0 a menšie ako 100, najviac s dvomi desatinnými miestami.',
     saveAction: 'Uložiť',
     clearAction: 'Zrušiť zľavu',
     saved: 'Uložené.',

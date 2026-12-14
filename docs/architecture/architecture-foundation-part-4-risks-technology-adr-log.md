@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -358,6 +358,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-80** | **The Operator's phone call confirming a Delivery/Collection time is recorded, append-only, no PIN; a different time agreed on the call becomes the leg's time while the Customer's request stays as asked; legs today and tomorrow without a call are counted.** | P4 §16.16 | accepted — owner decision 11 Dec 2026; completes D-75 |
 | **D-81** | **Returning an Asset to the pool (D-09) is PIN-confirmed and attributed to the PIN's Operator; FR-36's list of PIN-gated attestations gains it.** | P4 §16.17 | accepted — owner decision 11 Dec 2026; extends FR-36 / D-48 |
 | **D-82** | **A Customer may keep an optional CustomerProfile, signed in by an e-mail link through Supabase Auth: it prefills checkout, lists the person's ReservationGroups, keeps Delivery addresses and the marketing choice. The per-group Customer record stays as D-14 has it; guest checkout stays. Kept until the person deletes it (owner; counsel to confirm).** | P4 §16.18 | accepted — owner decision 11 Dec 2026; amends D-14 (no persistent identity), resolves #306 (option C) |
+| **D-83** | **Opening the e-mailed on-site confirmation link confirms the ReservationGroup: S-26 POSTs on load in a browser, no second click. Still a POST from the page's script, never the GET of the link; an automated browser (`navigator.webdriver`) gets the button. A used link answers "already confirmed", at any age; only the request that marks the link sends the e-mail.** | P4 §16.19 | accepted — owner decision 14 Dec 2026; amends D-65's S-26 mechanics |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -1176,6 +1177,27 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 **Setup outside the code (Supabase Auth):** e-mail link sign-in enabled; custom SMTP through Resend; a Slovak e-mail template; `https://rentstar.sk/prihlasenie/overenie` (and the preview hosts) in the redirect allow-list.
 
 **Consequences:** guest checkout is unchanged. A person can have several Customer records (one per group) and one CustomerProfile linking them.
+
+## 16.19 The confirmation link confirms on open (14 December 2026)
+
+### D-83 — Opening the on-site confirmation link confirms the ReservationGroup (amends D-65's S-26)
+
+**Decided by the owner on 14 December 2026.**
+
+**Context:** under D-65 (#215) the Customer follows the e-mailed link to `S-26` and then presses „Potvrdiť rezerváciu“. Opening the page changed nothing, so that a mail scanner prefetching the link confirmed nobody. The owner finds the second click redundant: the Customer already confirmed by clicking the link, as the e-mail tells them to.
+
+**Considered:** (a) keep the button; (b) confirm on the GET of the link; (c) the page POSTs the confirmation on load.
+
+**Trade-offs:** (b) confirms for every scanner that fetches the link, which is exactly what D-65 guarded against. (c) is confirmed only by something that runs the page's script: a plain prefetch still confirms nobody. Scanners that render pages with JavaScript (some corporate gateways, e.g. Microsoft Defender Safe Links) can still confirm; a headless browser that declares itself through `navigator.webdriver` is given the button instead. The residual risk: a Reservation made with someone else's corporate e-mail may be confirmed by that recipient's scanner, and then holds its days until it is a NoShow (D-17) instead of expiring as Pending. With on-site payment and the three-group limit per contact (D-65) the owner accepts it.
+
+**Decision: (c).**
+
+- `S-26` POSTs `POST /api/public/on-site-confirmation/:token` on mount; the page starts in its pending state so the button does not flash. The button stays as the retry after an error, and as the only path in an automated browser.
+- **Idempotent link:** opening the link again is now routine. A link already used answers `{ confirmed: true, alreadyConfirmed: true }` and changes nothing, at any age — its use is the fact being reported, and it reveals no more than "confirmed". An unused link still expires (`ON_SITE_CONFIRMATION_TTL_HOURS`).
+- **One e-mail:** two requests may race (a double load, a second tab). `confirmReservationGroup` is already idempotent; the link is marked used conditionally, and only the request that marked it sends the confirmation e-mail and issues the D-23 access link.
+- The request e-mail already says the Customer confirms „kliknutím na tento odkaz“; it is unchanged.
+
+**Consequences:** one click fewer for every on-site Reservation; a scanner that executes scripts can confirm on the Customer's behalf (accepted above).
 
 ## Appendix — Open Questions
 

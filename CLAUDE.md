@@ -73,6 +73,9 @@ NORMATIVE. Read it before implementing anything non-trivial.
   prefilled checkout, linked ReservationGroups, saved addresses, marketing
   choice; the per-group Customer record stays as D-14 has it; guest checkout
   stays; kept until the person deletes it
+- Part 4 §16.19 — the on-site confirmation link confirms on open (D-83,
+  amends D-65's S-26): the page POSTs on load (never the GET), an automated
+  browser gets the button, a used link answers "already confirmed", one e-mail
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)

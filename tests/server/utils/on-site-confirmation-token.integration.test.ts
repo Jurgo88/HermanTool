@@ -9,7 +9,9 @@ import type postgres from 'postgres'
 import { createDatabaseClient } from '../../../server/utils/db'
 import type { TenantId } from '../../../server/contexts/_shared'
 import {
+  findOnSiteConfirmationLink,
   issueOnSiteConfirmationToken,
+  markOnSiteConfirmationTokenUsed,
   resolveOnSiteConfirmationToken,
   withdrawOnSiteConfirmationToken,
 } from '../../../server/utils/on-site-payment'
@@ -83,5 +85,34 @@ describe.skipIf(!databaseUrl)('On-site confirmation link (integration, #285)', (
       select count(*)::int as count from on_site_confirmation_tokens where reservation_group_id = ${groupId}
     `
     expect(count).toBe(1)
+  })
+
+  // D-83: the page confirms on open, so the link is opened again routinely.
+  it('finds a used link as used, even past its expiry, and an unused expired one not at all', async () => {
+    const token = await issueOnSiteConfirmationToken(sql, { tenantId, reservationGroupId: groupId })
+    const found = await findOnSiteConfirmationLink(sql, { tenantId, token: token! })
+    expect(found).toMatchObject({ reservationGroupId: groupId, used: false })
+
+    expect(await markOnSiteConfirmationTokenUsed(sql, { tenantId, id: found!.id })).toBe(true)
+    // A racing second request does not mark it again.
+    expect(await markOnSiteConfirmationTokenUsed(sql, { tenantId, id: found!.id })).toBe(false)
+
+    await sql`update on_site_confirmation_tokens set expires_at = now() - interval '1 day' where id = ${found!.id}`
+    expect(await findOnSiteConfirmationLink(sql, { tenantId, token: token! })).toMatchObject({
+      used: true,
+    })
+
+    await sql`update on_site_confirmation_tokens set used_at = null where id = ${found!.id}`
+    expect(await findOnSiteConfirmationLink(sql, { tenantId, token: token! })).toBeNull()
+  })
+
+  it('is scoped by Tenant (FR-33)', async () => {
+    const token = await issueOnSiteConfirmationToken(sql, { tenantId, reservationGroupId: groupId })
+    expect(
+      await findOnSiteConfirmationLink(sql, {
+        tenantId: '00000000-0000-0000-0000-000000000000' as TenantId,
+        token: token!,
+      }),
+    ).toBeNull()
   })
 })
