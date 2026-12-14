@@ -129,6 +129,61 @@ export function heldSlotsByDay(
   return [{ day: period.startDay, slots }]
 }
 
+// D-84: the point from which a Reservation no longer holds capacity — on
+// `day`, slots starting at or after `minute`, and every later day.
+export interface HoldsRelease {
+  day: string
+  minute: number
+}
+
+// D-84: the slots a Reservation still holds, given where (if anywhere) its
+// holds were released. The one derivation every read and every release of
+// a Reservation's holds goes through, so a released slot is never counted
+// or given back again (D-08, D-33). Days left with no slot are dropped.
+export function remainingHeldSlotsByDay(
+  period: RentalPeriod,
+  holdEndMinute: number | null,
+  released: HoldsRelease | null,
+): { day: string; slots: number[] }[] {
+  const held = heldSlotsByDay(period, holdEndMinute)
+  if (!released) return held
+  return held.flatMap(({ day, slots }) => {
+    if (day < released.day) return [{ day, slots }]
+    if (day > released.day) return []
+    const kept = slots.filter((slot) => slot * SLOT_MINUTES < released.minute)
+    return kept.length > 0 ? [{ day, slots: kept }] : []
+  })
+}
+
+// D-84: the release point for an Asset back in the pool at `now` — the
+// Tenant's today and the next slot boundary at or after now. The slot
+// running at `now` stays held; a release at 23:45 starts at midnight (1440),
+// which keeps all of today and frees only later days.
+export function holdsReleaseAt(now: Date): HoldsRelease {
+  return {
+    day: todayRentalDay(now),
+    minute: Math.ceil(tenantMinuteOfDay(now) / SLOT_MINUTES) * SLOT_MINUTES,
+  }
+}
+
+// D-84: what releasing at `release` gives back — the slots held now that
+// would no longer be held after it, per day. Empty when nothing is left.
+export function slotsFreedByRelease(
+  period: RentalPeriod,
+  holdEndMinute: number | null,
+  current: HoldsRelease | null,
+  release: HoldsRelease,
+): { day: string; slots: number[] }[] {
+  const after = new Map(
+    remainingHeldSlotsByDay(period, holdEndMinute, release).map(({ day, slots }) => [day, new Set(slots)]),
+  )
+  return remainingHeldSlotsByDay(period, holdEndMinute, current).flatMap(({ day, slots }) => {
+    const kept = after.get(day)
+    const freed = slots.filter((slot) => !kept?.has(slot))
+    return freed.length > 0 ? [{ day, slots: freed }] : []
+  })
+}
+
 // "HH:MM" for a minute of the day, and back. The browser never does this
 // (D-51); the server sends and receives the clock text.
 const CLOCK_PATTERN = /^([01]\d|2[0-4]):([0-5]\d)$/

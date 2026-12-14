@@ -6,7 +6,7 @@ import type postgres from 'postgres'
 import type { MonetaryAmount, TenantId } from '../_shared'
 import { createPostgresAssetRegistryRepository } from '../asset-registry'
 import { createPostgresCatalogRepository } from '../catalog'
-import { formatRentalDay, type RentalPeriod } from './rental-period'
+import { formatRentalDay, type HoldsRelease, type RentalPeriod } from './rental-period'
 import type { PaymentMethod, Reservation, ReservationGroup, ReservationState } from './types'
 
 // Bound to the SAME transaction as every other call made through the
@@ -95,6 +95,12 @@ export interface AvailabilityReservationRepository {
   // is the backstop, but callers should never call this more than once
   // per day per Reservation.
   decrementHolds(tenantId: TenantId, assetTypeId: number, day: string, slots: number[]): Promise<void>
+
+  // D-84: records where a Confirmed Reservation stops holding capacity.
+  // Conditional — only while none is recorded — so it is written once;
+  // null when another request recorded it first or the Reservation is not
+  // Confirmed. The caller decrements the freed slots in the same transaction.
+  recordHoldsRelease(tenantId: TenantId, reservationId: number, release: HoldsRelease): Promise<Reservation | null>
 
   // D-33 reap-on-contention: finds a Pending Reservation covering `day`
   // whose pending_expires_at has already passed — a candidate to reap
@@ -229,6 +235,9 @@ interface ReservationRow {
   start_minute?: number | null
   end_minute?: number | null
   hold_end_minute?: number | null
+  // D-84; undefined on a database one expand step behind (D-30).
+  holds_released_day?: Date | null
+  holds_released_minute?: number | null
 }
 
 function mapReservation(row: ReservationRow): Reservation {
@@ -253,7 +262,32 @@ function mapReservation(row: ReservationRow): Reservation {
         ? null
         : { amount: row.day_rate_cents, currency: row.day_rate_currency },
     holdEndMinute: row.hold_end_minute ?? null,
+    holdsReleasedFrom:
+      row.holds_released_day != null && row.holds_released_minute != null
+        ? { day: formatRentalDay(row.holds_released_day), minute: row.holds_released_minute }
+        : null,
   }
+}
+
+// D-76, D-84: adds one active Reservation's use of `day` to that day's
+// activity, as the slots it still holds — a released day Reservation holds
+// only [0, release) on its release day and nothing after.
+export function addDayActivity(
+  activity: Map<string, DayActivity>,
+  day: string,
+  hold: { startMinute: number | null; holdEndMinute: number | null; released: HoldsRelease | null },
+): void {
+  const { released } = hold
+  if (released && day > released.day) return
+  const entry = activity.get(day) ?? { dayReservations: 0, intraDay: [] }
+  const isDay = hold.startMinute == null || hold.holdEndMinute == null
+  const start = isDay ? 0 : hold.startMinute!
+  const end = isDay ? 24 * 60 : hold.holdEndMinute!
+  const cut = released && day === released.day ? Math.min(end, released.minute) : end
+  if (cut <= start) return
+  if (isDay && cut === end) entry.dayReservations += 1
+  else entry.intraDay.push({ startMinute: start, holdEndMinute: cut })
+  activity.set(day, entry)
 }
 
 export function createPostgresAvailabilityReservationRepository(
@@ -361,6 +395,17 @@ export function createPostgresAvailabilityReservationRepository(
       return false
     },
 
+    async recordHoldsRelease(tenantId, reservationId, release) {
+      const rows = await sql<ReservationRow[]>`
+        update reservations
+        set holds_released_day = ${release.day}, holds_released_minute = ${release.minute}
+        where tenant_id = ${tenantId} and id = ${reservationId}
+          and state = 'confirmed' and holds_released_day is null
+        returning *
+      `
+      return rows[0] ? mapReservation(rows[0]) : null
+    },
+
     async decrementHolds(tenantId, assetTypeId, day, slots) {
       if (slots.length === 0) return
       await sql`
@@ -397,6 +442,8 @@ export function createPostgresAvailabilityReservationRepository(
         where tenant_id = ${tenantId} and asset_type_id = ${assetTypeId}
           and start_day <= ${day} and end_day >= ${day}
           and (state = 'confirmed' or (state = 'pending' and pending_expires_at > now()))
+          -- D-84: after its release day a released Reservation holds nothing.
+          and (holds_released_day is null or holds_released_day >= ${day}::date)
       `
       return Number(rows[0]!.count)
     },
@@ -409,6 +456,7 @@ export function createPostgresAvailabilityReservationRepository(
           on r.start_day <= g.ts::date and r.end_day >= g.ts::date
         where r.tenant_id = ${tenantId} and r.asset_type_id = ${assetTypeId}
           and (r.state = 'confirmed' or (r.state = 'pending' and r.pending_expires_at > now()))
+          and (r.holds_released_day is null or r.holds_released_day >= g.ts::date)
         group by g.ts
       `
       return new Map(rows.map((row) => [row.day, Number(row.count)]))
@@ -416,9 +464,16 @@ export function createPostgresAvailabilityReservationRepository(
 
     async listActivityPerDay(tenantId, assetTypeId, startDay, endDay) {
       const rows = await sql<
-        { day: string; start_minute: number | null; hold_end_minute: number | null }[]
+        {
+          day: string
+          start_minute: number | null
+          hold_end_minute: number | null
+          holds_released_day: string | null
+          holds_released_minute: number | null
+        }[]
       >`
-        select g.ts::date::text as day, r.start_minute, r.hold_end_minute
+        select g.ts::date::text as day, r.start_minute, r.hold_end_minute,
+          r.holds_released_day::text as holds_released_day, r.holds_released_minute
         from generate_series(${startDay}::date, ${endDay}::date, interval '1 day') as g(ts)
         join reservations r
           on r.start_day <= g.ts::date and r.end_day >= g.ts::date
@@ -427,10 +482,14 @@ export function createPostgresAvailabilityReservationRepository(
       `
       const activity = new Map<string, DayActivity>()
       for (const row of rows) {
-        const entry = activity.get(row.day) ?? { dayReservations: 0, intraDay: [] }
-        if (row.start_minute == null || row.hold_end_minute == null) entry.dayReservations += 1
-        else entry.intraDay.push({ startMinute: row.start_minute, holdEndMinute: row.hold_end_minute })
-        activity.set(row.day, entry)
+        addDayActivity(activity, row.day, {
+          startMinute: row.start_minute,
+          holdEndMinute: row.hold_end_minute,
+          released:
+            row.holds_released_day != null && row.holds_released_minute != null
+              ? { day: row.holds_released_day, minute: row.holds_released_minute }
+              : null,
+        })
       }
       return activity
     },

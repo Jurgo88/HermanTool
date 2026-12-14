@@ -476,8 +476,6 @@ export const sk = {
       DeductionRequiresPairedConditionReportsError:
         'Zrážku nie je možné zapísať, kým nie sú potvrdené fotografie z oboch strán.',
       SettlementNotCompleteError: 'Vyrovnanie ešte nie je dokončené.',
-      AssetNotYetReturnableError:
-        'Tento kus sa dá vrátiť do dostupných až deň po poslednom dni prenájmu.',
       RentalAgreementAlreadyHandedInError: 'Toto náradie už bolo vrátené.',
       RentalAgreementAlreadyDeclaredLostError: 'Tento kus je už nahlásený ako stratený.',
       CustomerNotFoundError: 'Tento zákazník neexistuje.',
@@ -1473,10 +1471,11 @@ export const sk = {
 
     // D-09 (#235): UnderInspection → the pool, from X+1, an explicit act.
     returnToPoolHint:
-      'Vrátenie a vyrovnanie zálohy sú zaznamenané. Keď je kus skontrolovaný a pripravený na ďalší prenájom, vráťte ho do dostupných.',
+      'Vrátenie a vyrovnanie zálohy sú zaznamenané. Keď je kus skontrolovaný a pripravený na ďalší prenájom, vráťte ho do dostupných. Ak bol vrátený skôr, zvyšok jeho rezervácie sa tým uvoľní v kalendári.',
     returnToPoolAction: 'Vrátiť do dostupných',
     returnToPoolSubmitting: 'Vraciam…',
-    returnToPoolSuccess: 'Kus je znova dostupný na prenájom.',
+    // D-84 (#343): the rest of an early-returned Reservation is free again.
+    returnToPoolSuccess: 'Kus je znova dostupný na prenájom. Nevyužitý zvyšok rezervácie je uvoľnený v kalendári.',
   },
   adminCounterOverdue: {
     title: 'Omeškané',

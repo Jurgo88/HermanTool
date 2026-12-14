@@ -20,7 +20,7 @@
 // only HandoverOut and HandoverIn are the two named repairs (Finding 9).
 import { randomUUID } from 'node:crypto'
 import { markAssetRentable, type AssetRegistryRepository } from '../asset-registry'
-import { isIntraDay, type AvailabilityReservationRepository } from '../availability-reservation'
+import { releaseRemainingHolds, type AvailabilityReservationRepository } from '../availability-reservation'
 import {
   reanchorRetentionDeadlineForCustomer,
   RetentionWindowNotConfiguredError,
@@ -31,7 +31,6 @@ import type { ConditionReportStorageGateway } from './r2-gateway'
 import { resolveScanEvent } from './scan-resolution'
 import type { HandoverPossessionRepository } from './repository'
 import {
-  AssetNotYetReturnableError,
   BackdateInFutureError,
   BackdateReasonRequiredError,
   DeductionReasonRequiredError,
@@ -49,20 +48,6 @@ import {
   type DepositReturned,
   type RentalAgreement,
 } from './types'
-
-// A-05-style day arithmetic, reimplemented locally rather than importing
-// Availability & Reservation's private rental-period.ts helpers (not
-// part of its published interface) — this context only needs "add one
-// day to a YYYY-MM-DD string", not the rest of RentalPeriod's machinery.
-function addOneDay(day: string): string {
-  const date = new Date(`${day}T00:00:00.000Z`)
-  date.setUTCDate(date.getUTCDate() + 1)
-  return date.toISOString().slice(0, 10)
-}
-
-function formatDay(date: Date): string {
-  return date.toISOString().slice(0, 10)
-}
 
 export interface PerformHandoverInDeps {
   repo: HandoverPossessionRepository
@@ -252,9 +237,10 @@ export interface MarkAssetReturnedToPoolDeps {
   availabilityRepo: AvailabilityReservationRepository
 }
 
-// D-09: "the RentalPeriod's final day is consumed and the Asset rejoins
-// the pool on X+1." An explicit Operator action, gated by a refusal
-// rather than driven by a scheduled process (mirrors D-17's Overdue
+// D-84 (supersedes D-09; #343): the Asset rejoins the pool as soon as it
+// is settled, on any day, and its Reservation then stops holding the rest
+// of its period. An explicit, PIN-confirmed Operator action (D-81) rather
+// than one driven by a scheduled process (mirrors D-17's Overdue
 // handling: the system refuses or notices, a human acts — no
 // automation, no fake system identity attesting an Asset status
 // change). Delegates the actual status transition to Asset Registry's
@@ -275,17 +261,18 @@ export async function markAssetReturnedToPool(
   // Unreachable via FK integrity — kept as a checked invariant.
   if (!reservation) throw new RentalAgreementNotFoundError(rentalAgreementId)
 
-  // D-67 supersedes D-09 for hourly Reservations: the slot holds already
-  // keep the buffer after the reserved end, so the Asset rejoins the pool
-  // once it is settled, the same day — another hourly rental may follow.
-  if (!isIntraDay(reservation.period)) {
-    const readyDay = addOneDay(reservation.period.endDay)
-    if (formatDay(today) < readyDay) throw new AssetNotYetReturnableError(agreement.assetId, readyDay)
-  }
-
   await markAssetRentable(assetRegistryRepo, { tenantId, assetId: agreement.assetId, operatorId })
 
   const updated = await repo.markReturnedToPool(tenantId, rentalAgreementId, today)
   if (!updated) throw new RentalAgreementNotFoundError(rentalAgreementId)
+
+  // D-84: last, so a failure leaves the calendar blocked rather than
+  // offering capacity for an Asset that is not back. Releases nothing when
+  // the period is already over (the usual return) or was released before.
+  await releaseRemainingHolds(availabilityRepo, {
+    tenantId,
+    reservationId: reservation.id,
+    now: today,
+  })
   return updated
 }

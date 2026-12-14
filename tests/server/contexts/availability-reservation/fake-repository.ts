@@ -19,6 +19,7 @@ import type {
   ReservationState,
 } from '../../../../server/contexts/availability-reservation/types'
 import { eachDayOfPeriod } from '../../../../server/contexts/availability-reservation/rental-period'
+import { addDayActivity } from '../../../../server/contexts/availability-reservation/repository'
 
 interface State {
   reservationGroups: ReservationGroup[]
@@ -157,6 +158,7 @@ export function createFakeAvailabilityReservationRepository(): FakeAvailabilityR
           stateChangedAt: now,
           dayRate: params.dayRate ?? null,
           holdEndMinute: params.holdEndMinute ?? null,
+          holdsReleasedFrom: null,
         }
         target.reservations.push(reservation)
         return { ...reservation }
@@ -178,6 +180,16 @@ export function createFakeAvailabilityReservationRepository(): FakeAvailabilityR
         if (keys.some((key) => (target.holds.get(key) ?? 0) >= capacity)) return false
         for (const key of keys) target.holds.set(key, (target.holds.get(key) ?? 0) + 1)
         return true
+      },
+
+      async recordHoldsRelease(tenantId, reservationId, release) {
+        const reservation = target.reservations.find(
+          (r) =>
+            r.tenantId === tenantId && r.id === reservationId && r.state === 'confirmed' && r.holdsReleasedFrom === null,
+        )
+        if (!reservation) return null
+        reservation.holdsReleasedFrom = { ...release }
+        return { ...reservation }
       },
 
       async decrementHolds(tenantId, assetTypeId, day, slots) {
@@ -217,7 +229,8 @@ export function createFakeAvailabilityReservationRepository(): FakeAvailabilityR
             r.assetTypeId === assetTypeId &&
             r.period.startDay <= day &&
             r.period.endDay >= day &&
-            (r.state === 'confirmed' || (r.state === 'pending' && r.pendingExpiresAt.getTime() > now)),
+            (r.state === 'confirmed' || (r.state === 'pending' && r.pendingExpiresAt.getTime() > now)) &&
+            (r.holdsReleasedFrom === null || r.holdsReleasedFrom.day >= day),
         ).length
       },
 
@@ -231,7 +244,8 @@ export function createFakeAvailabilityReservationRepository(): FakeAvailabilityR
               r.assetTypeId === assetTypeId &&
               r.period.startDay <= day &&
               r.period.endDay >= day &&
-              (r.state === 'confirmed' || (r.state === 'pending' && r.pendingExpiresAt.getTime() > now)),
+              (r.state === 'confirmed' || (r.state === 'pending' && r.pendingExpiresAt.getTime() > now)) &&
+              (r.holdsReleasedFrom === null || r.holdsReleasedFrom.day >= day),
           ).length
           if (count > 0) counts.set(day, count)
         }
@@ -252,10 +266,11 @@ export function createFakeAvailabilityReservationRepository(): FakeAvailabilityR
             ) {
               continue
             }
-            const entry = activity.get(day) ?? { dayReservations: 0, intraDay: [] }
-            if (r.period.startMinute === undefined || r.holdEndMinute === null) entry.dayReservations += 1
-            else entry.intraDay.push({ startMinute: r.period.startMinute, holdEndMinute: r.holdEndMinute })
-            activity.set(day, entry)
+            addDayActivity(activity, day, {
+              startMinute: r.period.startMinute ?? null,
+              holdEndMinute: r.holdEndMinute,
+              released: r.holdsReleasedFrom,
+            })
           }
         }
         return activity

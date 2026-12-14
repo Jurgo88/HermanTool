@@ -1,7 +1,7 @@
-// S-13 (D-09, W5; issue #235): which RentalAgreement, if any, the Asset card
-// offers to return to the pool. Presentation only — whether it may happen
-// today (X+1) is the server's refusal (AssetNotYetReturnableError), never
-// a date the browser computes (D-51).
+// S-13 (D-84, W5; issues #235, #343): which RentalAgreement, if any, the
+// Asset card offers to return to the pool. Presentation only — the server
+// decides, and releases the rest of the Reservation's holds (D-84); the
+// browser computes no date (D-51).
 export interface ReturnToPoolAgreementView {
   id: number
   handoverInAt: string | null

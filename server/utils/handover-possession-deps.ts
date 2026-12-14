@@ -21,7 +21,6 @@ import {
   type AssetRegistryRepository,
 } from '../contexts/asset-registry'
 import {
-  AssetNotYetReturnableError,
   AssetTypeMismatchError,
   BackdateInFutureError,
   BackdateReasonRequiredError,
@@ -151,7 +150,6 @@ export function translateHandoverPossessionError(err: unknown): never {
     err instanceof RentalAgreementAlreadySettledError ||
     err instanceof DeductionRequiresPairedConditionReportsError ||
     err instanceof SettlementNotCompleteError ||
-    err instanceof AssetNotYetReturnableError ||
     err instanceof RentalAgreementAlreadyHandedInError ||
     err instanceof RentalAgreementAlreadyDeclaredLostError ||
     err instanceof AssetRetiredError ||

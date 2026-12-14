@@ -13,7 +13,6 @@ import {
   performHandoverIn,
 } from '../../../../server/contexts/handover-possession/handover-in'
 import {
-  AssetNotYetReturnableError,
   BackdateInFutureError,
   BackdateReasonRequiredError,
   DeductionReasonRequiredError,
@@ -450,23 +449,34 @@ describe('performHandoverIn / completeSettlement / markAssetReturnedToPool', () 
       ).rejects.toThrow(SettlementNotCompleteError)
     })
 
-    it("refuses before the day after the RentalPeriod's final day (D-09)", async () => {
+    it('returns an early-returned Asset at once and releases the rest of its Reservation (D-84, supersedes D-09)', async () => {
       const { rentalAgreement } = await handInAndSettle()
 
-      await expect(
-        markAssetReturnedToPool(
-          { repo: handoverRepo, assetRegistryRepo: assetRegistry, availabilityRepo },
-          {
-            tenantId: tenantA,
-            rentalAgreementId: rentalAgreement.id,
-            operatorId,
-            today: new Date('2026-03-07T12:00:00.000Z'), // the RentalPeriod's own final day
-          },
-        ),
-      ).rejects.toThrow(AssetNotYetReturnableError)
+      // 6 March 13:10 in Bratislava (UTC+1), inside the 5–7 March period.
+      await markAssetReturnedToPool(
+        { repo: handoverRepo, assetRegistryRepo: assetRegistry, availabilityRepo },
+        {
+          tenantId: tenantA,
+          rentalAgreementId: rentalAgreement.id,
+          operatorId,
+          today: new Date('2026-03-06T12:10:00.000Z'),
+        },
+      )
 
       const asset = await assetRegistry.getAsset(tenantA, rentalAgreement.assetId)
-      expect(asset?.status).toBe('under_inspection')
+      expect(asset?.status).toBe('rentable')
+
+      const reservation = await availabilityRepo.getReservation(tenantA, reservationId)
+      expect(reservation?.holdsReleasedFrom).toEqual({ day: '2026-03-06', minute: 13 * 60 + 30 })
+      expect(reservation?.period).toEqual({ startDay: '2026-03-05', endDay: '2026-03-07' })
+      expect(reservation?.state).toBe('confirmed')
+
+      // Held before the release point, free from it on.
+      expect(availabilityRepo.getHeldCount(tenantA, HAMMER, '2026-03-05')).toBe(1)
+      expect(availabilityRepo.getSlotHeldCount(tenantA, HAMMER, '2026-03-06', 26)).toBe(1) // 13:00–13:30
+      expect(availabilityRepo.getSlotHeldCount(tenantA, HAMMER, '2026-03-06', 27)).toBe(0) // 13:30–14:00
+      expect(availabilityRepo.getSlotHeldCount(tenantA, HAMMER, '2026-03-06', 47)).toBe(0)
+      expect(availabilityRepo.getHeldCount(tenantA, HAMMER, '2026-03-07')).toBe(0)
     })
 
     it("returns an hourly Reservation's Asset to Rentable the same day (D-67 supersedes D-09)", async () => {
@@ -504,6 +514,11 @@ describe('performHandoverIn / completeSettlement / markAssetReturnedToPool', () 
       expect(result.returnedToPoolAt).not.toBeNull()
       const asset = await assetRegistry.getAsset(tenantA, rentalAgreement.assetId)
       expect(asset?.status).toBe('rentable')
+
+      // D-84: the period is over — nothing is left to release or record.
+      const reservation = await availabilityRepo.getReservation(tenantA, reservationId)
+      expect(reservation?.holdsReleasedFrom).toBeNull()
+      expect(availabilityRepo.getHeldCount(tenantA, HAMMER, '2026-03-07')).toBe(1)
     })
 
     it('refuses when Settlement has not completed yet, even after HandoverIn', async () => {

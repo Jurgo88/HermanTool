@@ -47,7 +47,6 @@ export type {
 } from './types'
 
 export {
-  AssetNotYetReturnableError,
   AssetTypeMismatchError,
   BackdateInFutureError,
   BackdateReasonRequiredError,

@@ -311,12 +311,6 @@ export class DeductionReasonRequiredError extends HandoverPossessionError {
 // that day has arrived — the Asset stays UnderInspection regardless of
 // whether Settlement has already completed; the two are deliberately
 // independent (Settlement can happen same-day, the pool return cannot).
-export class AssetNotYetReturnableError extends HandoverPossessionError {
-  constructor(assetId: number, readyDay: string) {
-    super(`Asset ${assetId} cannot rejoin the pool until ${readyDay} (D-09).`)
-  }
-}
-
 export class SettlementNotCompleteError extends HandoverPossessionError {
   constructor(rentalAgreementId: number) {
     super(`RentalAgreement ${rentalAgreementId} has not been settled yet — the Asset cannot rejoin the pool.`)

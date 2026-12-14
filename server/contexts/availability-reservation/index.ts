@@ -45,7 +45,7 @@
 // server/api route yet — that is a separate, later piece of work.
 // Cancellation is mechanics only (release-on-cancel); the cancellation
 // WORKFLOW (W11) stays unbuilt pending OQ #1 (CLAUDE.md KNOWN GAPS).
-export type { RentalPeriod } from './rental-period'
+export type { HoldsRelease, RentalPeriod } from './rental-period'
 export {
   SLOT_MINUTES,
   TENANT_TIME_ZONE,
@@ -53,6 +53,8 @@ export {
   formatClockMinute,
   heldSlotsByDay,
   holdEndMinuteOf,
+  holdsReleaseAt,
+  remainingHeldSlotsByDay,
   intraDayLengthInMinutes,
   isIntraDay,
   parseClockMinute,
@@ -132,5 +134,6 @@ export {
   getAvailableCountsForPeriod,
   getBookableIntraDayTimes,
   recordTermsAcceptance,
+  releaseRemainingHolds,
   sweepExpiredReservations,
 } from './reservation'
