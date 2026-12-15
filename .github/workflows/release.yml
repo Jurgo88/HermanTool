@@ -1,0 +1,88 @@
+# Release to production (D-86, R-03, D-30). Netlify deploys production from
+# the `production` branch, not from `main`: every production deploy costs
+# credits on Netlify Free (R-03), so merges collect on `main` and reach
+# production only when this workflow is run by hand.
+#
+# Order:
+#   1. Refuse unless CI passed on the commit being released.
+#   2. Refuse unless `production` is an ancestor of `main` — production only
+#      ever fast-forwards; nothing is committed to it directly.
+#   3. Apply pending migrations FIRST, then move the code (D-30,
+#      expand/contract: the new schema must be in place before code that
+#      reads it is deployed, and the old code keeps working on it).
+#   4. Push `main` to `production`; Netlify builds that one commit.
+#
+# A push made with GITHUB_TOKEN does not start other workflows, so
+# apply-migrations.yml does not fire for step 4 — step 3 is the migration.
+# It still fires when someone pushes `production` by hand.
+name: Release to production
+
+on:
+  workflow_dispatch: {}
+
+concurrency:
+  group: release-production
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Require a green CI run on the commit being released
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          conclusion=$(gh api \
+            "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=${sha}&branch=main&event=push" \
+            --jq '.workflow_runs[0].conclusion // "none"')
+          echo "CI on ${sha}: ${conclusion}"
+          if [ "$conclusion" != "success" ]; then
+            echo "::error::CI has not passed on main@${sha} (${conclusion}). Wait for it to finish, or fix main first."
+            exit 1
+          fi
+
+      - name: Require a fast-forward from production to main
+        run: |
+          git fetch origin production
+          if ! git merge-base --is-ancestor origin/production HEAD; then
+            echo "::error::production has commits that are not on main. Bring them to main through a PR; production only fast-forwards."
+            exit 1
+          fi
+          if [ "$(git rev-parse origin/production)" = "$(git rev-parse HEAD)" ]; then
+            echo "::notice::production is already at main@$(git rev-parse --short HEAD). Nothing to release."
+            echo "NOTHING_TO_RELEASE=1" >> "$GITHUB_ENV"
+          fi
+
+      - name: Show what is being released
+        if: env.NOTHING_TO_RELEASE != '1'
+        run: |
+          {
+            echo "### Releasing to production"
+            echo
+            echo '```'
+            git log --oneline --first-parent origin/production..HEAD
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Apply pending migrations (before the code)
+        if: env.NOTHING_TO_RELEASE != '1'
+        run: |
+          if git diff --quiet origin/production HEAD -- supabase/migrations; then
+            echo "No migration changes since the last release."
+          else
+            npx --yes supabase db push --db-url "${{ secrets.SUPABASE_DB_URL }}" --include-all --yes
+          fi
+
+      - name: Move production to main
+        if: env.NOTHING_TO_RELEASE != '1'
+        run: git push origin HEAD:refs/heads/production

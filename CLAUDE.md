@@ -81,6 +81,11 @@ NORMATIVE. Read it before implementing anything non-trivial.
   Settlement), its holds are released from the next 30-minute slot; the
   release point is stored on the Reservation and every hold read/release
   derives from it; no refund (OQ #1 stays open)
+- Part 4 §16.22 — production released on demand (D-86, amends D-30's
+  trigger, builds R-03): Netlify deploys the `production` branch, not
+  `main`; `release.yml` (run by hand) needs green CI, fast-forwards only,
+  applies migrations first, then pushes `main` → `production`. Never commit
+  to `production` directly.
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)
@@ -148,8 +153,10 @@ PowerSource, UseArea, Accessory.
 - Payments: Stripe, Tenant's own account, hosted checkout
 - Email: Resend
 - Error tracking: Sentry Developer, PII scrubbed in SDK
-- Hosting: Netlify. Domain: Websupport (DNS only)
-- Migrations: files in repo, GitHub Actions, expand/contract only (D-30)
+- Hosting: Netlify, production from the `production` branch via
+  release.yml (D-86). Domain: Websupport (DNS only)
+- Migrations: files in repo, GitHub Actions, expand/contract only (D-30),
+  applied on release to `production` (D-86)
 
 ## KNOWN GAPS — resolve when the relevant work is reached
 These are deliberately deferred per the "resolve at build time" 
