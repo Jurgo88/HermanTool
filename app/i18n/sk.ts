@@ -488,9 +488,9 @@ export const sk = {
       InvalidCustomerDetailsError: 'Skontrolujte, prosím, meno, e-mail a telefón.',
       RetentionWindowNotConfiguredError:
         'Nahratie dokladu momentálne nie je možné. Skúste to prosím neskôr.',
-      // D-65.
+      // D-65, D-79.
       OnSitePaymentLimitReachedError:
-        'Na tento e-mail alebo telefón už máte jednu rezerváciu s platbou na mieste. Zaplaťte, prosím, online alebo nás kontaktujte.',
+        'Na tento e-mail alebo telefón už máte 3 rezervácie s platbou na mieste. Zaplaťte, prosím, online alebo nás kontaktujte.',
       // D-73.
       OnlinePaymentDisabledError:
         'Platba online momentálne nie je možná. Rezervujte, prosím, s platbou na mieste.',
@@ -786,7 +786,7 @@ export const sk = {
     onSiteNote: 'Nájomné zaplatíte pri prevzatí, nič sa teraz neplatí.',
     // D-73: the limit message without "pay online" while it is switched off.
     onSiteLimitContactUs:
-      'Na tento e-mail alebo telefón už máte jednu rezerváciu, ktorú ešte len zaplatíte na mieste. Ak potrebujete ďalšiu, kontaktujte nás.',
+      'Na tento e-mail alebo telefón už máte 3 rezervácie, ktoré ešte len zaplatíte na mieste. Ak potrebujete ďalšiu, kontaktujte nás.',
   },
   // S-26 (D-65): the Customer confirms an on-site ReservationGroup.
   onSiteConfirmation: {

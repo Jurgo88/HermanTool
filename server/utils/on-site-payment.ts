@@ -4,7 +4,7 @@
 // Possession (the attestation) — none of which may import the others for
 // this (D-02).
 //
-// "Active" for D-65's one-per-contact limit: an on-site group that still
+// "Active" for D-65's per-contact limit (three since D-79): an on-site group that still
 // holds capacity — a Reservation Pending inside its window, or Confirmed
 // and not yet past its last day — and whose rental fee has not been
 // attested yet. Once the Operator attests the payment, the contact may

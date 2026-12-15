@@ -1,5 +1,6 @@
-// Contact matching for D-65's limit (issue #215): at most one active
-// on-site ReservationGroup per contact, matched on normalised e-mail OR
+// Contact matching for D-65's limit (issue #215), raised to three by D-79:
+// at most MAX_ACTIVE_ON_SITE_GROUPS_PER_CONTACT active on-site
+// ReservationGroups per contact, matched on normalised e-mail OR
 // normalised phone. There are no accounts (D-14) and Customer records are
 // never merged — this only compares the details typed at checkout.
 //
@@ -40,19 +41,25 @@ export function contactsMatch(a: ContactDetails, b: ContactDetails): boolean {
   )
 }
 
-// D-65: the contact already has an on-site ReservationGroup that is still
-// active (see server/utils/on-site-payment.ts for "active").
+// D-65, D-79: at most this many active on-site ReservationGroups per contact
+// (see server/utils/on-site-payment.ts for "active").
+export const MAX_ACTIVE_ON_SITE_GROUPS_PER_CONTACT = 3
+
+// D-65, D-79: the contact already has the maximum of active on-site groups.
 export class OnSitePaymentLimitReachedError extends CustomerIdentityComplianceError {
   constructor() {
-    super('This contact already has an active ReservationGroup paid on site (D-65).')
+    super(
+      'This contact already has the maximum of active ReservationGroups paid on site (D-65, D-79).',
+    )
   }
 }
 
-export function assertNoActiveOnSiteGroupForContact(
+export function assertOnSiteGroupLimitForContact(
   contact: ContactDetails,
   activeOnSiteContacts: ContactDetails[],
 ): void {
-  if (activeOnSiteContacts.some((other) => contactsMatch(contact, other))) {
+  const matches = activeOnSiteContacts.filter((other) => contactsMatch(contact, other)).length
+  if (matches >= MAX_ACTIVE_ON_SITE_GROUPS_PER_CONTACT) {
     throw new OnSitePaymentLimitReachedError()
   }
 }

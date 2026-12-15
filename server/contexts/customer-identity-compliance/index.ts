@@ -73,7 +73,8 @@ export {
 } from './marketing-consent'
 export {
   OnSitePaymentLimitReachedError,
-  assertNoActiveOnSiteGroupForContact,
+  MAX_ACTIVE_ON_SITE_GROUPS_PER_CONTACT,
+  assertOnSiteGroupLimitForContact,
   contactsMatch,
   normaliseEmail,
   normalisePhone,
@@ -87,7 +88,10 @@ export {
   RETENTION_WINDOW_DAYS,
   sweepUnconfirmedIdentityEvidence,
 } from './identity-evidence'
-export { hasSuccessfulIdentityVerification, recordIdentityVerification } from './identity-verification'
+export {
+  hasSuccessfulIdentityVerification,
+  recordIdentityVerification,
+} from './identity-verification'
 export {
   issueCustomerAccessLink,
   resolveCustomerAccessLink,
