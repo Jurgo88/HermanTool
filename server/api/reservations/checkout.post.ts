@@ -1,6 +1,9 @@
-import { IntraDayPeriodNotBookableError, checkoutReservationGroup } from '../../contexts/availability-reservation'
 import {
-  assertNoActiveOnSiteGroupForContact,
+  IntraDayPeriodNotBookableError,
+  checkoutReservationGroup,
+} from '../../contexts/availability-reservation'
+import {
+  assertOnSiteGroupLimitForContact,
   createCustomer,
   createPostgresMarketingConsentRepository,
   recordCheckoutMarketingConsent,
@@ -67,10 +70,10 @@ export default defineEventHandler(async (event) => {
 
   try {
     const tenantId = await getSeededTenantId(availability.sql)
-    // D-65: at most one active on-site group per contact (normalised e-mail
-    // or phone), checked before anything is held. FR-33: this Tenant only.
+    // D-65, D-85: at most three active on-site groups per contact
+    // (normalised e-mail or phone), checked before anything is held. FR-33: this Tenant only.
     if (body.paymentMethod === 'on_site') {
-      assertNoActiveOnSiteGroupForContact(
+      assertOnSiteGroupLimitForContact(
         body.customer,
         await listActiveOnSiteContacts(availability.sql, tenantId),
       )
@@ -102,7 +105,9 @@ export default defineEventHandler(async (event) => {
     const assetTypeIds = [...new Set(body.lines.map((line) => line.assetTypeId))]
     const assetTypes = new Map(
       await Promise.all(
-        assetTypeIds.map(async (id) => [id, await catalog.repo.getAssetType(tenantId, id)] as const),
+        assetTypeIds.map(
+          async (id) => [id, await catalog.repo.getAssetType(tenantId, id)] as const,
+        ),
       ),
     )
     const dayRates = new Map([...assetTypes].map(([id, assetType]) => [id, assetType?.dayRate]))
@@ -145,20 +150,24 @@ export default defineEventHandler(async (event) => {
 
     // #216: recorded with the Customer, only on an explicit yes, with the
     // version of the text shown — refused if the page showed another one.
-    await recordCheckoutMarketingConsent(createPostgresMarketingConsentRepository(availability.sql), {
-      tenantId,
-      customerId: customer.id,
-      email: body.customer.email,
-      consent: body.marketingConsent,
-      shownVersion: body.marketingConsentVersion,
-      currentVersion: MARKETING_CONSENT_TEXT_VERSION,
-    })
+    await recordCheckoutMarketingConsent(
+      createPostgresMarketingConsentRepository(availability.sql),
+      {
+        tenantId,
+        customerId: customer.id,
+        email: body.customer.email,
+        consent: body.marketingConsent,
+        shownVersion: body.marketingConsentVersion,
+        currentVersion: MARKETING_CONSENT_TEXT_VERSION,
+      },
+    )
 
     issueCheckoutGroupCookie(event, group.id)
     return { reservationGroupId: group.id, reservations, customer: { id: customer.id } }
   } catch (err) {
     if (err instanceof LogisticsDeliveryError) translateLogisticsDeliveryError(err)
-    if (err instanceof CustomerIdentityComplianceError) translateCustomerIdentityComplianceError(err)
+    if (err instanceof CustomerIdentityComplianceError)
+      translateCustomerIdentityComplianceError(err)
     translateAvailabilityReservationError(err)
   } finally {
     await Promise.all([availability.close(), customerIdentity.close(), catalog.close()])

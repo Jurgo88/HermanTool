@@ -81,6 +81,9 @@ NORMATIVE. Read it before implementing anything non-trivial.
   Settlement), its holds are released from the next 30-minute slot; the
   release point is stored on the Reservation and every hold read/release
   derives from it; no refund (OQ #1 stays open)
+- Part 4 §16.21 — three active on-site ReservationGroups per contact (D-85,
+  amends D-65): `MAX_ACTIVE_ON_SITE_GROUPS_PER_CONTACT`; matching and
+  "active" unchanged
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)
