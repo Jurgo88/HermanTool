@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.22, `D-86`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.21, `D-85`; in §16.22, `D-86`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -340,7 +340,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-62** | **CompatibleAssetType: a symmetric, Operator-maintained suggestion link between standalone AssetTypes; added on the same RentalPeriod, never required at checkout.** | P4 §16.6 | accepted — D-57 unchanged |
 | **D-63** | **Utilisation & Reporting opens as read-only statistics (`S-25`) over existing data: no aggregate, no stored derived facts, pool-based utilisation, attested money on its own line.** | P4 §16.6 | accepted |
 | **D-64** | **AI tool recommendation on `S-01`: server-side, published ids only, visitor limits, monthly cap, 90-day question log as a bounded exception to Part 2.** | P4 §16.6 | accepted — processor agreement (OQ #4) |
-| **D-65** | **OnSitePayment is a PIN-gated Operator attestation in Handover & Possession; HandoverOut refuses an unpaid group; one Tenant discount for paying online.** | P4 §16.6 | accepted — **discount value open (OQ #31)**; NoShow ban blocked on OQ #27 |
+| **D-65** | **OnSitePayment is a PIN-gated Operator attestation in Handover & Possession; HandoverOut refuses an unpaid group; one Tenant discount for paying online.** | P4 §16.6 | accepted — **discount value open (OQ #31)**; NoShow ban blocked on OQ #27; limit raised to 3 by D-85 |
 | **D-66** | **Delivery and Collection: Operator-maintained DeliveryZone with a flat fee, outside it flat fee + Operator-entered km; no maps provider.** | P4 §16.6 | accepted — supersedes A-01; **fee values open (OQ #32)** |
 | **D-67** | **Hourly rental inside one day and opening hours, with a buffer, a day-rate cap and a 10-minute return tolerance.** | P4 §16.6 | accepted in principle — supersedes A-04, D-12 (and D-09 for hourly); build after pilot launch; rates open (OQ #33) |
 | **D-68** | **The pickup reminder is sent on the day before the RentalPeriod starts, for every ReservationGroup; the return and Overdue reminders are unchanged; D-17 stands (a NoShow releases nothing automatically).** | P4 §16.7 | accepted — answers OQ #7 for the pickup reminder |
@@ -360,6 +360,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-82** | **A Customer may keep an optional CustomerProfile, signed in by an e-mail link through Supabase Auth: it prefills checkout, lists the person's ReservationGroups, keeps Delivery addresses and the marketing choice. The per-group Customer record stays as D-14 has it; guest checkout stays. Kept until the person deletes it (owner; counsel to confirm).** | P4 §16.18 | accepted — owner decision 11 Dec 2026; amends D-14 (no persistent identity), resolves #306 (option C) |
 | **D-83** | **Opening the e-mailed on-site confirmation link confirms the ReservationGroup: S-26 POSTs on load in a browser, no second click. Still a POST from the page's script, never the GET of the link; an automated browser (`navigator.webdriver`) gets the button. A used link answers "already confirmed", at any age; only the request that marks the link sends the e-mail.** | P4 §16.19 | accepted — owner decision 14 Dec 2026; amends D-65's S-26 mechanics |
 | **D-84** | **Once a returned Asset is back in the pool, its Reservation stops holding capacity from the next 30-minute slot to the end of its period: the rest of that day and every later day are released, at once and automatically. The paid period and the price do not change and nothing is refunded. Return to the pool no longer waits for the day after the period.** | P4 §16.20 | accepted — owner decision 14 Dec 2026; supersedes D-09 (and FR-05's "rejoins the pool the following day"); OQ #1 stays open |
+| **D-85** | **D-65's limit is three active on-site ReservationGroups per contact, not one.** | P4 §16.21 | accepted — owner decision 14 Dec 2026; amends D-65 |
 | **D-86** | **Production deploys from a `production` branch, moved to `main` only by a manual release that requires green CI, fast-forwards, and applies migrations before the code.** | P4 §16.22 | accepted — owner decision 16 Dec 2026; amends D-30's trigger; builds R-03's mitigation |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
@@ -1223,6 +1224,20 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 - **Unchanged:** the Reservation's period, state, day rate and price (nothing is refunded, D-21); Overdue and NoShow (still derived from the period and the Possession clock, FR-28); D-38's pool; hourly Reservations keep D-77, and an early hourly return releases the rest of its hold the same way.
 
 **Consequences:** an Asset is offered again as soon as it is ready. The commercial period and the held capacity can now differ, so reports of utilisation that read the period keep counting the paid days. The `asset_type_day_holds` mirror trigger only mirrors writes to that table and is unaffected.
+
+## 16.21 Three on-site reservations per contact (14 December 2026)
+
+### D-85 — Three active on-site ReservationGroups per contact (amends D-65)
+
+**Context:** D-73 switched online payment off, so every ReservationGroup is paid on site and D-65's limit of one applies to every Customer. A Customer who reserved one tool for a later date cannot reserve another tool for a different date until the first is paid at the counter or its days have passed.
+
+**Considered:** (a) keep one; (b) a fixed limit of three; (c) a Tenant setting; (d) no limit.
+
+**Trade-offs:** (a) refuses ordinary repeat Customers. (d) lets one contact hold stock with reservations nobody intends to collect, with no online payment to deter it. (c) costs a migration and an admin field for a value the owner has no reason to change yet.
+
+**Recommended: (b).** At most three active on-site ReservationGroups per contact (`MAX_ACTIVE_ON_SITE_GROUPS_PER_CONTACT`); matching (normalised e-mail or phone) and "active" (holds capacity, rental fee not yet attested) stay as D-65 defines them.
+
+**Revisit when:** the owner wants a different number (→ (c)), or a signed-in CustomerProfile (D-82) should carry a higher limit than anonymous checkout.
 
 ## 16.22 Production released on demand (16 December 2026)
 

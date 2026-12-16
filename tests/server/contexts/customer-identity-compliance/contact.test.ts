@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   OnSitePaymentLimitReachedError,
-  assertNoActiveOnSiteGroupForContact,
+  MAX_ACTIVE_ON_SITE_GROUPS_PER_CONTACT,
+  assertOnSiteGroupLimitForContact,
   contactsMatch,
   normaliseEmail,
   normalisePhone,
@@ -30,33 +31,54 @@ describe('contact normalisation (D-65 limit, D-14 no accounts)', () => {
   })
 })
 
-describe('one active on-site ReservationGroup per contact (D-65)', () => {
-  const active = [{ email: 'jana@example.sk', phone: '+421900123456' }]
+describe('at most three active on-site ReservationGroups per contact (D-65, D-85)', () => {
+  const jana = { email: 'jana@example.sk', phone: '+421900123456' }
+  const other = { email: 'peter@example.sk', phone: '+421911222333' }
 
-  it('refuses the same e-mail in another case', () => {
+  it('limits to three', () => {
+    expect(MAX_ACTIVE_ON_SITE_GROUPS_PER_CONTACT).toBe(3)
+  })
+
+  it('accepts a contact with two active groups', () => {
     expect(() =>
-      assertNoActiveOnSiteGroupForContact(
-        { email: 'JANA@example.sk', phone: '+421911000000' },
-        active,
-      ),
+      assertOnSiteGroupLimitForContact({ email: 'jana@example.sk', phone: '' }, [
+        jana,
+        jana,
+        other,
+      ]),
+    ).not.toThrow()
+  })
+
+  it('refuses a third match by e-mail in another case', () => {
+    expect(() =>
+      assertOnSiteGroupLimitForContact({ email: 'JANA@example.sk', phone: '+421911000000' }, [
+        jana,
+        jana,
+        jana,
+      ]),
     ).toThrow(OnSitePaymentLimitReachedError)
   })
 
-  it('refuses the same phone in another format, under another e-mail', () => {
+  it('counts phone matches in another format, under another e-mail', () => {
     expect(() =>
-      assertNoActiveOnSiteGroupForContact(
-        { email: 'iny@example.sk', phone: '0900 123 456' },
-        active,
-      ),
+      assertOnSiteGroupLimitForContact({ email: 'iny@example.sk', phone: '0900 123 456' }, [
+        jana,
+        { email: 'x@example.sk', phone: '900123456' },
+        { email: 'y@example.sk', phone: '00421900123456' },
+      ]),
     ).toThrow(OnSitePaymentLimitReachedError)
   })
 
-  it('accepts a different contact', () => {
+  it('accepts a contact while only others are at the limit', () => {
     expect(() =>
-      assertNoActiveOnSiteGroupForContact(
-        { email: 'peter@example.sk', phone: '0911 222 333' },
-        active,
-      ),
+      assertOnSiteGroupLimitForContact({ email: 'nova@example.sk', phone: '0905 444 555' }, [
+        jana,
+        jana,
+        jana,
+        other,
+        other,
+        other,
+      ]),
     ).not.toThrow()
   })
 
