@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.21, `D-85`; in §16.22, `D-86`; in §16.23, `D-87`; in §16.24, `D-88`; in §16.25, `D-89`; in §16.26, `D-90`; in §16.27, `D-91`; in §16.28, `D-92`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.21, `D-85`; in §16.22, `D-86`; in §16.23, `D-87`; in §16.24, `D-88`; in §16.25, `D-89`; in §16.26, `D-90`; in §16.27, `D-91`; in §16.28, `D-92`; in §16.30, `D-94`; in §16.31, `D-95`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -368,6 +368,8 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-90** | **Rezervácie holds the tabs Dnes · Všetky · Dovozy · Oneskorené · Neprevzaté (S-30 + S-29 + the counter's Overdue/NoShow data); Dovoz leaves the menu; no second logic.** | P4 §16.26 | accepted — owner decision 16 Dec 2026 |
 | **D-91** | **The admin follows the 16 December design: light bar and sidebar, the Rent Star blue, filled status pills (Overdue/NoShow filled on the admin's lists — an exception to D-47); Náradie as a table with Ceny/Filtre in the header and „Hromadne pridať kusy“ restored; one tool in four tabs.** | P4 §16.27 | accepted — owner decisions 16 Dec 2026; amends D-88, D-47 (admin lists) |
 | **D-92** | **One top bar, no bare counts in the menu, light row actions, stripe-less tables, „Súvisiace“ tab; the Operator resolves a NoShow — „Príde neskôr“ (noted, stands) or „Zrušiť – neprišiel“ (cancelled and released, only for unpaid on-site groups), once, with a note.** | P4 §16.28 | accepted — owner decision 16 Dec 2026 (NoShow); narrows OQ #1 |
+| **D-94** | **The Operator can keep a ReservationGroup out of Štatistiky (the owner's trials on the production database) and put it back; nothing about the group changes; append-only `statistics_exclusions`, latest row in force; range figures leave it out, "now" figures still count it.** | P4 §16.30 | accepted — owner decision 16 Dec 2026 |
+| **D-95** | **The rest of the admin reviewed on screen: rare row actions behind „⋯“ (`C-39 RowMenu`); Štatistiky with figures in the body face, three tiles a row, a framed range form, a segmented sort and right-aligned numbers; Stav systému worded and failing jobs first; Nastavenia ordered by use; Môj PIN aligned with the other pages; sentence-case form labels on the admin surface.** | P4 §16.31 | accepted — the interface's own judgment, which the owner left to it (16 Dec 2026) |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -1362,6 +1364,32 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
   - **Zrušiť – neprišiel** — recorded and, in the same transaction, the Reservation is cancelled and its holds released (D-33, D-08). Offered and allowed only for an on-site group with no rental fee attested: nothing was paid, so no refund arises. A paid or online-paid NoShow can only be noted.
   - Once per Reservation; the signed-in Operator recorded (FR-34); this Tenant only (FR-33). No PIN: not money, not evidence. The NoShow itself stays derived (FR-28, D-17: nothing is released without the Operator).
 - **OQ #1 narrowed, not closed:** the cancellation policy and refunds stay open for everything except this case.
+
+## 16.30 Trial ReservationGroups kept out of Štatistiky (16 December 2026)
+
+### D-94 — The Operator can keep a ReservationGroup out of Štatistiky, and put it back
+
+**Context:** the pilot was tested on the production database (there is no rehearsal project yet, R-05). Some ReservationGroups are the owner's own trials — handed out, returned, paid on site — and S-25 counts them as revenue and rentals. They cannot be deleted: their RentalAgreements, OnSitePayments and ConditionReports are records (P1, D-16), and deleting a closed group would break that chain. The owner asked for a mark instead (16 Dec 2026).
+
+**Recommended (owner decision 16 Dec 2026):**
+- **What it is:** a fact about reporting, not about the group. The ReservationGroup, its Reservations, RentalAgreements, Payments, OnSitePayments and ConditionReports are untouched; no state changes; the counter and the lists behave as before.
+- **Where it is set:** Rezervácie › Všetky, on the group's head row — „Nepočítať do štatistík“ opens a dialog (`C-38 StatisticsExclusionDialog`) with an optional note; the group then carries the pill „Mimo štatistík“ and the action „Vrátiť do štatistík“ (one click, reversible). `POST /api/admin/reservation-groups/[id]/statistics-exclusion` `{ excluded, note }`.
+- **Stored** append-only in `statistics_exclusions` (like D-80): the latest row per group is in force. The signed-in Operator is recorded (FR-34); this Tenant only (FR-33). No PIN: not money, not evidence, and reversible.
+- **What it changes in S-25:** everything that happened in a range — Reservations (rentals, rented days, utilisation), confirmed Payments, attested on-site rental fees, revenue by month and the CSV. The "now" figures (out now, overdue now, deposits held) are physical facts and still count the group; the unmet-demand days stay as Availability counted them. S-25 says how many groups are left out, so no figure is quietly smaller.
+
+## 16.31 The rest of the admin, reviewed on screen (16 December 2026)
+
+### D-95 — Rare row actions behind „⋯“; Štatistiky, Stav systému, Nastavenia and Môj PIN brought in line
+
+**Context:** after D-92 and D-93 the owner asked for the whole administration to be reviewed once more for UX/UI problems. Štatistiky, Stav systému, Nastavenia and Môj PIN had not been seen rendered since D-91: figures in a typewriter face, a lone sixth tile, labels in capitals on some forms and sentence case on others, a summary of failing jobs in a red slab with a sentence that read like a log line, a job that ran fine labelled „Beží“, the PIN page centred while every other page starts at the bar's edge.
+
+**Recommended (the interface's own judgment; presentation only, no FR/NFR changes):**
+- **`C-39 RowMenu`:** an action a row needs rarely (D-94's „Nepočítať do štatistík“) sits behind one „⋯“ button — a disclosure with the entries as buttons, Esc and a click outside close it — instead of repeating as text on every row.
+- **Štatistiky:** figures in the body face, bold, tabular; six tiles as two rows of three (two columns on a phone); the on-site tile shaped like the others; "z toho po termíne" as a filled pill (D-91); the chart's bars spread over the width with short month names; the range form framed like Rezervácie' filter with the CSV link at its end; „Čo zarába / Čo leží“ as one segmented control; numbers right-aligned, the table scrolls on a phone.
+- **Stav systému:** the summary on a wash in words („1 úloha nefunguje – …“), a job that ran fine is „V poriadku“, failing jobs listed first, StatusPill for each.
+- **Nastavenia:** opening hours and the web contact first; the online discount, moot while online payment is off (D-73), lower.
+- **Môj PIN:** aligned with the bar, the form in a card, the success said as an alert.
+- **Form labels** (`AppField`) in sentence case on the admin surface through tokens; the public surface keeps its condensed capitals.
 
 ## Appendix — Open Questions
 
