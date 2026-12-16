@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.21, `D-85`; in §16.22, `D-86`; in §16.23, `D-87`; in §16.24, `D-88`; in §16.25, `D-89`; in §16.26, `D-90`; in §16.27, `D-91`; in §16.28, `D-92`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.21, `D-85`; in §16.22, `D-86`; in §16.23, `D-87`; in §16.24, `D-88`; in §16.25, `D-89`; in §16.26, `D-90`; in §16.27, `D-91`; in §16.28, `D-92`; in §16.29, `D-93`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -368,6 +368,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-90** | **Rezervácie holds the tabs Dnes · Všetky · Dovozy · Oneskorené · Neprevzaté (S-30 + S-29 + the counter's Overdue/NoShow data); Dovoz leaves the menu; no second logic.** | P4 §16.26 | accepted — owner decision 16 Dec 2026 |
 | **D-91** | **The admin follows the 16 December design: light bar and sidebar, the Rent Star blue, filled status pills (Overdue/NoShow filled on the admin's lists — an exception to D-47); Náradie as a table with Ceny/Filtre in the header and „Hromadne pridať kusy“ restored; one tool in four tabs.** | P4 §16.27 | accepted — owner decisions 16 Dec 2026; amends D-88, D-47 (admin lists) |
 | **D-92** | **One top bar, no bare counts in the menu, light row actions, stripe-less tables, „Súvisiace“ tab; the Operator resolves a NoShow — „Príde neskôr“ (noted, stands) or „Zrušiť – neprišiel“ (cancelled and released, only for unpaid on-site groups), once, with a note.** | P4 §16.28 | accepted — owner decision 16 Dec 2026 (NoShow); narrows OQ #1 |
+| **D-93** | **Náradie detail in two parts — Základné (name, prices, units) and Stránka na webe — each card saving only its own fields; pickers list the chosen and matches only; „Pridať kusy“ in the list row of a tool with no unit; whole bordered tabs; dialogs with a close button.** | P4 §16.29 | accepted — owner decisions 16 Dec 2026; amends D-88, D-91, D-92 |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -1362,6 +1363,19 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
   - **Zrušiť – neprišiel** — recorded and, in the same transaction, the Reservation is cancelled and its holds released (D-33, D-08). Offered and allowed only for an on-site group with no rental fee attested: nothing was paid, so no refund arises. A paid or online-paid NoShow can only be noted.
   - Once per Reservation; the signed-in Operator recorded (FR-34); this Tenant only (FR-33). No PIN: not money, not evidence. The NoShow itself stays derived (FR-28, D-17: nothing is released without the Operator).
 - **OQ #1 narrowed, not closed:** the cancellation policy and refunds stay open for everything except this case.
+
+## 16.29 One tool in two parts, each card saving on its own (16 December 2026)
+
+### D-93 — Náradie detail: Základné and Stránka na webe; per-card save; units from the list row; whole-control tabs (amends D-88, D-91, D-92)
+
+**Context:** the owner's review of D-92 on the production data: the tool's page was five tabs, and what makes a tool rentable — its name, prices and units — sat on three of them. One „Uložiť“ covered three tabs while photographs and units saved at once, so it was unclear what had been saved. The pickers for related tools listed the whole catalog as checkboxes. The owner also asked for whole bordered tabs, a close button on dialogs, and to add units without opening each of the 21 tools that had none.
+
+**Recommended (owner decisions 16 Dec 2026):**
+- **Two parts.** **Základné** — the card „Názov a cena“ (name, day rate, deposit, hourly rate; empty hourly = by the day only, D-67) beside the card „Kusy“ (C-33 as one card: the count and „Pridať“ in its head, the units, and W9's next step at its foot only while labels wait). **Stránka na webe** — „Opis a zatriedenie“, „Obsah a parametre“, „Fotky“, „Súvisiace náradie“. `?tab=units` from „+ Pridať náradie“ opens Základné.
+- **Every card saves on its own** and sends only its own fields (the PATCH is partial); the hourly rate keeps its own endpoint. Saving one card never overwrites another card's unsaved edits; a failed check opens the part with the field. Photographs still save as they upload, and the card says so.
+- **Pickers** for Accessory and CompatibleAssetType show what is chosen, and other tools only as the Operator types (at most 12) — never the whole catalog.
+- **„Pridať kusy“ in the Náradie list row** of a tool with no unit at all: a count in a small dialog, then the tool opens with the new labels ready to print. W9 unchanged.
+- **Tabs** on the admin are whole bordered controls, the chosen one on the pale brand fill. **Dialogs** have a close button top right; „Späť“ is a bordered secondary button.
 
 ## Appendix — Open Questions
 
