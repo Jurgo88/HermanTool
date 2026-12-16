@@ -5,7 +5,13 @@
 // value. Entered as a percentage, sent in basis points like prices are
 // entered in euros and sent in cents (S-19).
 import { sk } from '~/i18n/sk'
-import { formatDateTime, formatMoney, formatPercent, formatProviderCost, type MonetaryAmountView } from '~/utils/format'
+import {
+  formatDateTime,
+  formatMoney,
+  formatPercent,
+  formatProviderCost,
+  type MonetaryAmountView,
+} from '~/utils/format'
 import { getErrorCode } from '~/utils/error-code'
 
 definePageMeta({ layout: 'admin' })
@@ -14,7 +20,10 @@ interface SettingsView {
   onlinePaymentDiscountBasisPoints: number | null
   updatedAt: string | null
   // D-67, D-76 (#287).
-  openingHoursClock: Record<'1' | '2' | '3' | '4' | '5' | '6' | '7', { open: string; close: string } | null> | null
+  openingHoursClock: Record<
+    '1' | '2' | '3' | '4' | '5' | '6' | '7',
+    { open: string; close: string } | null
+  > | null
   hourlyBufferMinutes: number | null
   hourlyMinMinutes: number | null
   clockOptions: string[]
@@ -77,8 +86,13 @@ const percentValid = computed(() => {
 
 const capValid = computed(() => {
   const value = Number(capEuros.value.replace(',', '.'))
-  return capEuros.value.trim() !== '' && Number.isFinite(value) && value >= 0 && value <= 1000 &&
+  return (
+    capEuros.value.trim() !== '' &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    value <= 1000 &&
     Math.abs(Math.round(value * 100) - value * 100) < 1e-6
+  )
 })
 
 async function saveCap(reset = false) {
@@ -129,6 +143,22 @@ async function save(clear = false) {
     <h1 class="settings__title">{{ sk.adminSettings.title }}</h1>
     <AppAlert v-if="loadError" :message="sk.adminSettings.loadError" />
 
+    <HourlyRentalSettings
+      v-if="settings"
+      :opening-hours="settings.openingHoursClock"
+      :buffer-minutes="settings.hourlyBufferMinutes"
+      :min-minutes="settings.hourlyMinMinutes"
+      :clock-options="settings.clockOptions"
+    />
+
+    <PublicContactSettings
+      v-if="settings"
+      :phone="settings.publicPhone"
+      :email="settings.publicEmail"
+    />
+
+    <!-- Admin review (D-95): what is set most often first; the online
+      discount waits on online payment (D-73), so it sits lower. -->
     <section v-if="settings" class="settings__card" aria-labelledby="settings-discount-heading">
       <h2 id="settings-discount-heading">{{ sk.adminSettings.discountHeading }}</h2>
       <p class="settings__note">{{ sk.adminSettings.discountIntro }}</p>
@@ -181,20 +211,6 @@ async function save(clear = false) {
       </form>
     </section>
 
-    <HourlyRentalSettings
-      v-if="settings"
-      :opening-hours="settings.openingHoursClock"
-      :buffer-minutes="settings.hourlyBufferMinutes"
-      :min-minutes="settings.hourlyMinMinutes"
-      :clock-options="settings.clockOptions"
-    />
-
-    <PublicContactSettings
-      v-if="settings"
-      :phone="settings.publicPhone"
-      :email="settings.publicEmail"
-    />
-
     <section
       v-if="marketingCount !== null"
       class="settings__card"
@@ -226,7 +242,9 @@ async function save(clear = false) {
             .replace('{spent}', formatProviderCost(recommendation.spent))
             .replace('{cap}', formatMoney(recommendation.cap))
         }}
-        <template v-if="recommendation.capIsDefault"> {{ sk.adminSettings.recommendationCapDefault }}</template>
+        <template v-if="recommendation.capIsDefault">
+          {{ sk.adminSettings.recommendationCapDefault }}</template
+        >
       </p>
       <p class="settings__note">{{ sk.adminSettings.recommendationCurrencyNote }}</p>
       <form class="settings__form" @submit.prevent="saveCap()">

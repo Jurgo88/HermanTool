@@ -7,7 +7,9 @@
 // own tile, never added in (P6).
 import { sk } from '~/i18n/sk'
 import {
+  formatCount,
   formatMonth,
+  formatMonthShort,
   formatMoney,
   formatPercent,
   type MonetaryAmountView,
@@ -27,6 +29,8 @@ interface OverviewView {
   outNow: number
   overdueNow: number
   depositsHeld: MonetaryAmountView[]
+  // D-94: ReservationGroups the Operator kept out of these figures.
+  excludedGroupCount?: number
 }
 
 interface MonthRevenueView {
@@ -172,14 +176,8 @@ const sortedRows = computed(() => {
         </article>
         <!-- D-65, P6: attested on-site money, its own tile, never added in. -->
         <article class="statistics__tile">
-          <h3>
-            {{
-              sk.adminStatistics.onSiteRevenue.replace(
-                '{amount}',
-                moneyList(overview.onSiteRevenueThisMonth),
-              )
-            }}
-          </h3>
+          <h3>{{ sk.adminStatistics.onSiteRevenueHeading }}</h3>
+          <p class="statistics__figure">{{ moneyList(overview.onSiteRevenueThisMonth) }}</p>
           <p class="statistics__note">
             {{
               sk.adminStatistics.onSiteRevenueLastMonth.replace(
@@ -208,9 +206,9 @@ const sortedRows = computed(() => {
         <article class="statistics__tile">
           <h3>{{ sk.adminStatistics.outNow }}</h3>
           <p class="statistics__figure">{{ overview.outNow }}</p>
-          <DerivedBadge v-if="overview.overdueNow > 0" tone="overdue">
+          <StatusPill v-if="overview.overdueNow > 0" tone="danger" solid>
             {{ overview.overdueNow }} {{ sk.adminStatistics.overdueNow }}
-          </DerivedBadge>
+          </StatusPill>
         </article>
         <article class="statistics__tile">
           <h3>{{ sk.adminStatistics.depositsHeld }}</h3>
@@ -218,6 +216,9 @@ const sortedRows = computed(() => {
           <p class="statistics__note">{{ sk.adminStatistics.depositsNote }}</p>
         </article>
       </div>
+      <p v-if="overview?.excludedGroupCount" class="statistics__note statistics__excluded">
+        {{ formatCount(overview.excludedGroupCount, sk.adminStatistics.excludedNote) }}
+      </p>
     </section>
 
     <section
@@ -241,7 +242,7 @@ const sortedRows = computed(() => {
             aria-hidden="true"
           />
           <span class="statistics__bar-label" aria-hidden="true">{{
-            formatMonth(entry.month)
+            formatMonthShort(entry.month)
           }}</span>
         </li>
       </ol>
@@ -327,55 +328,66 @@ const sortedRows = computed(() => {
       </p>
 
       <template v-if="detailStatus === 'loaded' && rows.length > 0">
-        <div class="statistics__sort" role="group" :aria-label="sk.adminStatistics.sortLabel">
-          <AppButton
-            :variant="sortBy === 'earns' ? 'primary' : 'quiet'"
-            :aria-pressed="sortBy === 'earns'"
-            @click="sortBy = 'earns'"
-          >
-            {{ sk.adminStatistics.sortEarns }}
-          </AppButton>
-          <AppButton
-            :variant="sortBy === 'idle' ? 'primary' : 'quiet'"
-            :aria-pressed="sortBy === 'idle'"
-            @click="sortBy = 'idle'"
-          >
-            {{ sk.adminStatistics.sortIdle }}
-          </AppButton>
+        <div class="statistics__sort">
+          <span class="statistics__sort-label">{{ sk.adminStatistics.sortLabel }}</span>
+          <div class="statistics__segments" role="group" :aria-label="sk.adminStatistics.sortLabel">
+            <button
+              type="button"
+              class="statistics__segment"
+              :aria-pressed="sortBy === 'earns'"
+              @click="sortBy = 'earns'"
+            >
+              {{ sk.adminStatistics.sortEarns }}
+            </button>
+            <button
+              type="button"
+              class="statistics__segment"
+              :aria-pressed="sortBy === 'idle'"
+              @click="sortBy = 'idle'"
+            >
+              {{ sk.adminStatistics.sortIdle }}
+            </button>
+          </div>
           <span v-if="shownPeriod" class="statistics__note">
             <DayRange :start-day="shownPeriod.startDay" :end-day="shownPeriod.endDay" />
           </span>
         </div>
-        <AppTable>
-          <thead>
-            <tr>
-              <th scope="col">{{ sk.adminStatistics.columnName }}</th>
-              <th scope="col">{{ sk.adminStatistics.columnRentals }}</th>
-              <th scope="col">{{ sk.adminStatistics.columnRentedDays }}</th>
-              <th scope="col">{{ sk.adminStatistics.columnUtilisation }}</th>
-              <th scope="col">{{ sk.adminStatistics.columnRevenue }}</th>
-              <th scope="col" :title="sk.adminStatistics.unmetHint">
-                {{ sk.adminStatistics.columnUnmet }}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in sortedRows" :key="row.assetTypeId">
-              <th scope="row">{{ row.name }}</th>
-              <td>{{ row.rentals }}</td>
-              <td>{{ row.rentedDays }}</td>
-              <td>
-                {{
-                  row.utilisation === null
-                    ? sk.adminStatistics.noValue
-                    : formatPercent(row.utilisation)
-                }}
-              </td>
-              <td>{{ moneyList(row.revenue) }}</td>
-              <td>{{ row.unmetDemandDays }}</td>
-            </tr>
-          </tbody>
-        </AppTable>
+        <div class="statistics__table">
+          <AppTable>
+            <thead>
+              <tr>
+                <th scope="col">{{ sk.adminStatistics.columnName }}</th>
+                <th scope="col" class="statistics__num">{{ sk.adminStatistics.columnRentals }}</th>
+                <th scope="col" class="statistics__num">
+                  {{ sk.adminStatistics.columnRentedDays }}
+                </th>
+                <th scope="col" class="statistics__num">
+                  {{ sk.adminStatistics.columnUtilisation }}
+                </th>
+                <th scope="col" class="statistics__num">{{ sk.adminStatistics.columnRevenue }}</th>
+                <th scope="col" class="statistics__num" :title="sk.adminStatistics.unmetHint">
+                  {{ sk.adminStatistics.columnUnmet }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in sortedRows" :key="row.assetTypeId">
+                <th scope="row" class="statistics__name">{{ row.name }}</th>
+                <td class="statistics__num">{{ row.rentals }}</td>
+                <td class="statistics__num">{{ row.rentedDays }}</td>
+                <td class="statistics__num">
+                  {{
+                    row.utilisation === null
+                      ? sk.adminStatistics.noValue
+                      : formatPercent(row.utilisation)
+                  }}
+                </td>
+                <td class="statistics__num">{{ moneyList(row.revenue) }}</td>
+                <td class="statistics__num">{{ row.unmetDemandDays }}</td>
+              </tr>
+            </tbody>
+          </AppTable>
+        </div>
         <p class="statistics__note">{{ sk.adminStatistics.unmetHint }}</p>
         <p class="statistics__note">{{ sk.adminStatistics.poolNote }}</p>
       </template>
@@ -415,8 +427,14 @@ const sortedRows = computed(() => {
 
 .statistics__tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--ht-space-3);
+}
+
+@media (max-width: 40rem) {
+  .statistics__tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .statistics__tile {
@@ -441,6 +459,7 @@ const sortedRows = computed(() => {
   margin: 0;
   font-family: var(--ht-font-money);
   font-size: var(--ht-text-5);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -462,7 +481,8 @@ const sortedRows = computed(() => {
   margin: 0;
   padding: var(--ht-space-4) 0 0;
   display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: var(--ht-space-1);
   align-items: end;
   height: 12rem;
@@ -485,6 +505,7 @@ const sortedRows = computed(() => {
 
 .statistics__bar {
   width: 60%;
+  max-width: calc(var(--ht-space-7) + var(--ht-space-4));
   min-height: var(--ht-line-width);
   background: var(--ht-brand);
   border-radius: var(--ht-radius-plate) var(--ht-radius-plate) 0 0;
@@ -528,12 +549,80 @@ const sortedRows = computed(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: var(--ht-space-3);
+  gap: var(--ht-space-3) var(--ht-space-4);
+  padding: var(--ht-space-4);
+  border: var(--ht-line-width) solid var(--ht-line);
+  border-radius: var(--ht-radius-card);
+  background: var(--ht-surface);
+}
+
+.statistics__range :deep(.app-field) {
+  margin-bottom: 0;
 }
 
 .statistics__export {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ht-hit-min);
+  margin-left: auto;
   color: var(--ht-brand);
   font-weight: 600;
+}
+
+.statistics__sort-label {
+  color: var(--ht-ink-muted);
+  font-size: var(--ht-text-2);
+}
+
+/* One choice of two, pressed or not — a segmented control, not two buttons
+ * of different weight. */
+.statistics__segments {
+  display: inline-flex;
+  border: var(--ht-line-width) solid var(--ht-line-strong);
+  border-radius: var(--ht-radius-card);
+  overflow: hidden;
+}
+
+.statistics__segment {
+  min-height: var(--ht-hit-min);
+  padding: 0 var(--ht-space-4);
+  border: 0;
+  background: var(--ht-surface);
+  color: var(--ht-ink);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.statistics__segment + .statistics__segment {
+  border-left: var(--ht-line-width) solid var(--ht-line-strong);
+}
+
+.statistics__segment[aria-pressed='true'] {
+  background: var(--ht-brand-tint);
+  color: var(--ht-brand-deep);
+  font-weight: 600;
+}
+
+.statistics__segment:focus-visible {
+  outline: var(--ht-focus-ring-width) solid var(--ht-signal-deep);
+  outline-offset: calc(-1 * var(--ht-focus-ring-width));
+}
+
+.statistics__table {
+  overflow-x: auto;
+}
+
+.statistics__name {
+  font-weight: 500;
+  text-align: left;
+}
+
+.statistics__num,
+.statistics__table :deep(th.statistics__num) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .statistics__sort {

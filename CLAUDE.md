@@ -116,6 +116,13 @@ NORMATIVE. Read it before implementing anything non-trivial.
 - Part 4 §16.29 — Náradie detail in two parts (D-93): Základné (name,
   prices, units) and Stránka na webe; every card saves only its own fields;
   „Pridať kusy“ from the list row; whole bordered tabs
+- Part 4 §16.30 — trial ReservationGroups kept out of Štatistiky (D-94):
+  „Nepočítať do štatistík“ on Rezervácie › Všetky, append-only
+  `statistics_exclusions` (latest in force, reversible); the group itself
+  untouched; range figures leave it out, "now" figures still count it
+- Part 4 §16.31 — the rest of the admin reviewed on screen (D-95): rare row
+  actions behind „⋯“ (`RowMenu`), Štatistiky/Stav systému/Nastavenia/Môj PIN
+  brought in line, sentence-case form labels on the admin surface
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)

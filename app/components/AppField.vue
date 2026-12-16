@@ -14,7 +14,9 @@ const props = defineProps<{
 const fieldId = useId()
 const hintId = computed(() => (props.hint ? `${fieldId}-hint` : undefined))
 const errorId = computed(() => (props.error ? `${fieldId}-error` : undefined))
-const describedBy = computed(() => [hintId.value, errorId.value].filter(Boolean).join(' ') || undefined)
+const describedBy = computed(
+  () => [hintId.value, errorId.value].filter(Boolean).join(' ') || undefined,
+)
 </script>
 
 <template>
@@ -35,12 +37,12 @@ const describedBy = computed(() => [hintId.value, errorId.value].filter(Boolean)
 }
 
 .app-field__label {
-  font-family: var(--ht-font-condensed);
+  font-family: var(--ht-field-label-font, var(--ht-font-condensed));
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-size: var(--ht-text-1);
-  color: var(--ht-ink-muted);
+  text-transform: var(--ht-field-label-case, uppercase);
+  letter-spacing: var(--ht-field-label-tracking, 0.06em);
+  font-size: var(--ht-field-label-size, var(--ht-text-1));
+  color: var(--ht-field-label-ink, var(--ht-ink-muted));
 }
 
 .app-field__hint {

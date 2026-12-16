@@ -13,7 +13,7 @@
 // liability accrues invisibly), so its last successful run is this
 // page's headline, not a row in a table with the rest.
 import { sk } from '~/i18n/sk'
-import { formatDateTime } from '~/utils/format'
+import { formatCount, formatDateTime } from '~/utils/format'
 import { failureHint, jobHealth } from '~/utils/job-status'
 
 definePageMeta({ layout: 'admin' })
@@ -50,13 +50,25 @@ const requestFetch = useRequestFetch()
 const statuses = ref<JobRunStatusView[]>([])
 const error = ref<string | null>(null)
 
-const erasureStatus = computed(() => statuses.value.find((s) => s.jobName === 'evidence_erasure') ?? null)
-const otherStatuses = computed(() => statuses.value.filter((s) => s.jobName !== 'evidence_erasure'))
+const erasureStatus = computed(
+  () => statuses.value.find((s) => s.jobName === 'evidence_erasure') ?? null,
+)
+// What needs a look comes first; the order is otherwise the server's.
+const healthOrder = { failing: 0, never: 1, ok: 2 } as const
+const otherStatuses = computed(() =>
+  statuses.value
+    .filter((s) => s.jobName !== 'evidence_erasure')
+    .map((s, index) => ({ s, index }))
+    .sort((a, b) => healthOrder[jobHealth(a.s)] - healthOrder[jobHealth(b.s)] || a.index - b.index)
+    .map(({ s }) => s),
+)
+const healthTone = { ok: 'ok', failing: 'danger', never: 'warn' } as const
 // Failing jobs plus a backup that has never run (it cannot start at all).
 const problemCount = computed(
   () =>
-    statuses.value.filter((s) => jobHealth(s) === 'failing' || failureHint(s) === 'backupNotConfigured')
-      .length,
+    statuses.value.filter(
+      (s) => jobHealth(s) === 'failing' || failureHint(s) === 'backupNotConfigured',
+    ).length,
 )
 
 // Decided on the server (#315, ERASURE_STALE_THRESHOLD_HOURS in
@@ -98,7 +110,7 @@ await load()
       <span class="admin-status__summary-mark" aria-hidden="true" />
       {{
         problemCount > 0
-          ? sk.adminStatus.summaryProblem.replace('{count}', String(problemCount))
+          ? formatCount(problemCount, sk.adminStatus.summaryProblem)
           : sk.adminStatus.summaryOk
       }}
     </p>
@@ -109,9 +121,12 @@ await load()
       :class="{ 'admin-status__headline--stale': erasureStale }"
     >
       <h2>{{ sk.adminStatus.erasureHeading }}</h2>
-      <DerivedBadge v-if="erasureStale" tone="overdue">{{ sk.adminStatus.erasureStale }}</DerivedBadge>
+      <DerivedBadge v-if="erasureStale" tone="overdue">{{
+        sk.adminStatus.erasureStale
+      }}</DerivedBadge>
       <p v-if="erasureStatus.latestSuccessfulRun">
-        {{ sk.adminStatus.erasureFresh }}: {{ formatDateTime(erasureStatus.latestSuccessfulRun.startedAt) }}
+        {{ sk.adminStatus.erasureFresh }}:
+        {{ formatDateTime(erasureStatus.latestSuccessfulRun.startedAt) }}
       </p>
       <p v-else>{{ sk.adminStatus.erasureNever }}</p>
     </section>
@@ -121,19 +136,27 @@ await load()
       <ul class="admin-status__list">
         <li v-for="status in otherStatuses" :key="status.jobName" class="admin-status__job">
           <div class="admin-status__job-head">
-            <span class="admin-status__job-name">{{ sk.adminStatus.jobNames[status.jobName] }}</span>
-            <span class="admin-status__chip" :class="`admin-status__chip--${jobHealth(status)}`">
+            <span class="admin-status__job-name">{{
+              sk.adminStatus.jobNames[status.jobName]
+            }}</span>
+            <StatusPill
+              :tone="healthTone[jobHealth(status)]"
+              :solid="jobHealth(status) === 'failing'"
+            >
               {{ sk.adminStatus.health[jobHealth(status)] }}
-            </span>
+            </StatusPill>
           </div>
           <p class="admin-status__job-meta">
             <template v-if="status.latestRun">
               {{ sk.adminStatus.columnLastRun }}: {{ formatDateTime(status.latestRun.startedAt) }}
             </template>
             <template v-if="status.latestSuccessfulRun">
-              · {{ sk.adminStatus.columnLastSuccess }}: {{ formatDateTime(status.latestSuccessfulRun.startedAt) }}
+              · {{ sk.adminStatus.columnLastSuccess }}:
+              {{ formatDateTime(status.latestSuccessfulRun.startedAt) }}
             </template>
-            <template v-else-if="status.latestRun"> · {{ sk.adminStatus.neverSucceeded }} </template>
+            <template v-else-if="status.latestRun">
+              · {{ sk.adminStatus.neverSucceeded }}
+            </template>
           </p>
           <p v-if="failureHint(status)" class="admin-status__hint">
             {{ sk.adminStatus.hints[failureHint(status)!] }}
@@ -165,17 +188,19 @@ await load()
   gap: var(--ht-space-3);
   margin: 0;
   padding: var(--ht-space-3) var(--ht-space-4);
+  border: var(--ht-line-width) solid currentColor;
   border-radius: var(--ht-radius-card);
   font-weight: 600;
-  color: var(--ht-on-brand);
 }
 
 .admin-status__summary--ok {
-  background: var(--ht-ok);
+  background: var(--ht-ok-wash);
+  color: var(--ht-ok);
 }
 
 .admin-status__summary--problem {
-  background: var(--ht-danger);
+  background: var(--ht-danger-wash);
+  color: var(--ht-danger);
 }
 
 .admin-status__summary-mark {
@@ -183,7 +208,7 @@ await load()
   width: var(--ht-space-3);
   height: var(--ht-space-3);
   border-radius: 50%;
-  background: var(--ht-on-brand);
+  background: currentColor;
 }
 
 .admin-status__headline {
@@ -246,31 +271,6 @@ await load()
   margin: 0;
   font-size: var(--ht-text-2);
   color: var(--ht-ink-muted);
-}
-
-/* Stored facts from the ledger: solid chips (FR-28's stored treatment). */
-.admin-status__chip {
-  flex: none;
-  padding: var(--ht-space-1) var(--ht-space-2);
-  border-radius: var(--ht-radius-plate);
-  font-family: var(--ht-font-condensed);
-  font-weight: 700;
-  font-size: var(--ht-text-1);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--ht-on-brand);
-}
-
-.admin-status__chip--ok {
-  background: var(--ht-ok);
-}
-
-.admin-status__chip--failing {
-  background: var(--ht-danger);
-}
-
-.admin-status__chip--never {
-  background: var(--ht-warn);
 }
 
 .admin-status__hint {

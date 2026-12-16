@@ -380,6 +380,7 @@ export const sk = {
       NoShowCancelNotAllowedError:
         'Túto rezerváciu nemožno zrušiť – bola zaplatená. Poznačte ju ako „Príde neskôr“.',
       NoShowAlreadyResolvedError: 'Túto neprevzatú rezerváciu už niekto vyriešil. Obnovte stránku.',
+      ReservationGroupNotFoundError: 'Rezerváciu sa nepodarilo nájsť. Obnovte stránku.',
       NotANoShowError: 'Rezervácia už nie je neprevzatá – náradie bolo vydané alebo ešte nezačala.',
       // D-27, D-40: storage at the counter (identity document, condition photos).
       StorageNotConfiguredError:
@@ -1605,7 +1606,8 @@ export const sk = {
     returnToPoolAction: 'Vrátiť do dostupných',
     returnToPoolSubmitting: 'Vraciam…',
     // D-84 (#343): the rest of an early-returned Reservation is free again.
-    returnToPoolSuccess: 'Kus je znova dostupný na prenájom. Nevyužitý zvyšok rezervácie je uvoľnený v kalendári.',
+    returnToPoolSuccess:
+      'Kus je znova dostupný na prenájom. Nevyužitý zvyšok rezervácie je uvoľnený v kalendári.',
   },
   adminCounterOverdue: {
     title: 'Omeškané',
@@ -1685,7 +1687,8 @@ export const sk = {
       all: 'Všetky rezervácie s filtrom podľa obdobia, stavu a zákazníka.',
       deliveries: 'Dovoz a odvoz – adresy, časy, ceny a nastavenia.',
       overdue: 'Náradie, ktoré malo byť vrátené a ešte nie je.',
-      noShows: 'Zákazník si rezervované náradie neprišiel vyzdvihnúť. Nič sa automaticky neuvoľňuje.',
+      noShows:
+        'Zákazník si rezervované náradie neprišiel vyzdvihnúť. Nič sa automaticky neuvoľňuje.',
     },
     actionColumn: 'Akcia',
     handOutAction: 'Vydať',
@@ -1745,6 +1748,11 @@ export const sk = {
     },
     handOverAction: 'Vydať na pulte',
     callCustomerAction: 'Zavolať {phone}',
+    // D-94 (C-38): a group kept out of Štatistiky — e.g. the owner's trials.
+    excludedBadge: 'Mimo štatistík',
+    excludeShort: 'Nepočítať do štatistík',
+    includeShort: 'Vrátiť do štatistík',
+    moreActions: 'Ďalšie akcie – {name}',
   },
   adminDelivery: {
     title: 'Dovoz a odvoz',
@@ -1830,7 +1838,7 @@ export const sk = {
     // D-67, D-76 (#287).
     hourlyHeading: 'Hodinový prenájom a otváracie hodiny',
     hourlyIntro:
-      'Na hodiny sa dá požičať náradie s cenou za hodinu (Katalóg → Ceny), len v otváracích hodinách a s osobným odberom. Cena za hodiny nikdy neprekročí cenu za deň.',
+      'Na hodiny sa dá požičať náradie s cenou za hodinu (Náradie → Ceny), len v otváracích hodinách a s osobným odberom. Cena za hodiny nikdy neprekročí cenu za deň.',
     // #303: one schedule, shown publicly as the pickup and return hours too.
     openingHoursPickupNote:
       'Tieto otváracie hodiny sú zároveň hodinami výdaja a vrátenia náradia. Zobrazujú sa na titulnej stránke a v podmienkach prenájmu.',
@@ -1897,7 +1905,7 @@ export const sk = {
     revenueThisMonth: 'Tržby tento mesiac',
     revenueLastMonth: 'Minulý mesiac: {amount}',
     revenueNote: 'Len potvrdené platby kartou online.',
-    onSiteRevenue: 'Nájomné zaplatené na mieste: {amount}',
+    onSiteRevenueHeading: 'Zaplatené na mieste tento mesiac',
     onSiteRevenueLastMonth: 'Na mieste minulý mesiac: {amount}',
     onSiteRevenueNote: 'Potvrdil pracovník na pulte, systém peniaze iba eviduje.',
     utilisation: 'Vyťaženosť tento mesiac',
@@ -1946,8 +1954,24 @@ export const sk = {
     questionsEmpty: 'Zatiaľ žiadne otázky.',
     questionsLoading: 'Načítavam otázky…',
     questionsLoadError: 'Otázky sa nepodarilo načítať.',
+    // D-94: said beside the figures, so none is quietly smaller.
+    excludedNote: {
+      one: '{count} rezervácia sa nezaráta (v Rezerváciách označená „Mimo štatistík“).',
+      few: '{count} rezervácie sa nezarátajú (v Rezerváciách označené „Mimo štatistík“).',
+      many: '{count} rezervácií sa nezaráta (v Rezerváciách označených „Mimo štatistík“).',
+    },
   },
   // S-31 Dnes (D-79, #316): the admin's home — the Tenant's day, read-only.
+  // C-38 (D-94): keeping a ReservationGroup out of Štatistiky.
+  statisticsExclusion: {
+    title: 'Nepočítať do štatistík',
+    lead: 'Napríklad pri testovacej rezervácii. Rezervácia, vydanie, vrátenie ani platby sa nemenia – len sa nezarátajú do tržieb, prenájmov a vyťaženosti. Kedykoľvek sa to dá vrátiť.',
+    noteLabel: 'Poznámka (nepovinné)',
+    notePlaceholder: 'Napr. „Testovacia rezervácia.“',
+    closeLabel: 'Zavrieť',
+    back: 'Späť',
+    submit: 'Nepočítať',
+  },
   // C-36 (D-92): resolving a NoShow.
   noShowResolve: {
     title: 'Neprevzatá rezervácia',
@@ -2055,9 +2079,13 @@ export const sk = {
     neverRun: 'Ešte nebežala',
     neverSucceeded: 'ešte nikdy neprebehla úspešne',
     summaryOk: 'Všetky naplánované úlohy bežia.',
-    summaryProblem: 'Pozor: nefungujúce úlohy: {count}. Pozrite vysvetlenie pri každej z nich.',
+    summaryProblem: {
+      one: '{count} úloha nefunguje – vysvetlenie je pri nej nižšie.',
+      few: '{count} úlohy nefungujú – vysvetlenie je pri každej nižšie.',
+      many: '{count} úloh nefunguje – vysvetlenie je pri každej nižšie.',
+    },
     health: {
-      ok: 'Beží',
+      ok: 'V poriadku',
       failing: 'Zlyháva',
       never: 'Ešte nebežala',
     },

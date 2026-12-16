@@ -65,6 +65,12 @@ export function formatMonth(isoMonth: string): string {
   )
 }
 
+// A chart's axis under a narrow bar: "nov" for '2026-11'; the full month
+// is said in the bar's label.
+export function formatMonthShort(isoMonth: string): string {
+  return new Intl.DateTimeFormat(LOCALE, { month: 'short', timeZone: 'UTC' }).format(parseRentalDay(`${isoMonth}-01`))
+}
+
 // S-02 calendar cell: "5" for '2026-10-05'.
 export function formatDayOfMonth(isoDay: string): string {
   return String(parseRentalDay(isoDay).getUTCDate())
