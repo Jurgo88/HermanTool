@@ -1,9 +1,12 @@
 <script setup lang="ts">
-// S-31 Dnes (D-79, #316): the admin's home — the Tenant's day on the light
-// admin surface. Read-only: every row links to the screen where the work is
-// done (S-08, S-13, the NoShow view, S-29, S-21); nothing here changes state.
-// Every list, figure and day comes from GET /api/admin/today (D-51); the
-// page only formats.
+// S-32 Prehľad (D-89, #355; replaces S-31 Dnes, D-79, #316): the admin's
+// home. A greeting and the day; three tiles for today's pickups, returns and
+// Delivery legs; "Treba vyriešiť", which lists only what applies — a failing
+// job, published tools without a unit (D-87, D-88), units waiting for their
+// label (W9), Overdue and NoShow (FR-28, derived) — or says all is well; and
+// "Dnešný plán", today's work in time order. Read-only: every row links to
+// the screen where the work is done. Every list, figure, day and time comes
+// from GET /api/admin/today (D-51); the page only formats.
 import { sk } from '~/i18n/sk'
 import { getErrorCode } from '~/utils/error-code'
 import {
@@ -54,22 +57,31 @@ interface NoShowView extends PersonView {
 interface LegView {
   deliveryId: number
   leg: 'delivery' | 'collection'
-  requestedTime: string | null
   effectiveTime: string | null
   phoneConfirmed: boolean
   timeWindow: 'morning' | 'afternoon'
   address: string
   municipality: string | null
   customerName: string | null
-  customerPhone: string | null
   needsPrice: boolean
-  feeToAttest: boolean
   needsCall: boolean
+}
+
+interface PlanRowView {
+  key: string
+  kind: 'pickup' | 'return' | 'delivery' | 'collection'
+  time: string | null
+  subject: string
+  customerName: string | null
+  note: 'viaDelivery' | 'viaCollection' | 'needsCall' | 'needsPrice' | 'feeToAttest' | null
 }
 
 interface TodayView {
   today: string
   tomorrow: string
+  partOfDay: 'morning' | 'day' | 'evening'
+  catalog: { poolEmptyCount: number; poolEmptySample: string[]; toLabelCount: number }
+  plan: PlanRowView[]
   alerts: {
     failingJobs: (keyof typeof sk.adminStatus.jobNames)[]
     backupNeverRan: boolean
@@ -86,6 +98,7 @@ interface TodayView {
 
 const requestFetch = useRequestFetch()
 const handleAuthError = useOperatorAuthError()
+const { displayName } = useOperatorMe()
 
 const day = ref<TodayView | null>(null)
 const status = ref<'loading' | 'loaded' | 'error'>('loading')
@@ -112,6 +125,13 @@ function onVisibilityChange() {
 onMounted(() => document.addEventListener('visibilitychange', onVisibilityChange))
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibilityChange))
 
+const greeting = computed(() => {
+  if (!day.value) return sk.adminOverview.title
+  const firstName = (displayName.value ?? '').trim().split(/\s+/)[0]
+  const words = sk.adminOverview.greeting[day.value.partOfDay]
+  return firstName ? `${words}, ${firstName}` : words
+})
+
 const alertLines = computed(() => {
   const alerts = day.value?.alerts
   if (!alerts) return []
@@ -124,11 +144,39 @@ const alertLines = computed(() => {
   ]
 })
 
-const nothingWaitingToday = computed(
-  () => !!day.value && day.value.pickups.length === 0 && day.value.returns.length === 0,
-)
+// How many things "Treba vyriešiť" holds — its badge, and the all-well line.
+const todoCount = computed(() => {
+  if (!day.value) return 0
+  return (
+    alertLines.value.length +
+    (day.value.catalog.poolEmptyCount > 0 ? 1 : 0) +
+    (day.value.catalog.toLabelCount > 0 ? 1 : 0) +
+    day.value.overdue.length +
+    day.value.noShows.length
+  )
+})
 
-// D-80: the time agreed on the phone call, else the Customer's request.
+const poolEmptyText = computed(() => {
+  const catalog = day.value?.catalog
+  if (!catalog) return ''
+  const more = catalog.poolEmptyCount > catalog.poolEmptySample.length ? '…' : ''
+  return sk.adminOverview.poolEmptyHint.replace(
+    '{names}',
+    catalog.poolEmptySample.join(', ') + more,
+  )
+})
+
+function overdueMeta(entry: OverdueView): string {
+  const late =
+    entry.lateMinutes !== null
+      ? sk.adminToday.lateBy.replace('{time}', formatLateMinutes(entry.lateMinutes))
+      : formatCount(entry.daysOverdue, sk.adminToday.daysOverdue)
+  const shortfall = entry.shortfallDay
+    ? ` · ${sk.adminToday.shortfallFrom.replace('{day}', formatDay(entry.shortfallDay))}`
+    : ''
+  return `${entry.customerName} · ${late}${shortfall}`
+}
+
 function legTime(leg: LegView): string {
   if (!leg.effectiveTime) return sk.adminDelivery.windows[leg.timeWindow]
   const time = formatClockTime(leg.effectiveTime)
@@ -148,201 +196,218 @@ const tomorrowSummary = computed(() =>
         .replace('{legs}', String(day.value.tomorrowDeliveries.length))
     : '',
 )
+
+const tiles = computed(() =>
+  day.value
+    ? [
+        {
+          id: 'pickups',
+          label: sk.adminOverview.tiles.pickups,
+          count: day.value.pickups.length,
+          to: '/admin/counter',
+        },
+        {
+          id: 'returns',
+          label: sk.adminOverview.tiles.returns,
+          count: day.value.returns.length,
+          to: '/admin/counter',
+        },
+        {
+          id: 'deliveries',
+          label: sk.adminOverview.tiles.deliveries,
+          count: day.value.deliveries.length,
+          to: '/admin/delivery',
+        },
+      ]
+    : [],
+)
 </script>
 
 <template>
-  <div class="today">
-    <header class="today__header">
-      <h1 class="today__title">{{ sk.adminToday.title }}</h1>
-      <p v-if="day" class="today__day">{{ formatWeekdayDay(day.today) }}</p>
+  <div class="overview">
+    <header class="overview__header">
+      <h1 class="overview__title">{{ greeting }}</h1>
+      <p v-if="day" class="overview__day">{{ formatWeekdayDay(day.today) }}</p>
     </header>
 
-    <p v-if="status === 'loading'" class="today__note">{{ sk.adminToday.loading }}</p>
+    <p v-if="status === 'loading'" class="overview__note">{{ sk.adminToday.loading }}</p>
     <AppAlert v-if="status === 'error'" :code="errorCode" />
 
     <template v-if="day">
-      <!-- Upozornenia: the silent failure first (NFR-14). -->
-      <section
-        v-if="alertLines.length > 0"
-        class="today__card today__card--alert"
-        aria-labelledby="today-alerts"
-      >
-        <h2 id="today-alerts">{{ sk.adminToday.alertsHeading }}</h2>
-        <ul class="today__plain-list">
-          <li v-for="line in alertLines" :key="line">{{ line }}</li>
-        </ul>
-        <NuxtLink to="/admin/status" class="today__link">{{
-          sk.adminToday.toStatusAction
-        }}</NuxtLink>
+      <!-- Today in three figures; each opens where the work is done. -->
+      <section class="overview__tiles" :aria-label="sk.adminOverview.tilesLabel">
+        <NuxtLink v-for="tile in tiles" :key="tile.id" :to="tile.to" class="overview__tile">
+          <span class="overview__tile-label">{{ tile.label }}</span>
+          <span class="overview__tile-count">{{ tile.count }}</span>
+          <span class="overview__tile-action">{{ sk.adminOverview.tileAction }}</span>
+        </NuxtLink>
       </section>
 
-      <!-- Po termíne: derived (FR-28), ranked by shortfall (FR-29). -->
-      <section v-if="day.overdue.length > 0" class="today__card" aria-labelledby="today-overdue">
-        <h2 id="today-overdue">{{ sk.adminToday.overdueHeading }}</h2>
-        <ul class="today__rows">
-          <li v-for="entry in day.overdue" :key="entry.reservationId" class="today__row">
-            <div class="today__row-main">
-              <p class="today__row-title">{{ entry.customerName }} — {{ entry.assetTypeName }}</p>
-              <p class="today__row-meta">
-                <DerivedBadge>{{ sk.adminToday.overdueBadge }}</DerivedBadge>
-                {{
-                  entry.lateMinutes !== null
-                    ? sk.adminToday.lateBy.replace('{time}', formatLateMinutes(entry.lateMinutes))
-                    : formatCount(entry.daysOverdue, sk.adminToday.daysOverdue)
-                }}
-                <template v-if="entry.shortfallDay">
-                  ·
-                  {{ sk.adminToday.shortfallFrom.replace('{day}', formatDay(entry.shortfallDay)) }}
-                </template>
-              </p>
-            </div>
-            <div class="today__row-actions">
-              <a
-                v-if="entry.customerPhone"
-                :href="phoneHref(entry.customerPhone)"
-                class="today__link"
-              >
-                {{ sk.adminCounter.callCustomerAction.replace('{phone}', entry.customerPhone) }}
-              </a>
-              <NuxtLink :to="`/admin/counter/assets/${entry.assetId}`" class="today__link">
-                {{ sk.adminToday.openAssetAction }}
-              </NuxtLink>
-            </div>
-          </li>
-        </ul>
-      </section>
-
-      <!-- Výdaje / Vrátenia: the S-08 worklist still open. -->
-      <section class="today__card" aria-labelledby="today-counter">
-        <h2 id="today-counter" class="today__visually-quiet">
-          {{ sk.adminToday.pickupsHeading }} · {{ sk.adminToday.returnsHeading }}
+      <!-- Treba vyriešiť: only what applies, the silent failure first (NFR-14). -->
+      <section class="overview__card" aria-labelledby="overview-todo">
+        <h2 id="overview-todo" class="overview__card-heading">
+          {{ sk.adminOverview.todoHeading }}
+          <span v-if="todoCount > 0" class="overview__badge">{{ todoCount }}</span>
         </h2>
-        <p v-if="nothingWaitingToday" class="today__note">{{ sk.adminToday.nothingWaiting }}</p>
-        <div v-else class="today__columns">
-          <div v-for="block in ['pickups', 'returns'] as const" :key="block">
-            <h3>
-              {{
-                block === 'pickups' ? sk.adminToday.pickupsHeading : sk.adminToday.returnsHeading
-              }}
-              <span class="today__count">{{ day[block].length }}</span>
-            </h3>
-            <ul class="today__rows">
-              <li v-for="entry in day[block]" :key="entry.reservationId" class="today__row">
-                <div class="today__row-main">
-                  <p class="today__row-title">
-                    {{ entry.customerName }} — {{ entry.assetTypeName }}
-                  </p>
-                  <p class="today__row-meta">
-                    {{ formatRentalPeriod(entry.period) }}
-                    <template v-if="entry.viaDelivery">
-                      ·
-                      {{
-                        block === 'pickups'
-                          ? sk.adminToday.viaDelivery
-                          : sk.adminToday.viaCollection
-                      }}
-                    </template>
-                  </p>
-                </div>
-                <div class="today__row-actions">
-                  <a
-                    v-if="entry.customerPhone"
-                    :href="phoneHref(entry.customerPhone)"
-                    class="today__link"
-                  >
-                    {{ sk.adminCounter.callCustomerAction.replace('{phone}', entry.customerPhone) }}
-                  </a>
-                </div>
-              </li>
-            </ul>
-          </div>
-        </div>
-        <NuxtLink to="/admin/counter" class="today__link">{{
-          sk.adminToday.toCounterAction
-        }}</NuxtLink>
-      </section>
-
-      <!-- Nedostavili sa: derived (D-17); no cancel action (OQ #1). -->
-      <section v-if="day.noShows.length > 0" class="today__card" aria-labelledby="today-noshows">
-        <h2 id="today-noshows">{{ sk.adminToday.noShowsHeading }}</h2>
-        <ul class="today__rows">
-          <li v-for="entry in day.noShows" :key="entry.reservationId" class="today__row">
-            <div class="today__row-main">
-              <p class="today__row-title">{{ entry.customerName }} — {{ entry.assetTypeName }}</p>
-              <p class="today__row-meta">
-                <DerivedBadge tone="noshow">{{ sk.adminToday.noShowBadge }}</DerivedBadge>
-                {{ formatRentalPeriod(entry.period) }}
-              </p>
+        <p v-if="todoCount === 0" class="overview__all-well">{{ sk.adminOverview.allWell }}</p>
+        <ul v-else class="overview__todo">
+          <li v-for="line in alertLines" :key="line" class="overview__todo-row">
+            <div class="overview__todo-text">
+              <p class="overview__todo-title">{{ line }}</p>
             </div>
-            <div class="today__row-actions">
+            <NuxtLink to="/admin/status" class="overview__action">{{
+              sk.adminOverview.openAction
+            }}</NuxtLink>
+          </li>
+          <li v-if="day.catalog.poolEmptyCount > 0" class="overview__todo-row">
+            <div class="overview__todo-text">
+              <p class="overview__todo-title">
+                {{
+                  sk.adminOverview.poolEmptyTitle.replace(
+                    '{count}',
+                    String(day.catalog.poolEmptyCount),
+                  )
+                }}
+              </p>
+              <p class="overview__todo-meta">{{ poolEmptyText }}</p>
+            </div>
+            <NuxtLink
+              to="/admin/naradie?show=poolEmpty"
+              class="overview__action overview__action--primary"
+              >{{ sk.adminOverview.addUnitsAction }}</NuxtLink
+            >
+          </li>
+          <li v-if="day.catalog.toLabelCount > 0" class="overview__todo-row">
+            <div class="overview__todo-text">
+              <p class="overview__todo-title">
+                {{
+                  formatCount(day.catalog.toLabelCount, sk.adminOverview.toLabelTitle)
+                }}
+              </p>
+              <p class="overview__todo-meta">{{ sk.adminOverview.toLabelHint }}</p>
+            </div>
+            <NuxtLink to="/admin/naradie?show=toLabel" class="overview__action">{{
+              sk.adminOverview.printLabelsAction
+            }}</NuxtLink>
+          </li>
+          <li
+            v-for="entry in day.overdue"
+            :key="`overdue-${entry.reservationId}`"
+            class="overview__todo-row"
+          >
+            <div class="overview__todo-text">
+              <p class="overview__todo-title">
+                <DerivedBadge>{{ sk.adminToday.overdueBadge }}</DerivedBadge>
+                {{ entry.assetTypeName }}
+              </p>
+              <p class="overview__todo-meta">{{ overdueMeta(entry) }}</p>
+            </div>
+            <span class="overview__todo-actions">
               <a
                 v-if="entry.customerPhone"
                 :href="phoneHref(entry.customerPhone)"
-                class="today__link"
+                class="overview__action"
               >
                 {{ sk.adminCounter.callCustomerAction.replace('{phone}', entry.customerPhone) }}
               </a>
+              <NuxtLink :to="`/admin/counter/assets/${entry.assetId}`" class="overview__action">{{
+                sk.adminOverview.openAction
+              }}</NuxtLink>
+            </span>
+          </li>
+          <li
+            v-for="entry in day.noShows"
+            :key="`noshow-${entry.reservationId}`"
+            class="overview__todo-row"
+          >
+            <div class="overview__todo-text">
+              <p class="overview__todo-title">
+                <DerivedBadge tone="noshow">{{ sk.adminToday.noShowBadge }}</DerivedBadge>
+                {{ entry.assetTypeName }}
+              </p>
+              <p class="overview__todo-meta">
+                {{ entry.customerName }} · {{ formatRentalPeriod(entry.period) }}
+              </p>
             </div>
+            <span class="overview__todo-actions">
+              <a
+                v-if="entry.customerPhone"
+                :href="phoneHref(entry.customerPhone)"
+                class="overview__action"
+              >
+                {{ sk.adminCounter.callCustomerAction.replace('{phone}', entry.customerPhone) }}
+              </a>
+              <NuxtLink to="/admin/counter/no-shows" class="overview__action">{{
+                sk.adminOverview.openAction
+              }}</NuxtLink>
+            </span>
           </li>
         </ul>
-        <NuxtLink to="/admin/counter/no-shows" class="today__link">{{
-          sk.adminToday.toNoShowsAction
-        }}</NuxtLink>
       </section>
 
-      <!-- Dovoz a odvoz dnes: S-29's legs for today. -->
-      <section
-        v-if="day.deliveries.length > 0"
-        class="today__card"
-        aria-labelledby="today-deliveries"
-      >
-        <h2 id="today-deliveries">{{ sk.adminToday.deliveriesHeading }}</h2>
-        <ul class="today__rows">
-          <li v-for="leg in day.deliveries" :key="leg.deliveryId" class="today__row">
-            <div class="today__row-main">
-              <p class="today__row-title">
-                {{ sk.adminDelivery.legs[leg.leg] }} {{ legTime(leg) }} — {{ legPlace(leg) }}
-              </p>
-              <p class="today__row-meta">
-                <template v-if="leg.customerName">{{ leg.customerName }}</template>
-                <DerivedBadge v-if="leg.needsPrice">{{ sk.adminToday.needsPrice }}</DerivedBadge>
-                <DerivedBadge v-if="leg.feeToAttest">{{ sk.adminToday.feeToAttest }}</DerivedBadge>
-                <DerivedBadge v-if="leg.needsCall" tone="noshow">{{
-                  sk.adminToday.needsCall
-                }}</DerivedBadge>
-              </p>
-            </div>
-            <div class="today__row-actions">
-              <a v-if="leg.customerPhone" :href="phoneHref(leg.customerPhone)" class="today__link">
-                {{ sk.adminCounter.callCustomerAction.replace('{phone}', leg.customerPhone) }}
-              </a>
-            </div>
-          </li>
-        </ul>
-        <NuxtLink to="/admin/delivery" class="today__link">{{
-          sk.adminToday.toDeliveryAction
-        }}</NuxtLink>
+      <!-- Dnešný plán: day rentals first (any time the shop is open), then by time. -->
+      <section class="overview__card" aria-labelledby="overview-plan">
+        <h2 id="overview-plan" class="overview__card-heading">
+          {{ sk.adminOverview.planHeading }}
+        </h2>
+        <p v-if="day.plan.length === 0" class="overview__note">{{ sk.adminToday.nothingWaiting }}</p>
+        <AppTable v-else>
+          <thead>
+            <tr>
+              <th scope="col">{{ sk.adminOverview.planColumns.time }}</th>
+              <th scope="col">{{ sk.adminOverview.planColumns.kind }}</th>
+              <th scope="col">{{ sk.adminOverview.planColumns.subject }}</th>
+              <th scope="col">{{ sk.adminOverview.planColumns.customer }}</th>
+              <th scope="col">{{ sk.adminOverview.planColumns.note }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in day.plan" :key="row.key">
+              <td class="overview__time">
+                {{ row.time ? formatClockTime(row.time) : sk.adminOverview.allDay }}
+              </td>
+              <td>{{ sk.adminOverview.planKinds[row.kind] }}</td>
+              <td>{{ row.subject }}</td>
+              <td>{{ row.customerName ?? '' }}</td>
+              <td>
+                <DerivedBadge
+                  v-if="row.note === 'needsCall' || row.note === 'needsPrice' || row.note === 'feeToAttest'"
+                  :tone="row.note === 'needsCall' ? 'noshow' : 'overdue'"
+                >
+                  {{ sk.adminToday[row.note] }}
+                </DerivedBadge>
+                <template v-else-if="row.note">{{ sk.adminToday[row.note] }}</template>
+              </td>
+            </tr>
+          </tbody>
+        </AppTable>
       </section>
 
       <!-- Zajtra: collapsed, to prepare tools the day before (D-79). -->
-      <details class="today__card today__tomorrow">
+      <details class="overview__card overview__tomorrow">
         <summary>
-          <span class="today__tomorrow-heading">{{
+          <span class="overview__card-heading">{{
             sk.adminToday.tomorrowHeading.replace('{day}', formatWeekdayDay(day.tomorrow))
           }}</span>
-          <span class="today__note">{{ tomorrowSummary }}</span>
+          <span class="overview__note">{{ tomorrowSummary }}</span>
         </summary>
         <p
           v-if="day.tomorrowPickups.length === 0 && day.tomorrowDeliveries.length === 0"
-          class="today__note"
+          class="overview__note"
         >
           {{ sk.adminToday.tomorrowEmpty }}
         </p>
-        <ul class="today__rows">
-          <li v-for="entry in day.tomorrowPickups" :key="entry.reservationId" class="today__row">
-            <div class="today__row-main">
-              <p class="today__row-title">{{ entry.customerName }} — {{ entry.assetTypeName }}</p>
-              <p class="today__row-meta">
+        <ul class="overview__todo">
+          <li
+            v-for="entry in day.tomorrowPickups"
+            :key="entry.reservationId"
+            class="overview__todo-row"
+          >
+            <div class="overview__todo-text">
+              <p class="overview__todo-title">
+                {{ entry.customerName }} — {{ entry.assetTypeName }}
+              </p>
+              <p class="overview__todo-meta">
                 {{ formatRentalPeriod(entry.period) }}
                 <template v-if="entry.viaDelivery"> · {{ sk.adminToday.viaDelivery }}</template>
               </p>
@@ -351,19 +416,13 @@ const tomorrowSummary = computed(() =>
           <li
             v-for="leg in day.tomorrowDeliveries"
             :key="`leg-${leg.deliveryId}`"
-            class="today__row"
+            class="overview__todo-row"
           >
-            <div class="today__row-main">
-              <p class="today__row-title">
+            <div class="overview__todo-text">
+              <p class="overview__todo-title">
                 {{ sk.adminDelivery.legs[leg.leg] }} {{ legTime(leg) }} — {{ legPlace(leg) }}
               </p>
-              <p v-if="leg.customerName || leg.needsPrice || leg.needsCall" class="today__row-meta">
-                <template v-if="leg.customerName">{{ leg.customerName }}</template>
-                <DerivedBadge v-if="leg.needsPrice">{{ sk.adminToday.needsPrice }}</DerivedBadge>
-                <DerivedBadge v-if="leg.needsCall" tone="noshow">{{
-                  sk.adminToday.needsCall
-                }}</DerivedBadge>
-              </p>
+              <p v-if="leg.customerName" class="overview__todo-meta">{{ leg.customerName }}</p>
             </div>
           </li>
         </ul>
@@ -373,31 +432,79 @@ const tomorrowSummary = computed(() =>
 </template>
 
 <style scoped>
-.today {
+.overview {
+  box-sizing: border-box;
+  max-width: 1100px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: var(--ht-space-4);
-  padding: var(--ht-space-5) var(--ht-space-4);
+  gap: var(--ht-space-5);
+  padding: var(--ht-space-5) var(--ht-space-4) var(--ht-space-7);
 }
 
-.today__header {
+.overview__header {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--ht-space-3);
+  flex-direction: column;
+  gap: var(--ht-space-1);
 }
 
-.today__title {
+.overview__title {
   margin: 0;
   font-size: var(--ht-text-5);
 }
 
-.today__day {
+.overview__day,
+.overview__note {
   margin: 0;
   color: var(--ht-ink-muted);
 }
 
-.today__card {
+.overview__tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(calc(var(--ht-space-7) * 4), 1fr));
+  gap: var(--ht-space-4);
+}
+
+.overview__tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ht-space-1);
+  padding: var(--ht-space-4);
+  background: var(--ht-surface);
+  border: var(--ht-line-width) solid var(--ht-line);
+  border-radius: var(--ht-radius-card);
+  color: var(--ht-ink);
+  text-decoration: none;
+}
+
+.overview__tile:hover {
+  border-color: var(--ht-ink-muted);
+}
+
+.overview__tile:focus-visible,
+.overview__action:focus-visible {
+  outline: var(--ht-focus-ring-width) solid var(--ht-signal-deep);
+  outline-offset: var(--ht-focus-ring-offset);
+}
+
+.overview__tile-label {
+  color: var(--ht-ink-muted);
+  font-size: var(--ht-text-2);
+}
+
+.overview__tile-count {
+  font-size: var(--ht-text-6);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.overview__tile-action {
+  color: var(--ht-brand);
+  font-size: var(--ht-text-2);
+  font-weight: 600;
+}
+
+.overview__card {
   display: flex;
   flex-direction: column;
   gap: var(--ht-space-3);
@@ -407,152 +514,110 @@ const tomorrowSummary = computed(() =>
   border-radius: var(--ht-radius-card);
 }
 
-.today__card--alert {
-  border-color: var(--ht-derived-overdue);
-}
-
-.today__card h2,
-.today__tomorrow-heading {
+.overview__card-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--ht-space-2);
   margin: 0;
   font-size: var(--ht-text-4);
   font-weight: 700;
 }
 
-.today__card h3 {
-  display: flex;
-  align-items: center;
-  gap: var(--ht-space-2);
-  margin: 0 0 var(--ht-space-2);
-  font-size: var(--ht-text-4);
-}
-
-/* The pickups/returns card names itself in its column headings; the h2 is
- * kept for the outline but not repeated visually. */
-.today__visually-quiet {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.today__count {
+.overview__badge {
+  min-width: 1.5em;
+  padding: 0 var(--ht-space-2);
+  border: var(--ht-line-width) dashed var(--ht-derived-noshow);
+  border-radius: var(--ht-radius-plate);
+  color: var(--ht-derived-noshow);
   font-family: var(--ht-font-condensed);
   font-size: var(--ht-text-2);
-  color: var(--ht-ink-muted);
+  text-align: center;
 }
 
-.today__columns {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(calc(var(--ht-space-7) * 6), 1fr));
-  gap: var(--ht-space-4);
+.overview__all-well {
+  margin: 0;
+  color: var(--ht-ok);
+  font-weight: 600;
 }
 
-.today__plain-list,
-.today__rows {
+.overview__todo {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.today__plain-list li + li {
-  margin-top: var(--ht-space-1);
-}
-
-.today__row {
+.overview__todo-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--ht-space-2) var(--ht-space-4);
-  padding: var(--ht-space-2) 0;
+  padding: var(--ht-space-3) 0;
   border-top: var(--ht-line-width) solid var(--ht-line);
 }
 
-.today__row:first-child {
+.overview__todo-row:first-child {
   border-top: 0;
 }
 
-.today__row-main {
+.overview__todo-text {
+  flex: 1 1 24rem;
   min-width: 0;
 }
 
-.today__row-title,
-.today__row-meta {
+.overview__todo-title,
+.overview__todo-meta {
   margin: 0;
 }
 
-.today__row-title {
-  font-weight: 600;
-}
-
-.today__row-meta {
+.overview__todo-title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ht-space-2);
+  font-weight: 600;
+}
+
+.overview__todo-meta {
   color: var(--ht-ink-muted);
   font-size: var(--ht-text-2);
 }
 
-.today__row-actions {
+.overview__todo-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--ht-space-3);
 }
 
-.today__link {
-  align-self: flex-start;
+.overview__action {
   display: inline-flex;
   align-items: center;
   min-height: var(--ht-hit-min);
+  padding: 0 var(--ht-space-3);
+  border: var(--ht-line-width) solid var(--ht-line);
+  border-radius: var(--ht-radius-card);
   color: var(--ht-ink);
   font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration: none;
+  white-space: nowrap;
 }
 
-.today__note {
-  margin: 0;
-  color: var(--ht-ink-muted);
+.overview__action--primary {
+  border-color: var(--ht-brand);
+  background: var(--ht-brand);
+  color: var(--ht-on-brand);
 }
 
-.today__tomorrow summary {
-  list-style: none;
+.overview__time {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.overview__tomorrow summary {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--ht-space-3);
-  min-height: var(--ht-hit-min);
   cursor: pointer;
-}
-
-/* The flex summary loses the native marker; draw one that turns when open. */
-.today__tomorrow summary::-webkit-details-marker {
-  display: none;
-}
-
-.today__tomorrow summary::before {
-  content: '▸';
-  align-self: center;
-  color: var(--ht-ink-muted);
-  transition: transform var(--ht-motion);
-}
-
-.today__tomorrow[open] summary::before {
-  transform: rotate(90deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .today__tomorrow summary::before {
-    transition: none;
-  }
-}
-
-.today a:focus-visible,
-.today summary:focus-visible {
-  outline: var(--ht-focus-ring-width) solid var(--ht-signal-deep);
-  outline-offset: var(--ht-focus-ring-offset);
 }
 </style>

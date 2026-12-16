@@ -61,7 +61,8 @@ onMounted(() => load(true))
 
     <div class="admin-sidebar__actions">
       <NuxtLink to="/admin/counter" class="admin-sidebar__counter" :aria-label="counterLinkLabel">
-        {{ sk.operatorBar.counterLink }}
+        <span><span aria-hidden="true">{{ sk.operatorBar.counterGlyph }}</span>
+          {{ sk.operatorBar.counterLink }}</span>
         <span class="admin-sidebar__counter-counts" aria-hidden="true">
           <span
             v-if="counterToday > 0"

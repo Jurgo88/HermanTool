@@ -258,6 +258,7 @@ await load()
       <div v-else ref="menuRoot" class="operator-bar__identity" @focusout="onMenuFocusOut">
         <AdminSearchTrigger />
         <NuxtLink to="/admin/counter" class="operator-bar__switch" :aria-label="counterLinkLabel">
+          <span aria-hidden="true">{{ sk.operatorBar.counterGlyph }}</span>
           {{ sk.operatorBar.counterLink }}
           <span
             v-if="counterToday > 0"

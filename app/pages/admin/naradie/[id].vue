@@ -260,20 +260,20 @@ async function onUnitsChange(count: number) {
 
         <div class="naradie-detail__tabs" role="tablist" :aria-label="sk.adminNaradie.tabsLabel">
           <button
-            v-for="item in ['data', 'units'] as const"
-            :id="tabId(item)"
-            :key="item"
+            v-for="section in ['data', 'units'] as const"
+            :id="tabId(section)"
+            :key="section"
             type="button"
             role="tab"
             class="naradie-detail__tab"
-            :aria-controls="`${tabId(item)}-panel`"
-            :aria-selected="tab === item"
-            :tabindex="tab === item ? 0 : -1"
-            @click="setTab(item)"
+            :aria-controls="`${tabId(section)}-panel`"
+            :aria-selected="tab === section"
+            :tabindex="tab === section ? 0 : -1"
+            @click="setTab(section)"
             @keydown="onTabKeydown"
           >
             {{
-              item === 'data'
+              section === 'data'
                 ? sk.adminNaradie.tabs.data
                 : sk.adminNaradie.tabs.units.replace('{count}', String(unitCount ?? '…'))
             }}

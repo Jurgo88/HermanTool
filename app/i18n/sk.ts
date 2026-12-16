@@ -559,7 +559,7 @@ export const sk = {
     brandName: 'Rent Star',
     brandSuffix: 'Správa',
     navLabel: 'Správa',
-    todayLink: 'Dnes',
+    overviewLink: 'Prehľad',
     // D-88 (#353): Katalóg and Kusy a štítky, one section.
     naradieLink: 'Náradie',
     statisticsLink: 'Štatistiky',
@@ -569,6 +569,8 @@ export const sk = {
     statusLink: 'Stav systému',
     pinLink: 'Môj PIN',
     counterLink: 'Pult',
+    // S-32 (#355): the counter entry reads as a way in — decorative only.
+    counterGlyph: '▶',
     // The Operator menu behind the name (S-23): tenant set-up and the
     // Operator's own PIN and logout.
     menuToggleLabel: '{name} – nastavenia a odhlásenie',
@@ -1857,6 +1859,37 @@ export const sk = {
     questionsLoadError: 'Otázky sa nepodarilo načítať.',
   },
   // S-31 Dnes (D-79, #316): the admin's home — the Tenant's day, read-only.
+  // S-32 Prehľad (D-89, #355): the admin's home.
+  adminOverview: {
+    title: 'Prehľad',
+    greeting: { morning: 'Dobré ráno', day: 'Dobrý deň', evening: 'Dobrý večer' },
+    tilesLabel: 'Dnes',
+    tiles: { pickups: 'Výdaje dnes', returns: 'Vrátenia dnes', deliveries: 'Dovozy dnes' },
+    tileAction: 'Otvoriť →',
+    todoHeading: 'Treba vyriešiť',
+    allWell: 'Všetko v poriadku ✓',
+    openAction: 'Otvoriť',
+    poolEmptyTitle: '{count} náradí nemá žiadny kus na prenájom',
+    poolEmptyHint: 'Na webe sú „Momentálne nedostupné“. Napr. {names}',
+    addUnitsAction: 'Pridať kusy',
+    toLabelTitle: {
+      one: '{count} kus čaká na štítok',
+      few: '{count} kusy čakajú na štítok',
+      many: '{count} kusov čaká na štítok',
+    },
+    toLabelHint: 'Po nalepení a potvrdení sa dajú prenajať.',
+    printLabelsAction: 'Tlačiť štítky',
+    planHeading: 'Dnešný plán',
+    planColumns: {
+      time: 'Čas',
+      kind: 'Čo',
+      subject: 'Náradie / adresa',
+      customer: 'Zákazník',
+      note: 'Poznámka',
+    },
+    planKinds: { pickup: 'Výdaj', return: 'Vrátenie', delivery: 'Dovoz', collection: 'Odvoz' },
+    allDay: 'Počas dňa',
+  },
   adminToday: {
     title: 'Dnes',
     loading: 'Načítavam dnešný deň…',
