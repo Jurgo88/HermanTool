@@ -9,6 +9,10 @@ export type ReservationListWindowView = 'upcoming' | 'current' | 'custom'
 export const ALL_STATES: ReservationStateView[] = ['pending', 'confirmed', 'cancelled', 'expired']
 export const DEFAULT_STATES: ReservationStateView[] = ['pending', 'confirmed']
 
+// D-90 (#356): the keys the filter may put in the URL — a link carrying any
+// of them opens Rezervácie on its Všetky tab.
+export const FILTER_QUERY_KEYS = ['window', 'from', 'to', 'states', 'q'] as const
+
 export interface ReservationListFilter {
   window: ReservationListWindowView
   from: string

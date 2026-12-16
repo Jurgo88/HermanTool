@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// The Všetky tab of Rezervácie (D-90, #356; was the whole page).
 // S-30 Rezervácie: read-only list of Reservations grouped by
 // ReservationGroup (D-13) — one Customer, one payment, one row per
 // Reservation because each owns its RentalPeriod. Two clocks per row
@@ -17,8 +18,6 @@ import {
   type ReservationListFilter,
   type ReservationStateView,
 } from '~/utils/reservation-list-filter'
-
-definePageMeta({ layout: 'admin' })
 
 type PossessionView = 'not_handed_out' | 'with_customer' | 'returned' | 'lost'
 
@@ -87,10 +86,13 @@ async function load() {
 
 await load()
 
+// The filter shares the URL with the page's tab: only a change of the filter
+// itself reloads the list.
+const filterKey = (query: typeof route.query) => JSON.stringify(filterToQuery(filterFromQuery(query)))
 watch(
-  () => route.query,
-  (query) => {
-    Object.assign(form, filterFromQuery(query))
+  () => filterKey(route.query),
+  () => {
+    Object.assign(form, filterFromQuery(route.query))
     load()
   },
 )
@@ -102,7 +104,7 @@ function apply() {
     load()
     return
   }
-  router.replace({ query: next })
+  router.replace({ query: { ...next, tab: route.query.tab } })
 }
 
 function toggleState(state: ReservationStateView, checked: boolean) {
@@ -125,7 +127,6 @@ const rowCount = computed(
 
 <template>
   <div class="reservations-admin">
-    <h1 class="reservations-admin__title">{{ sk.adminReservations.title }}</h1>
 
     <section class="reservations-admin__card" aria-labelledby="reservations-filter-heading">
       <h2 id="reservations-filter-heading">{{ sk.adminReservations.filtersHeading }}</h2>
@@ -256,12 +257,6 @@ const rowCount = computed(
   display: flex;
   flex-direction: column;
   gap: var(--ht-space-4);
-  padding: var(--ht-space-5) var(--ht-space-4);
-}
-
-.reservations-admin__title {
-  margin: 0;
-  font-size: var(--ht-text-5);
 }
 
 .reservations-admin__card {

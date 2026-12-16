@@ -137,9 +137,9 @@ describe('S-32 Prehľad page (D-89)', () => {
       expect.arrayContaining([
         '/admin/status',
         '/admin/counter/assets/90',
-        '/admin/counter',
-        '/admin/counter/no-shows',
-        '/admin/delivery',
+        '/admin/reservations?tab=today',
+        '/admin/reservations?tab=noShows',
+        '/admin/reservations?tab=deliveries',
         'tel:+421900000000',
       ]),
     )

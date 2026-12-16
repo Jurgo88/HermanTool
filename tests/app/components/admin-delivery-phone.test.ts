@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { readBody } from 'h3'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
-import DeliveryPage from '~/pages/admin/delivery.vue'
+import DeliveryPage from '~/components/AdminDeliverySchedule.vue'
 
 // S-29, D-80 (#321): the Operator records the phone call D-75 asks for.
 const zone = {

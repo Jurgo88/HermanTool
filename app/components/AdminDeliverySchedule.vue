@@ -1,4 +1,5 @@
 <script setup lang="ts">
+// The Dovozy tab of Rezervácie (D-90, #356; was the page /admin/delivery).
 // S-29 Dovoz a odvoz (D-66, D-74, FR-34, D-48; issues #217, #268). The
 // Delivery settings (origin address, per-km rate, optional flat fee,
 // maximum distance) and the list of upcoming Deliveries and Collections per
@@ -16,8 +17,6 @@ import {
 } from '~/utils/format'
 import { getErrorCode } from '~/utils/error-code'
 import { phoneHref } from '~/utils/phone'
-
-definePageMeta({ layout: 'admin' })
 
 interface ZoneView {
   flatFee: MonetaryAmountView | null
@@ -244,8 +243,7 @@ const correctionValid = (id: number) => kmValid(id) && correctionReason.value.tr
 </script>
 
 <template>
-  <main class="delivery-admin">
-    <h1 class="delivery-admin__title">{{ sk.adminDelivery.title }}</h1>
+  <div class="delivery-admin">
     <AppAlert v-if="loadError" :message="sk.adminDelivery.loadError" />
     <AppAlert :message="actionError" />
 
@@ -551,7 +549,7 @@ const correctionValid = (id: number) => kmValid(id) && correctionReason.value.tr
       @confirm="confirmPin"
       @close="pinFor = null"
     />
-  </main>
+  </div>
 </template>
 
 <style scoped>
@@ -559,13 +557,8 @@ const correctionValid = (id: number) => kmValid(id) && correctionReason.value.tr
   display: flex;
   flex-direction: column;
   gap: var(--ht-space-4);
-  padding: var(--ht-space-5) var(--ht-space-4);
 }
 
-.delivery-admin__title {
-  margin: 0;
-  font-size: var(--ht-text-5);
-}
 
 .delivery-admin__card {
   display: flex;
