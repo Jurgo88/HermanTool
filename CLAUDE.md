@@ -104,6 +104,10 @@ NORMATIVE. Read it before implementing anything non-trivial.
 - Part 4 §16.26 — Rezervácie tabs (D-90): Dnes · Všetky (S-30) · Dovozy
   (S-29, `/admin/delivery` redirects) · Oneskorené · Neprevzaté, the last two
   from the same derived views as the counter
+- Part 4 §16.27 — the admin follows the 16 Dec design (D-91): light chrome
+  with the brand blue (`data-surface="admin"`), filled status pills
+  (`StatusPill`; Overdue/NoShow filled on admin lists — exception to D-47),
+  „Hromadne pridať kusy“ restored, one tool in four tabs
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)

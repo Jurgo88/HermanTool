@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.21, `D-85`; in §16.22, `D-86`; in §16.23, `D-87`; in §16.24, `D-88`; in §16.25, `D-89`; in §16.26, `D-90`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.21, `D-85`; in §16.22, `D-86`; in §16.23, `D-87`; in §16.24, `D-88`; in §16.25, `D-89`; in §16.26, `D-90`; in §16.27, `D-91`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -363,9 +363,10 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-85** | **D-65's limit is three active on-site ReservationGroups per contact, not one.** | P4 §16.21 | accepted — owner decision 14 Dec 2026; amends D-65 |
 | **D-86** | **Production deploys from a `production` branch, moved to `main` only by a manual release that requires green CI, fast-forwards, and applies migrations before the code.** | P4 §16.22 | accepted — owner decision 16 Dec 2026; amends D-30's trigger; builds R-03's mitigation |
 | **D-87** | **An AssetType whose pool is 0 is shown as "Momentálne nedostupné" with the shop's contact, listed last on S-01; never as a month of "taken" days. Derived, never stored.** | P4 §16.23 | accepted — owner decision 16 Dec 2026 |
-| **D-88** | **One admin section, Náradie, for an AssetType and its units (S-19 + S-20); adding a tool ends with its unit count, registered right after; W9 unchanged.** | P4 §16.24 | accepted — owner decision 16 Dec 2026 |
+| **D-88** | **One admin section, Náradie, for an AssetType and its units (S-19 + S-20); adding a tool ends with its unit count, registered right after; W9 unchanged.** | P4 §16.24 | accepted — owner decision 16 Dec 2026; bulk registration restored and look amended by D-91 |
 | **D-89** | **`S-32` Prehľad replaces `S-31` Dnes at `/admin`: greeting, three tiles, "Treba vyriešiť" with only what applies, "Dnešný plán" in server order. Menu: Prehľad · Rezervácie · Náradie · Štatistiky, "▶ Pult" apart.** | P4 §16.25 | accepted — owner decision 16 Dec 2026; amends D-79 |
 | **D-90** | **Rezervácie holds the tabs Dnes · Všetky · Dovozy · Oneskorené · Neprevzaté (S-30 + S-29 + the counter's Overdue/NoShow data); Dovoz leaves the menu; no second logic.** | P4 §16.26 | accepted — owner decision 16 Dec 2026 |
+| **D-91** | **The admin follows the 16 December design: light bar and sidebar, the Rent Star blue, filled status pills (Overdue/NoShow filled on the admin's lists — an exception to D-47); Náradie as a table with Ceny/Filtre in the header and „Hromadne pridať kusy“ restored; one tool in four tabs.** | P4 §16.27 | accepted — owner decisions 16 Dec 2026; amends D-88, D-47 (admin lists) |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -1295,7 +1296,7 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 - **One tool** (`/admin/naradie/[id]`): the `S-19` editor (its own sections: basics with price and deposit, classification, content, photographs), publish/hide, how it stands on the web, and **Kusy**: its units with tag code and state, adding by count, printing labels, confirming them stuck (`markAssetRentable`), reprinting one, cancelling one registered by mistake. W9 is unchanged: registration never makes a unit rentable.
 - **Adding a tool** asks "Koľko kusov máte?" (default 1, at least 1). Once the AssetType is created, that many units are registered through Asset Registry's own route (two requests, two contexts, D-02 — no cross-context transaction), and the tool opens on Kusy with its labels ready to print. If the registration fails, the tool exists without units and opens on Kusy, whose empty state says so and offers the count again.
 - `/admin/catalog` and `/admin/asset-registry` redirect (an old `?edit=` opens the tool, `?tab=labels` the list filtered to labels). In the UI the words are "Náradie" and "Kusy"; in code AssetType and Asset stay (Part 1).
-- Dropped with `S-20`: registering several tools from one list and the CSV import. The pilot import used a script; per tool by count covers the Operator's work. Revisit if a delivery of many tools at once comes.
+- *Amended by D-91:* registering several tools from one list and the CSV import were dropped here and are restored by D-91 („Hromadne pridať kusy“).
 
 ## 16.25 Prehľad: the admin's home asks what needs doing (16 December 2026)
 
@@ -1328,6 +1329,21 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 - Dnes, Oneskorené and Neprevzaté read `GET /api/admin/today`, which composes the same views as the counter's lists — no second logic. The counter keeps its own Overdue and NoShow pages (`S-08`).
 - `/admin/delivery` redirects to the Dovozy tab; Delivery work waiting is counted on Rezervácie in the menu. The menu is now Prehľad · Rezervácie · Náradie · Štatistiky (D-89).
 - No cancel action anywhere (OQ #1); a NoShow releases nothing (D-17).
+
+## 16.27 The admin looks as the design of 16 December (16 December 2026)
+
+### D-91 — The admin surface follows the 16 December design: light chrome, the Rent Star blue, filled status pills; bulk registration stays (amends D-88, D-47 for the admin's lists)
+
+**Context:** D-88 to D-90 were built on the existing admin pages and their styles, and the owner found they did not look like the design they were decided on: a dark bar and sidebar with the counter's yellow, the old Katalóg list, the editor's own section tabs, dashed outlines where the design has filled pills. D-88 had also dropped the registration of several tools at once and the CSV import, which the owner uses.
+
+**Considered:** for the chrome, (a) keep the dark bar and yellow and restyle the pages only, or (b) follow the design throughout; for derived facts on the admin's lists, (c) keep D-47's dashed outline, or (d) fill them as the design does.
+
+**Recommended: (b) and (d).** Owner decisions 16 Dec 2026.
+- **Admin surface** (`data-surface="admin"`, tokens.css): a white bar and sidebar with a hairline; the active menu entry on a pale blue (`--ht-brand-tint`) in the brand blue; the signal re-points at the brand, so the main buttons, the focus ring and „▶ Pult“ are blue; page `#f6f8fb`, 8 px corners, flat cards. The counter (`S-08`) keeps its dark palette and yellow.
+- **Status pills** (`C-35 StatusPill`, and the same washes on the Náradie list and the Kusy tab): a pale fill with its own ink, the words carrying the fact. On the admin's lists — Prehľad's Treba vyriešiť, Dnešný plán, the Rezervácie tables and tab counts — Overdue is filled red and NoShow filled orange (tab counts solid). This is the exception to D-47 the owner chose: there, no stored state stands beside the derived one. Everywhere else D-47 stands (StateChip for stored states, DerivedBadge for derived ones).
+- **Náradie list**: as the design — a table of photo, name, price and unit pills (● na prenájom, ◐ vonku, čaká na štítok, mimo prevádzky, ⚠ Bez kusov – na webe nedostupné, Skryté na webe), filter pills with counts, search with its icon, the orange banner. The price table and the PowerSource/UseArea lists open from „Ceny všetkých“ and „Filtre katalógu“ in the header instead of tabs.
+- **Hromadne pridať kusy** (`C-34`) returns beside „+ Pridať náradie“: several tools with their counts, or CSV rows, in one request; the list then filters to the units waiting for a label. This replaces D-88's "dropped with S-20" line.
+- **One tool**: tabs Základné (name, description, classification, content), Cena a záloha, Fotky and Kusy (n). They show one S-19 editor a part at a time, so one save keeps every tab's edits; a failed check opens the tab with the field. Kusy shows each unit with a QR mark, its code and a pill.
 
 ## Appendix — Open Questions
 
