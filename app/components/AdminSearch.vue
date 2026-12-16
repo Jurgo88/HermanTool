@@ -89,7 +89,7 @@ const options = computed<Option[]>(() => {
       group: 'assetTypes' as const,
       title: t.name,
       meta: '',
-      to: `/admin/catalog?edit=${t.assetTypeId}`,
+      to: `/admin/naradie/${t.assetTypeId}`,
     })),
   ]
 })

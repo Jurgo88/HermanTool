@@ -93,6 +93,10 @@ NORMATIVE. Read it before implementing anything non-trivial.
   "Momentálne nedostupné" with the shop's contact, listed last on S-01,
   never a month of "obsadené" (D-87); `poolEmpty` is derived, whether-not-
   how-many (D-38)
+- Part 4 §16.24 — Náradie (D-88): `/admin/naradie` is the AssetType and its
+  units in one section (S-19 + S-20 merged; old URLs redirect); adding a tool
+  asks for its unit count; W9 unchanged (registration never makes a unit
+  rentable)
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)

@@ -35,7 +35,7 @@ const groups = [
   {
     id: 'offer',
     heading: sk.operatorBar.sidebar.groups.offer,
-    links: ['/admin/catalog', '/admin/asset-registry'].map(byPath),
+    links: ['/admin/naradie'].map(byPath),
   },
   {
     id: 'overview',

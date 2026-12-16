@@ -16,8 +16,8 @@ export const ADMIN_PRIMARY_LINKS: AdminLink[] = [
   { to: '/admin', label: sk.operatorBar.todayLink, exact: true },
   { to: '/admin/reservations', label: sk.operatorBar.reservationsLink },
   { to: '/admin/delivery', label: sk.operatorBar.deliveryLink },
-  { to: '/admin/catalog', label: sk.operatorBar.catalogLink },
-  { to: '/admin/asset-registry', label: sk.operatorBar.assetRegistryLink },
+  // D-88 (#353): the AssetTypes and their units, one section.
+  { to: '/admin/naradie', label: sk.operatorBar.naradieLink },
   { to: '/admin/statistics', label: sk.operatorBar.statisticsLink },
 ]
 
