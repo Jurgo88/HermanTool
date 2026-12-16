@@ -128,6 +128,33 @@ export class AccessoryWithoutPrincipalError extends AvailabilityReservationError
 
 // A Reservation was not in the state a transition requires — e.g.
 // confirming or cancelling one that is already Cancelled or Expired.
+// D-92: how the Operator resolved a NoShow. 'later' — the Customer will
+// still come, the Reservation stands; 'cancelled' — cancelled and released.
+export type NoShowOutcome = 'later' | 'cancelled'
+
+export interface NoShowResolution {
+  reservationId: number
+  outcome: NoShowOutcome
+  note: string
+  operatorId: string
+  resolvedAt: string
+}
+
+// D-92: cancelling a NoShow is allowed only where nothing was paid — an
+// on-site group with no rental fee attested. Everything else waits on OQ #1.
+export class NoShowCancelNotAllowedError extends AvailabilityReservationError {
+  constructor(reservationId: number) {
+    super(`Reservation ${reservationId} was paid or paid online; it cannot be cancelled here (D-92, OQ #1).`)
+  }
+}
+
+// D-92: a NoShow is resolved once.
+export class NoShowAlreadyResolvedError extends AvailabilityReservationError {
+  constructor(reservationId: number) {
+    super(`The NoShow of Reservation ${reservationId} is already resolved.`)
+  }
+}
+
 export class ReservationNotActiveError extends AvailabilityReservationError {
   constructor(reservationId: number, state: ReservationState) {
     super(`Reservation ${reservationId} is ${state} and cannot be confirmed or cancelled.`)

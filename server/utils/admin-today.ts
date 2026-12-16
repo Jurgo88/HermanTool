@@ -36,6 +36,8 @@ export interface OverdueView extends PersonView {
 export interface NoShowView extends PersonView {
   reservationId: number
   period: RentalPeriod
+  // D-92: paid on site and nothing paid yet — "Zrušiť – neprišiel" is offered.
+  canCancel: boolean
 }
 
 export interface LegView {
@@ -105,6 +107,8 @@ export interface AdminTodayInput {
   hour: number
   assetTypes: { id: number; name: string; published: boolean }[]
   unitSummaries: AssetTypeUnitSummary[]
+  // D-92: NoShows that may be cancelled (on site, nothing paid).
+  cancellableNoShowIds?: ReadonlySet<number>
   alerts: JobAlerts
   overdue: OverdueEntry[]
   pickups: TodaysPickup[]
@@ -257,6 +261,7 @@ export function buildAdminToday(input: AdminTodayInput): AdminToday {
         reservationId: entry.reservation.id,
         period: entry.reservation.period,
         ...person(entry),
+        canCancel: input.cancellableNoShowIds?.has(entry.reservation.id) ?? false,
       })),
     deliveries: todaysLegs,
     tomorrowPickups: input.tomorrowPickups.map(dayEntry('delivery', tomorrow)),

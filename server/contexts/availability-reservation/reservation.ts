@@ -42,11 +42,15 @@ import {
   AssetTypeUnavailableError,
   EmptyReservationGroupError,
   InvalidTermsVersionError,
+  NoShowAlreadyResolvedError,
+  NoShowCancelNotAllowedError,
   ReservationGroupNotFoundError,
   ReservationGroupReacquireFailedError,
   ReservationNotActiveError,
   ReservationNotFoundError,
   TermsNotAcceptedError,
+  type NoShowOutcome,
+  type NoShowResolution,
   type PaymentMethod,
   type Reservation,
   type ReservationGroup,
@@ -445,6 +449,55 @@ export async function cancelReservation(
     await releasePeriodHolds(trx, { tenantId, reservation: transitioned })
 
     return transitioned
+  })
+}
+
+// D-92 (owner decision 16 Dec 2026): the Operator resolves a NoShow.
+// 'later' records the note and leaves the Reservation as it is; 'cancelled'
+// cancels it and releases its holds (D-33, D-08), in the same transaction as
+// the record — and only for an on-site group whose rental fee was not
+// attested (`paidOrOnline` false), where nothing was paid. The caller (the
+// route) establishes that the Reservation is a NoShow — Confirmed, started,
+// never handed out — from Handover & Possession, which this context may not
+// import (D-02).
+export async function resolveNoShow(
+  repo: AvailabilityReservationRepository,
+  params: {
+    tenantId: TenantId
+    reservationId: number
+    outcome: NoShowOutcome
+    note: string
+    operatorId: string
+    paidOrOnline: boolean
+  },
+): Promise<NoShowResolution> {
+  const { tenantId, reservationId, outcome, note, operatorId, paidOrOnline } = params
+
+  return repo.transaction(async (trx) => {
+    const reservation = await trx.getReservation(tenantId, reservationId)
+    if (!reservation) throw new ReservationNotFoundError(reservationId)
+    if (reservation.state !== 'confirmed') {
+      throw new ReservationNotActiveError(reservationId, reservation.state)
+    }
+    if (outcome === 'cancelled' && paidOrOnline) throw new NoShowCancelNotAllowedError(reservationId)
+
+    const resolution = await trx.insertNoShowResolution(tenantId, {
+      reservationId,
+      outcome,
+      note: note.trim(),
+      operatorId,
+    })
+    if (!resolution) throw new NoShowAlreadyResolvedError(reservationId)
+
+    if (outcome === 'cancelled') {
+      const transitioned = await trx.transitionReservationState(tenantId, reservationId, {
+        from: 'confirmed',
+        to: 'cancelled',
+      })
+      if (!transitioned) throw new ReservationNotActiveError(reservationId, reservation.state)
+      await releasePeriodHolds(trx, { tenantId, reservation: transitioned })
+    }
+    return resolution
   })
 }
 
