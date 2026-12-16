@@ -1169,6 +1169,8 @@ export const sk = {
     accessoryOfLabel: 'Ponúkať ako doplnok k',
     accessorySearchLabel: 'Hľadať náradie',
     accessorySelectedCount: 'Vybraných typov náradia: {count}',
+    // D-93: the pickers list chosen tools, others as you type.
+    pickerTypeHint: 'Zatiaľ nič nevybraté. Začnite písať názov náradia do vyhľadávania.',
     accessoryCandidatesEmpty:
       'Momentálne nie je dostupné žiadne náradie, ku ktorému by sa dal doplnok priradiť.',
     accessorySearchEmpty: 'Tomuto hľadaniu nezodpovedá žiadne náradie.',
@@ -1238,6 +1240,12 @@ export const sk = {
     bulkDone:
       'Zaregistrované: {count}. Vytlačte ich štítky na stránke náradia a potvrďte nalepenie.',
     columns: { tool: 'Náradie', price: 'Cena', units: 'Kusy' },
+    // D-93: units for a tool with none, right from its row.
+    quickAddAction: 'Pridať kusy',
+    quickAddFor: 'Pridať kusy: {name}',
+    quickAddTitle: 'Pridať kusy',
+    quickAddHint: 'Otvorí sa stránka náradia so štítkami na tlač. Kusy sú na prenájom, až keď potvrdíte nalepenie.',
+    quickAddSubmit: 'Pridať {count} ks a tlačiť štítky',
     show: {
       all: 'Všetko',
       rentable: 'Na prenájom',
@@ -1262,14 +1270,25 @@ export const sk = {
     backToList: '‹ Náradie',
     backToListArrow: '← Náradie',
     tabsLabel: 'Časti náradia',
-    // D-91: the design's four tabs.
-    tabs: {
-      basics: 'Základné',
-      price: 'Cena a záloha',
+    // D-93: what makes the tool rentable, and its page on the web.
+    tabs: { basics: 'Základné', web: 'Stránka na webe' },
+    cards: {
+      essentials: 'Názov a cena',
+      description: 'Opis a zatriedenie',
+      content: 'Obsah a parametre',
       photos: 'Fotky',
-      related: 'Súvisiace',
-      units: 'Kusy ({count})',
+      related: 'Súvisiace náradie',
     },
+    cardHints: {
+      description: 'Čo zákazník číta pod názvom a podľa čoho náradie nájde vo filtroch.',
+      content: 'Čo je v cene, upozornenie pre zákazníka a technické parametre.',
+      photos: 'Prvá fotka je hlavná – zobrazí sa v katalógu.',
+      related: 'Doplnky k tomuto náradiu a náradie, ktoré sa hodí k nemu.',
+    },
+    hourlyLabel: 'Cena za hodinu (EUR)',
+    hourlyPlaceholder: 'Len na dni',
+    hourlyHint: 'Prázdne = požičiava sa len na dni.',
+    hourlyInvalid: 'Zadajte kladnú sumu, napr. 6,00, alebo pole nechajte prázdne.',
     unsaved: 'Máte neuložené zmeny.',
     hideAction: 'Skryť z webu',
     webStates: {
@@ -1286,9 +1305,16 @@ export const sk = {
     empty:
       'Zatiaľ žiadne kusy. Kým nepridáte aspoň jeden a nepotvrdíte jeho štítok, zákazníci vidia náradie ako „Momentálne nedostupné“.',
     addHeading: 'Pridať kusy',
-    quantityLabel: 'Koľko kusov máte?',
+    quantityLabel: 'Pridať',
     addAction: 'Pridať {count} ks',
     stepsHeading: 'Ako sa kus dostane na web',
+    // D-93: the card's foot while labels wait.
+    waitingTitle: {
+      one: '{count} kus čaká na štítok.',
+      few: '{count} kusy čakajú na štítok.',
+      many: '{count} kusov čaká na štítok.',
+    },
+    waitingHint: 'Vytlačte štítky (A4, mierka 100 %), nalepte ich a potvrďte – až potom sú na prenájom.',
     steps: [
       'Pridajte kusy – každý dostane vlastný QR kód.',
       'Vytlačte štítky (A4, mierka 100 %) a nalepte ich na náradie.',
@@ -1936,6 +1962,7 @@ export const sk = {
     notePlaceholder: 'Napr. „Volal som, príde zajtra ráno.“',
     callAction: 'Zavolať {phone}',
     back: 'Späť',
+    closeLabel: 'Zavrieť',
     submitLater: 'Uložiť',
     submitCancel: 'Zrušiť rezerváciu',
   },

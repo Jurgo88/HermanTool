@@ -169,6 +169,40 @@ function unitChips(assetType: AssetTypeView): { key: string; text: string; tone:
   return chips
 }
 
+// D-93: „Pridať kusy“ in the row of a tool with no unit at all — a count,
+// then the tool's page opens with the new labels ready to print (W9 as
+// ever: the units wait for their labels).
+const hasNoUnits = (assetType: AssetTypeView) => {
+  const units = unitsOf(assetType)
+  return units.rentable + units.out + units.toLabel + units.offline === 0
+}
+const quickTarget = ref<AssetTypeView | null>(null)
+const quickCount = ref(1)
+const quickBusy = ref(false)
+watch(quickTarget, () => {
+  quickCount.value = 1
+})
+
+async function quickAdd() {
+  const target = quickTarget.value
+  if (!target) return
+  errorCode.value = null
+  quickBusy.value = true
+  try {
+    await $fetch('/api/asset-registry/bulk-register', {
+      method: 'POST',
+      body: { csv: `${target.id},${quickCount.value}` },
+    })
+    quickTarget.value = null
+    await navigateTo({ path: `/admin/naradie/${target.id}`, query: { tab: 'units', print: '1' } })
+  } catch (err: unknown) {
+    quickTarget.value = null
+    await handleFetchError(err)
+  } finally {
+    quickBusy.value = false
+  }
+}
+
 // D-87: published tools nobody can rent — the banner's count.
 const poolEmptyCount = computed(
   () => assetTypes.value.filter((a) => matchesShow(a, 'poolEmpty')).length,
@@ -562,11 +596,13 @@ if (route.query.edit !== undefined && Number.isInteger(Number(route.query.edit))
           <span class="admin-catalog__col-units" role="columnheader">{{
             sk.adminNaradie.columns.units
           }}</span>
+          <span class="admin-catalog__col-action" role="columnheader"></span>
         </div>
-        <NuxtLink
+        <!-- The row opens the tool (its name is a link stretched over the row);
+          a tool with no unit offers „Pridať kusy“ right here (D-93). -->
+        <div
           v-for="assetType in visible"
           :key="assetType.id"
-          :to="`/admin/naradie/${assetType.id}`"
           class="admin-catalog__trow"
           role="row"
         >
@@ -594,7 +630,9 @@ if (route.query.edit !== undefined && Number.isInteger(Number(route.query.edit))
                 />
               </svg>
             </span>
-            <span class="admin-catalog__tname">{{ assetType.name }}</span>
+            <NuxtLink :to="`/admin/naradie/${assetType.id}`" class="admin-catalog__tname">{{
+              assetType.name
+            }}</NuxtLink>
           </span>
           <span class="admin-catalog__col-price" role="cell">{{
             sk.adminCatalog.perDay.replace('{amount}', formatMoney(assetType.dayRate))
@@ -608,7 +646,17 @@ if (route.query.edit !== undefined && Number.isInteger(Number(route.query.edit))
               >{{ chip.text }}</span
             >
           </span>
-        </NuxtLink>
+          <span class="admin-catalog__col-action" role="cell">
+            <RowAction
+              v-if="hasNoUnits(assetType)"
+              tone="primary"
+              class="admin-catalog__quick"
+              :aria-label="sk.adminNaradie.quickAddFor.replace('{name}', assetType.name)"
+              @click="quickTarget = assetType"
+              >{{ sk.adminNaradie.quickAddAction }}</RowAction
+            >
+          </span>
+        </div>
       </div>
     </section>
 
@@ -775,6 +823,41 @@ if (route.query.edit !== undefined && Number.isInteger(Number(route.query.edit))
         />
       </div>
     </section>
+
+    <AppDialog
+      :open="quickTarget !== null"
+      :title-text="sk.adminNaradie.quickAddTitle"
+      class="admin-catalog__quick-dialog"
+      @close="quickTarget = null"
+    >
+      <form v-if="quickTarget" class="admin-catalog__quick-form" @submit.prevent="quickAdd">
+        <h2 class="admin-catalog__quick-title">{{ sk.adminNaradie.quickAddTitle }}</h2>
+        <p class="admin-catalog__quick-name">{{ quickTarget.name }}</p>
+        <label for="naradie-quick-count">{{ sk.adminNaradie.newUnitsLabel }}</label>
+        <QuantityStepper
+          id="naradie-quick-count"
+          v-model="quickCount"
+          :min="1"
+          :max="50"
+          :decrease-label="sk.adminAssetRegistry.quantityDecrease"
+          :increase-label="sk.adminAssetRegistry.quantityIncrease"
+        />
+        <p class="admin-catalog__quick-hint">{{ sk.adminNaradie.quickAddHint }}</p>
+        <div class="admin-catalog__quick-actions">
+          <AppButton
+            type="button"
+            variant="secondary"
+            :disabled="quickBusy"
+            @click="quickTarget = null"
+          >
+            {{ sk.noShowResolve.back }}
+          </AppButton>
+          <AppButton type="submit" :pending="quickBusy">
+            {{ sk.adminNaradie.quickAddSubmit.replace('{count}', String(quickCount)) }}
+          </AppButton>
+        </div>
+      </form>
+    </AppDialog>
 
     <!-- D-91: several tools' units at once, restored from S-20. -->
     <SidePanel
@@ -1239,9 +1322,75 @@ if (route.query.edit !== undefined && Number.isInteger(Number(route.query.edit))
   object-fit: cover;
 }
 
+.admin-catalog__trow {
+  position: relative;
+}
+
+/* The name's link covers the row; the row's own action sits above it. */
 .admin-catalog__tname {
   font-weight: 500;
   overflow-wrap: anywhere;
+  color: inherit;
+  text-decoration: none;
+}
+
+.admin-catalog__tname::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.admin-catalog__tname:focus-visible {
+  outline: none;
+}
+
+.admin-catalog__trow:has(.admin-catalog__tname:focus-visible) {
+  outline: var(--ht-focus-ring-width) solid var(--ht-signal-deep);
+  outline-offset: calc(-1 * var(--ht-focus-ring-width));
+}
+
+.admin-catalog__col-action {
+  flex: 0 0 9rem;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.admin-catalog__quick {
+  position: relative;
+  z-index: 1;
+}
+
+dialog.admin-catalog__quick-dialog {
+  width: min(24rem, calc(100vw - var(--ht-space-6)));
+  padding: var(--ht-space-5);
+}
+
+.admin-catalog__quick-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ht-space-3);
+}
+
+.admin-catalog__quick-title {
+  margin: 0;
+  font-size: var(--ht-text-4);
+}
+
+.admin-catalog__quick-name {
+  margin: 0;
+  font-weight: 600;
+}
+
+.admin-catalog__quick-hint {
+  margin: 0;
+  color: var(--ht-ink-muted);
+  font-size: var(--ht-text-2);
+}
+
+.admin-catalog__quick-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--ht-space-2);
 }
 
 /* Pills: a wash with its own ink, the words carry the fact (never colour alone). */

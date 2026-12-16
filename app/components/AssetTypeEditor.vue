@@ -8,6 +8,8 @@
 import { sk } from '~/i18n/sk'
 import type { CatalogImageView } from '~/components/CatalogImageGallery.vue'
 
+export type EditorPart = 'essentials' | 'description' | 'content' | 'photos' | 'related'
+
 export interface EditableAssetType {
   id: number
   name: string
@@ -38,7 +40,9 @@ const props = defineProps<{
   // D-91 (#353 follow-up): the Náradie detail shows the editor one part per
   // page tab — basics (name, description, classification, content), price
   // (day rate and deposit) or photos. Unset: the editor's own section tabs.
-  part?: 'basics' | 'price' | 'photos' | 'related'
+  part?: EditorPart
+  // D-93: several editors on one page (one per card) need their own form ids.
+  formId?: string
 }>()
 
 const emit = defineEmits<{
@@ -47,7 +51,7 @@ const emit = defineEmits<{
   // D-78: the images were changed and are already saved.
   'images-change': [images: CatalogImageView[]]
   // D-91: with `part`, a save that fails validation names the page tab to open.
-  'invalid-part': [part: 'basics' | 'price']
+  'invalid-part': [part: EditorPart]
 }>()
 
 const toEuros = (amount: number) => (amount / 100).toFixed(2)
@@ -100,18 +104,30 @@ const editorSections = computed(() => [
 const activeSection = ref<EditorSection>('basics')
 
 // D-91: with `part` set, which sections and fields show.
+// D-93: the Náradie detail shows the editor as cards, each a part with its
+// own save — essentials (name and prices), description (with classification),
+// content, photos, related. Without `part`, the editor's own section tabs.
 const showsSection = (section: EditorSection) => {
   if (!props.part) return activeSection.value === section
-  if (props.part === 'photos') return section === 'image'
-  if (props.part === 'related') return section === 'classification'
-  if (props.part === 'price') return section === 'basics'
-  return section !== 'image'
+  switch (props.part) {
+    case 'essentials':
+      return section === 'basics'
+    case 'description':
+      return section === 'basics' || section === 'classification'
+    case 'content':
+      return section === 'content'
+    case 'photos':
+      return section === 'image'
+    case 'related':
+      return section === 'classification'
+  }
 }
-const showsIdentityFields = computed(() => props.part !== 'price')
-// D-92: the Accessory and CompatibleAssetType pickers have a tab of their own.
+const showsName = computed(() => !props.part || props.part === 'essentials')
+const showsDescription = computed(() => !props.part || props.part === 'description')
+const showsPriceFields = computed(() => !props.part || props.part === 'essentials')
 const showsRelatedPickers = computed(() => !props.part || props.part === 'related')
-const showsClassificationFields = computed(() => props.part !== 'related')
-const showsPriceFields = computed(() => props.part !== 'basics')
+const showsClassificationFields = computed(() => !props.part || props.part === 'description')
+const formDomId = computed(() => props.formId ?? 'asset-type-editor-form')
 const principalSearch = ref('')
 
 const fold = (text: string) =>
@@ -120,10 +136,17 @@ const fold = (text: string) =>
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
 
+// D-93: with dozens of tools, the pickers show what is chosen, and other
+// tools only as the Operator types — never the whole catalog as checkboxes.
+const PICKER_MATCHES = 12
 const filteredPrincipalCandidates = computed(() => {
   const query = fold(principalSearch.value.trim())
-
-  return props.principalCandidates.filter((candidate) => fold(candidate.name).includes(query))
+  if (!query) {
+    return props.principalCandidates.filter((candidate) => form.principalIds.includes(candidate.id))
+  }
+  return props.principalCandidates
+    .filter((candidate) => fold(candidate.name).includes(query))
+    .slice(0, PICKER_MATCHES)
 })
 
 const compatibleSearch = ref('')
@@ -132,7 +155,14 @@ const compatibleCandidateList = computed(
 )
 const filteredCompatibleCandidates = computed(() => {
   const query = fold(compatibleSearch.value.trim())
-  return compatibleCandidateList.value.filter((candidate) => fold(candidate.name).includes(query))
+  if (!query) {
+    return compatibleCandidateList.value.filter((candidate) =>
+      form.compatibleIds.includes(candidate.id),
+    )
+  }
+  return compatibleCandidateList.value
+    .filter((candidate) => fold(candidate.name).includes(query))
+    .slice(0, PICKER_MATCHES)
 })
 
 function selectSection(section: EditorSection) {
@@ -210,13 +240,9 @@ function save() {
 
   if (invalidSection) {
     activeSection.value = invalidSection
-    if (props.part) {
-      const priceInvalid =
-        !!form.name && (!isValidPrice(form.dayRateEuros) || !isValidPrice(form.depositEuros))
-      emit('invalid-part', priceInvalid ? 'price' : 'basics')
-    }
+    if (props.part) emit('invalid-part', invalidSection === 'content' ? 'content' : 'essentials')
     nextTick(() => {
-      const formElement = document.getElementById('asset-type-editor-form')
+      const formElement = document.getElementById(formDomId.value)
       formElement
         ?.querySelector<HTMLInputElement | HTMLTextAreaElement>(':invalid')
         ?.reportValidity()
@@ -244,7 +270,7 @@ function save() {
 
 <template>
   <form
-    id="asset-type-editor-form"
+    :id="formDomId"
     class="asset-type-editor"
     :class="{ 'asset-type-editor--parts': part }"
     novalidate
@@ -283,7 +309,7 @@ function save() {
       :aria-labelledby="part ? undefined : 'asset-type-editor-tab-basics'"
       :tabindex="part ? undefined : 0"
     >
-      <div v-show="showsIdentityFields" class="asset-type-editor__panel-heading">
+      <div class="asset-type-editor__panel-heading">
         <span class="asset-type-editor__panel-mark" aria-hidden="true">01</span>
         <div>
           <h3>{{ sk.adminCatalog.sectionBasics }}</h3>
@@ -291,7 +317,7 @@ function save() {
         </div>
       </div>
       <fieldset class="asset-type-editor__fields">
-        <template v-if="showsIdentityFields">
+        <template v-if="showsName">
           <AppField :label="sk.adminCatalog.fieldName">
             <template #default="slotProps">
               <input
@@ -303,12 +329,12 @@ function save() {
               />
             </template>
           </AppField>
-          <AppField :label="sk.adminCatalog.fieldDescription">
-            <template #default="slotProps">
-              <textarea :id="slotProps.id" v-model="form.description" rows="3" />
-            </template>
-          </AppField>
         </template>
+        <AppField v-if="showsDescription" :label="sk.adminCatalog.fieldDescription">
+          <template #default="slotProps">
+            <textarea :id="slotProps.id" v-model="form.description" rows="4" />
+          </template>
+        </AppField>
         <div v-show="showsPriceFields" class="asset-type-editor__price-fields">
           <AppField :label="sk.adminCatalog.fieldDayRate">
             <template #default="slotProps">
@@ -417,7 +443,11 @@ function save() {
           class="asset-type-editor__accessory-empty"
           role="status"
         >
-          {{ sk.adminCatalog.accessorySearchEmpty }}
+          {{
+            principalSearch.trim()
+              ? sk.adminCatalog.accessorySearchEmpty
+              : sk.adminCatalog.pickerTypeHint
+          }}
         </p>
         <div
           v-else
@@ -498,7 +528,11 @@ function save() {
             class="asset-type-editor__accessory-empty"
             role="status"
           >
-            {{ sk.adminCatalog.compatibleSearchEmpty }}
+            {{
+              compatibleSearch.trim()
+                ? sk.adminCatalog.compatibleSearchEmpty
+                : sk.adminCatalog.pickerTypeHint
+            }}
           </p>
           <div
             v-else
@@ -695,9 +729,31 @@ function save() {
   gap: var(--ht-space-4);
 }
 
-/* D-92: in the Náradie tabs the section numbers say nothing. */
+/* D-93: as a card, the card names the part — the editor's own section
+ * headings and numbers give way; headings inside a section's cards stay. */
+.asset-type-editor--parts > section > .asset-type-editor__panel-heading {
+  display: none;
+}
+
+.asset-type-editor--parts > section {
+  gap: var(--ht-space-4);
+}
+
 .asset-type-editor--parts .asset-type-editor__panel-mark {
   display: none;
+}
+
+.asset-type-editor--parts .asset-type-editor__fields {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.asset-type-editor--parts .asset-type-editor__card {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .asset-type-editor__panel-heading {

@@ -113,6 +113,9 @@ NORMATIVE. Read it before implementing anything non-trivial.
   „Súvisiace“ tab; a NoShow is resolved in a dialog — „Príde neskôr“ or
   „Zrušiť – neprišiel“ (cancel + release, only unpaid on-site groups),
   `no_show_resolutions`; narrows OQ #1
+- Part 4 §16.29 — Náradie detail in two parts (D-93): Základné (name,
+  prices, units) and Stránka na webe; every card saves only its own fields;
+  „Pridať kusy“ from the list row; whole bordered tabs
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)

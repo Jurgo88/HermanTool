@@ -68,7 +68,29 @@ async function submit() {
     @close="emit('close')"
   >
     <form v-if="target" class="no-show-resolve__form" @submit.prevent="submit">
-      <h2 class="no-show-resolve__title">{{ sk.noShowResolve.title }}</h2>
+      <div class="no-show-resolve__head">
+        <h2 class="no-show-resolve__title">{{ sk.noShowResolve.title }}</h2>
+        <button
+          type="button"
+          class="no-show-resolve__close"
+          :aria-label="sk.noShowResolve.closeLabel"
+          :disabled="pending"
+          @click="emit('close')"
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
       <div class="no-show-resolve__who">
         <p class="no-show-resolve__tool">{{ target.assetTypeName }}</p>
         <p class="no-show-resolve__meta">
@@ -133,7 +155,7 @@ async function submit() {
       <AppAlert v-if="errorCode" :code="errorCode" />
 
       <div class="no-show-resolve__actions">
-        <AppButton type="button" variant="quiet" :disabled="pending" @click="emit('close')">
+        <AppButton type="button" variant="secondary" :disabled="pending" @click="emit('close')">
           {{ sk.noShowResolve.back }}
         </AppButton>
         <AppButton
@@ -161,6 +183,39 @@ dialog.no-show-resolve {
   display: flex;
   flex-direction: column;
   gap: var(--ht-space-4);
+}
+
+.no-show-resolve__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--ht-space-3);
+}
+
+/* The way out, where every dialog has it; Esc and Späť do the same. */
+.no-show-resolve__close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ht-hit-min);
+  height: var(--ht-hit-min);
+  margin: calc(-1 * var(--ht-space-2)) calc(-1 * var(--ht-space-2)) 0 0;
+  border: 0;
+  border-radius: var(--ht-radius-card);
+  background: transparent;
+  color: var(--ht-ink-muted);
+  cursor: pointer;
+}
+
+.no-show-resolve__close:hover {
+  background: var(--ht-surface-sunk);
+  color: var(--ht-ink);
+}
+
+.no-show-resolve__close:focus-visible {
+  outline: var(--ht-focus-ring-width) solid var(--ht-signal-deep);
+  outline-offset: var(--ht-focus-ring-offset);
 }
 
 .no-show-resolve__title {
