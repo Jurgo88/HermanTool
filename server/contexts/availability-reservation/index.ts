@@ -101,7 +101,14 @@ export {
   findNearestJointPeriods,
 } from './joint-availability'
 
-export type { PaymentMethod, Reservation, ReservationGroup, ReservationState } from './types'
+export type {
+  NoShowOutcome,
+  NoShowResolution,
+  PaymentMethod,
+  Reservation,
+  ReservationGroup,
+  ReservationState,
+} from './types'
 
 // Error classes are exported as values (not `export type`) so callers
 // can use `instanceof` — they are thrown, not just typed, by
@@ -112,6 +119,8 @@ export {
   AssetTypeUnavailableError,
   EmptyReservationGroupError,
   InvalidTermsVersionError,
+  NoShowAlreadyResolvedError,
+  NoShowCancelNotAllowedError,
   ReservationGroupNotFoundError,
   ReservationGroupReacquireFailedError,
   ReservationNotActiveError,
@@ -135,5 +144,6 @@ export {
   getBookableIntraDayTimes,
   recordTermsAcceptance,
   releaseRemainingHolds,
+  resolveNoShow,
   sweepExpiredReservations,
 } from './reservation'

@@ -108,6 +108,11 @@ NORMATIVE. Read it before implementing anything non-trivial.
   with the brand blue (`data-surface="admin"`), filled status pills
   (`StatusPill`; Overdue/NoShow filled on admin lists — exception to D-47),
   „Hromadne pridať kusy“ restored, one tool in four tabs
+- Part 4 §16.28 — the admin reviewed on screen (D-92): one top bar (sidebar
+  retired), no bare counts in the menu, `RowAction` for row actions, a
+  „Súvisiace“ tab; a NoShow is resolved in a dialog — „Príde neskôr“ or
+  „Zrušiť – neprišiel“ (cancel + release, only unpaid on-site groups),
+  `no_show_resolutions`; narrows OQ #1
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)
@@ -258,7 +263,8 @@ the Customer record on 2026-12-03 (#75) and for its dependents on
   cookie banner is superseded by a cookie inventory; no banner was built.
 
 ## Launch-blocking open questions (do NOT invent defaults)
-- Cancellation/refund policy (OQ #1) — leave cancel path unimplemented
+- Cancellation/refund policy (OQ #1) — leave cancel path unimplemented,
+  except D-92's: an unpaid on-site NoShow cancelled by the Operator
 - ~~IdentityEvidence retention window value + legal basis (OQ #2)~~ — 
   resolved by D-61: 365 days, legitimate interest
 - ~~Backup retention horizon value (OQ #3)~~ — resolved by D-70: 90 days;

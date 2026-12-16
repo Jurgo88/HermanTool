@@ -14,6 +14,7 @@ import type {
   NewReservation,
 } from '../../../../server/contexts/availability-reservation/repository'
 import type {
+  NoShowResolution,
   Reservation,
   ReservationGroup,
   ReservationState,
@@ -27,6 +28,7 @@ interface State {
   holds: Map<string, number>
   capacities: Map<number, number>
   accessoryPrincipals: Map<number, number[]>
+  noShowResolutions: (NoShowResolution & { tenantId: TenantId })[]
   nextGroupId: number
   nextReservationId: number
 }
@@ -43,6 +45,7 @@ function cloneState(state: State): State {
     holds: new Map(state.holds),
     capacities: new Map(state.capacities),
     accessoryPrincipals: new Map(state.accessoryPrincipals),
+    noShowResolutions: state.noShowResolutions.map((r) => ({ ...r })),
     nextGroupId: state.nextGroupId,
     nextReservationId: state.nextReservationId,
   }
@@ -68,6 +71,7 @@ export function createFakeAvailabilityReservationRepository(): FakeAvailabilityR
     holds: new Map(),
     capacities: new Map(),
     accessoryPrincipals: new Map(),
+    noShowResolutions: [],
     nextGroupId: 1,
     nextReservationId: 1,
   }
@@ -297,6 +301,26 @@ export function createFakeAvailabilityReservationRepository(): FakeAvailabilityR
         return target.reservations
           .filter((r) => r.tenantId === tenantId && r.period.endDay < day && r.state === 'confirmed')
           .map((r) => ({ ...r }))
+      },
+
+      async insertNoShowResolution(tenantId, resolution) {
+        if (
+          target.noShowResolutions.some(
+            (r) => r.tenantId === tenantId && r.reservationId === resolution.reservationId,
+          )
+        ) {
+          return null
+        }
+        const recorded = { ...resolution, tenantId, resolvedAt: new Date().toISOString() }
+        target.noShowResolutions.push(recorded)
+        const { tenantId: _tenant, ...rest } = recorded
+        return rest
+      },
+
+      async listResolvedNoShowReservationIds(tenantId) {
+        return new Set(
+          target.noShowResolutions.filter((r) => r.tenantId === tenantId).map((r) => r.reservationId),
+        )
       },
 
       async listReservationsStartedOnOrBefore(tenantId, day) {

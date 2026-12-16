@@ -250,48 +250,42 @@ onMounted(() => {
                   {{ stateLabel(stateOf(unit)) }}
                 </span>
               </span>
+              <!-- D-92: the row's own actions, light; confirming the label leads. -->
               <span class="asset-type-units__actions">
-                <AppButton
+                <RowAction
                   v-if="stateOf(unit) === 'toLabel'"
-                  variant="quiet"
+                  tone="primary"
+                  icon="check"
                   :aria-label="sk.adminAssetRegistry.stuckOneLabel.replace('{tag}', unit.tagCode)"
                   :disabled="busy !== null"
-                  :pending="busy === `stuck-${unit.assetId}`"
                   @click="makeRentable([unit], `stuck-${unit.assetId}`)"
+                  >{{ sk.adminAssetTypeUnits.stuckOneAction }}</RowAction
                 >
-                  {{ sk.adminAssetRegistry.stuckOneAction }}
-                </AppButton>
-                <AppButton
+                <RowAction
                   v-if="stateOf(unit) === 'unavailable'"
-                  variant="quiet"
+                  tone="primary"
                   :aria-label="
                     sk.adminAssetRegistry.makeRentableAgainLabel.replace('{tag}', unit.tagCode)
                   "
                   :disabled="busy !== null"
-                  :pending="busy === `again-${unit.assetId}`"
                   @click="makeRentable([unit], `again-${unit.assetId}`)"
+                  >{{ sk.adminAssetRegistry.makeRentableAgainAction }}</RowAction
                 >
-                  {{ sk.adminAssetRegistry.makeRentableAgainAction }}
-                </AppButton>
-                <AppButton
-                  variant="quiet"
+                <RowAction
+                  icon="print"
                   :aria-label="sk.adminAssetTypeUnits.reprintLabel.replace('{tag}', unit.tagCode)"
                   :disabled="busy !== null"
-                  :pending="busy === `print-${unit.assetId}`"
                   @click="printUnits([unit], `print-${unit.assetId}`)"
+                  >{{ sk.adminAssetTypeUnits.reprintAction }}</RowAction
                 >
-                  {{ sk.adminAssetTypeUnits.reprintAction }}
-                </AppButton>
-                <AppButton
+                <RowAction
                   v-if="stateOf(unit) === 'toLabel'"
-                  variant="quiet"
-                  class="asset-type-units__danger"
+                  tone="danger"
                   :aria-label="sk.adminAssetRegistry.cancelOneLabel.replace('{tag}', unit.tagCode)"
                   :disabled="busy !== null"
                   @click="cancelTarget = unit"
+                  >{{ sk.adminAssetRegistry.cancelOneAction }}</RowAction
                 >
-                  {{ sk.adminAssetRegistry.cancelOneAction }}
-                </AppButton>
               </span>
             </li>
           </ul>

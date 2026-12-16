@@ -7,7 +7,14 @@ import type { MonetaryAmount, TenantId } from '../_shared'
 import { createPostgresAssetRegistryRepository } from '../asset-registry'
 import { createPostgresCatalogRepository } from '../catalog'
 import { formatRentalDay, type HoldsRelease, type RentalPeriod } from './rental-period'
-import type { PaymentMethod, Reservation, ReservationGroup, ReservationState } from './types'
+import type {
+  NoShowOutcome,
+  NoShowResolution,
+  PaymentMethod,
+  Reservation,
+  ReservationGroup,
+  ReservationState,
+} from './types'
 
 // Bound to the SAME transaction as every other call made through the
 // `repo` handed to the same `transaction()` callback — never a second
@@ -184,6 +191,16 @@ export interface AvailabilityReservationRepository {
   // one for as long as no HandoverOut exists, however many days have
   // passed since (D-17: no automatic timeout, no escalation).
   listReservationsStartedOnOrBefore(tenantId: TenantId, day: string): Promise<Reservation[]>
+
+  // D-92: the NoShow resolution, once per Reservation — null when one is
+  // already recorded (the unique constraint decides, not a prior read).
+  insertNoShowResolution(
+    tenantId: TenantId,
+    resolution: Omit<NoShowResolution, 'resolvedAt'>,
+  ): Promise<NoShowResolution | null>
+
+  // D-92: Reservations whose NoShow is resolved — they leave the NoShow lists.
+  listResolvedNoShowReservationIds(tenantId: TenantId): Promise<Set<number>>
 
   // D-57: for each given AssetType that is an Accessory, its principals —
   // read through Catalog's published interface (A&R is downstream of
@@ -529,6 +546,34 @@ export function createPostgresAvailabilityReservationRepository(
         order by id
       `
       return rows.map(mapReservation)
+    },
+
+    async insertNoShowResolution(tenantId, { reservationId, outcome, note, operatorId }) {
+      const rows = await sql<
+        { reservation_id: number; outcome: NoShowOutcome; note: string; operator_id: string; resolved_at: Date }[]
+      >`
+        insert into no_show_resolutions (tenant_id, reservation_id, outcome, note, operator_id)
+        values (${tenantId}, ${reservationId}, ${outcome}, ${note}, ${operatorId})
+        on conflict (tenant_id, reservation_id) do nothing
+        returning reservation_id, outcome, note, operator_id, resolved_at
+      `
+      const row = rows[0]
+      return row
+        ? {
+            reservationId: Number(row.reservation_id),
+            outcome: row.outcome,
+            note: row.note,
+            operatorId: row.operator_id,
+            resolvedAt: new Date(row.resolved_at).toISOString(),
+          }
+        : null
+    },
+
+    async listResolvedNoShowReservationIds(tenantId) {
+      const rows = await sql<{ reservation_id: number }[]>`
+        select reservation_id from no_show_resolutions where tenant_id = ${tenantId}
+      `
+      return new Set(rows.map((row) => Number(row.reservation_id)))
     },
 
     async listReservationsStartedOnOrBefore(tenantId, day) {

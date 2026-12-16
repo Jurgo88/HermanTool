@@ -42,15 +42,9 @@ const menuPathActive = computed(() =>
   menuPaths.some((path) => route.path === path || route.path.startsWith(`${path}/`)),
 )
 
-const {
-  load: loadAdminAttention,
-  counterToday,
-  counterOverdue,
-  systemProblem,
-  linkCount,
-  linkLabel,
-  counterLinkLabel,
-} = useAdminAttention()
+// D-92: only a failing job is flagged here (on the Operator's menu, worded);
+// the day's work is counted, in words, on S-32.
+const { load: loadAdminAttention, systemProblem } = useAdminAttention()
 
 function loadAttention(force = false) {
   if (onCounter.value) return
@@ -233,12 +227,8 @@ await load()
           class="operator-bar__link"
           :active-class="'exact' in link ? '' : 'operator-bar__link--active'"
           exact-active-class="operator-bar__link--active"
-          :aria-label="linkLabel(link)"
         >
           {{ link.label }}
-          <span v-if="linkCount(link.to) > 0" class="operator-bar__count" aria-hidden="true">{{
-            badgeText(linkCount(link.to))
-          }}</span>
         </NuxtLink>
       </nav>
 
@@ -257,21 +247,10 @@ await load()
 
       <div v-else ref="menuRoot" class="operator-bar__identity" @focusout="onMenuFocusOut">
         <AdminSearchTrigger />
-        <NuxtLink to="/admin/counter" class="operator-bar__switch" :aria-label="counterLinkLabel">
+        <!-- D-92: no bare counts here — what waits is worded on S-32. -->
+        <NuxtLink to="/admin/counter" class="operator-bar__switch">
           <span aria-hidden="true">{{ sk.operatorBar.counterGlyph }}</span>
           {{ sk.operatorBar.counterLink }}
-          <span
-            v-if="counterToday > 0"
-            class="operator-bar__count operator-bar__count--on-signal"
-            aria-hidden="true"
-            >{{ badgeText(counterToday) }}</span
-          >
-          <span
-            v-if="counterOverdue > 0"
-            class="operator-bar__count operator-bar__count--on-signal operator-bar__count--overdue"
-            aria-hidden="true"
-            >{{ badgeText(counterOverdue) }}</span
-          >
         </NuxtLink>
 
         <button
@@ -441,15 +420,9 @@ await load()
   }
 }
 
-/* From 1280 px the admin chrome is the sidebar (C-31, #317). */
-@media (min-width: 1280px) {
-  .operator-bar:not(.operator-bar--counter) {
-    display: none;
-  }
-}
 
 .operator-bar__top {
-  max-width: 1200px;
+  max-width: var(--ht-admin-page-width, 1200px);
   margin: 0 auto;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -570,8 +543,9 @@ await load()
 .operator-bar__switch {
   display: inline-flex;
   align-items: center;
+  gap: var(--ht-space-2);
   min-height: var(--ht-hit-min);
-  padding: 0 var(--ht-space-3);
+  padding: 0 var(--ht-space-4);
   border-radius: var(--ht-radius-card);
   background: var(--ht-signal);
   color: var(--ht-on-signal);

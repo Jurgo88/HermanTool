@@ -54,6 +54,29 @@ export async function listActiveOnSiteContacts(
   return rows
 }
 
+// D-92: of these Reservations, the ones whose NoShow may be cancelled —
+// paid on site and with no rental fee attested, so nothing was paid and no
+// refund can arise (OQ #1 stays open for the rest). FR-33: this Tenant only.
+export async function listUnpaidOnSiteReservationIds(
+  sql: postgres.Sql,
+  tenantId: TenantId,
+  reservationIds: number[],
+): Promise<Set<number>> {
+  if (reservationIds.length === 0) return new Set()
+  const rows = await sql<{ id: number }[]>`
+    select r.id from reservations r
+    join reservation_groups g on g.tenant_id = r.tenant_id and g.id = r.reservation_group_id
+    where r.tenant_id = ${tenantId}
+      and r.id = any(${reservationIds}::int[])
+      and g.payment_method = 'on_site'
+      and not exists (
+        select 1 from on_site_payments p
+        where p.tenant_id = g.tenant_id and p.reservation_group_id = g.id
+      )
+  `
+  return new Set(rows.map((row) => Number(row.id)))
+}
+
 // Issues the group's one confirmation token and returns it exactly once;
 // only its hash is stored. A second request for the same group is refused
 // by the table's unique index — the e-mail is not re-sent (FR-32's

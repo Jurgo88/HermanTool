@@ -146,7 +146,8 @@ await load()
 
 <style scoped>
 .admin-status {
-  max-width: 900px;
+  box-sizing: border-box;
+  max-width: var(--ht-admin-page-width);
   margin: 0 auto;
   padding: var(--ht-space-5) var(--ht-space-4);
   display: flex;

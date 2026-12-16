@@ -376,6 +376,11 @@ export const sk = {
   // that is fine, that is what the fallback is for.
   errors: {
     operator: {
+      // D-92: resolving a NoShow.
+      NoShowCancelNotAllowedError:
+        'Túto rezerváciu nemožno zrušiť – bola zaplatená. Poznačte ju ako „Príde neskôr“.',
+      NoShowAlreadyResolvedError: 'Túto neprevzatú rezerváciu už niekto vyriešil. Obnovte stránku.',
+      NotANoShowError: 'Rezervácia už nie je neprevzatá – náradie bolo vydané alebo ešte nezačala.',
       // D-27, D-40: storage at the counter (identity document, condition photos).
       StorageNotConfiguredError:
         'Úložisko fotografií nie je nastavené, fotku sa nedá nahrať. Dajte vedieť správcovi systému.',
@@ -1123,8 +1128,8 @@ export const sk = {
       image: 'Fotky',
     },
     editorSectionHints: {
-      basics: 'Názov, opis, denná cena a záloha.',
-      classification: 'Pohon, použitie a súvisiace náradie.',
+      basics: 'Názov a opis náradia.',
+      classification: 'Pohon a oblasti použitia.',
       content: 'Informácie a parametre zobrazené zákazníkovi.',
       image:
         'Nahrajte fotky náradia. Prvá fotka sa zobrazí v katalógu, ostatné na stránke náradia.',
@@ -1262,9 +1267,11 @@ export const sk = {
       basics: 'Základné',
       price: 'Cena a záloha',
       photos: 'Fotky',
+      related: 'Súvisiace',
       units: 'Kusy ({count})',
     },
     unsaved: 'Máte neuložené zmeny.',
+    hideAction: 'Skryť z webu',
     webStates: {
       available: '● Na webe dostupné',
       poolEmpty: '⚠ Na webe „Momentálne nedostupné“ – žiadny kus na prenájom',
@@ -1289,7 +1296,8 @@ export const sk = {
     ],
     printAction: 'Tlačiť štítky ({count})',
     stuckAction: 'Potvrdiť nalepené ({count})',
-    reprintAction: 'Štítok',
+    reprintAction: 'Tlačiť štítok',
+    stuckOneAction: 'Potvrdiť nalepenie',
     reprintLabel: 'Vytlačiť znova štítok {tag}',
   },
   adminAssetRegistry: {
@@ -1679,6 +1687,9 @@ export const sk = {
     searchLabel: 'Zákazník (meno alebo telefón)',
     applyAction: 'Zobraziť',
     rangeSummary: '{from} – {to}',
+    // D-92: the filter's search hint and the count under it.
+    searchPlaceholder: 'Meno alebo telefón',
+    rowCount: { one: '{count} rezervácia', few: '{count} rezervácie', many: '{count} rezervácií' },
     loadError: 'Rezervácie sa nepodarilo načítať. Skúste to znova.',
     retryAction: 'Skúsiť znova',
     empty: 'Pre zvolený filter nie sú žiadne rezervácie.',
@@ -1911,6 +1922,23 @@ export const sk = {
     questionsLoadError: 'Otázky sa nepodarilo načítať.',
   },
   // S-31 Dnes (D-79, #316): the admin's home — the Tenant's day, read-only.
+  // C-36 (D-92): resolving a NoShow.
+  noShowResolve: {
+    title: 'Neprevzatá rezervácia',
+    question: 'Čo sa stalo?',
+    later: 'Príde neskôr',
+    laterHint: 'Rezervácia ostáva a náradie zostáva pre zákazníka. Zmizne zo zoznamu neprevzatých.',
+    cancel: 'Zrušiť – neprišiel',
+    cancelHint: 'Rezervácia sa zruší a náradie sa uvoľní pre iných. Nedá sa vrátiť späť.',
+    paidHint:
+      'Zrušiť sa dá len rezervácia s platbou na mieste, ktorá ešte nie je zaplatená. Táto bola zaplatená, preto ju môžete len poznačiť.',
+    noteLabel: 'Poznámka',
+    notePlaceholder: 'Napr. „Volal som, príde zajtra ráno.“',
+    callAction: 'Zavolať {phone}',
+    back: 'Späť',
+    submitLater: 'Uložiť',
+    submitCancel: 'Zrušiť rezerváciu',
+  },
   // S-32 Prehľad (D-89, #355): the admin's home.
   adminOverview: {
     title: 'Prehľad',
@@ -1920,6 +1948,15 @@ export const sk = {
     tileAction: 'Otvoriť →',
     tileNext: 'Najbližší o {time} →',
     todoHeading: 'Treba vyriešiť',
+    // D-92: the count said in words, and each row's kind on its pill.
+    todoCount: { one: '{count} vec', few: '{count} veci', many: '{count} vecí' },
+    systemPill: 'Systém',
+    toolsPill: 'Náradie',
+    noShowPill: 'Neprevzaté',
+    callAction: 'Zavolať',
+    openUnitAction: 'Detail kusu',
+    openStatusAction: 'Stav systému',
+    resolveAction: 'Vyriešiť',
     allWell: 'Všetko v poriadku ✓',
     openAction: 'Otvoriť',
     poolEmptyTitle: '{count} náradí nemá žiadny kus na prenájom',

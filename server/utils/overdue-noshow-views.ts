@@ -208,8 +208,14 @@ export async function listNoShows(
 ): Promise<NoShowEntry[]> {
   const { tenantId, today, now = new Date() } = params
   // D-67 (#289): an hourly Reservation is not a NoShow before its start time.
-  const candidates = (await deps.availabilityRepo.listReservationsStartedOnOrBefore(tenantId, today)).filter(
-    (reservation) => !hasNotStartedYet(reservation, now),
+  // D-92: a NoShow the Operator resolved leaves the lists (the counter's and
+  // the admin's alike — one view, no second logic).
+  const [started, resolved] = await Promise.all([
+    deps.availabilityRepo.listReservationsStartedOnOrBefore(tenantId, today),
+    deps.availabilityRepo.listResolvedNoShowReservationIds(tenantId),
+  ])
+  const candidates = started.filter(
+    (reservation) => !hasNotStartedYet(reservation, now) && !resolved.has(reservation.id),
   )
 
   const entries: NoShowEntry[] = []

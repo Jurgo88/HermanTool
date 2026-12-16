@@ -90,7 +90,7 @@ const webState = computed<'hidden' | 'poolEmpty' | 'available'>(() => {
 
 // --- Tabs, kept in the address ---
 
-const TABS = ['basics', 'price', 'photos', 'units'] as const
+const TABS = ['basics', 'price', 'photos', 'related', 'units'] as const
 type Tab = (typeof TABS)[number]
 const tab = computed<Tab>(() =>
   TABS.includes(route.query.tab as Tab) ? (route.query.tab as Tab) : 'basics',
@@ -227,6 +227,19 @@ async function onUnitsChange(count: number) {
               width="144"
               height="144"
             />
+            <svg
+              v-else
+              class="naradie-detail__placeholder"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              aria-hidden="true"
+            >
+              <path
+                d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"
+              />
+            </svg>
           </span>
           <div class="naradie-detail__title-block">
             <h1 class="naradie-detail__title">{{ assetType.name }}</h1>
@@ -272,7 +285,7 @@ async function onUnitsChange(count: number) {
               :disabled="publishing"
               @click="showUnpublishConfirm = true"
             >
-              {{ sk.adminCatalog.unpublishAction }}
+              {{ sk.adminNaradie.hideAction }}
             </AppButton>
           </div>
         </header>
@@ -369,7 +382,7 @@ async function onUnitsChange(count: number) {
 <style scoped>
 .naradie-detail {
   box-sizing: border-box;
-  max-width: 1280px;
+  max-width: var(--ht-admin-page-width);
   margin: 0 auto;
   padding: var(--ht-space-5) var(--ht-space-4) var(--ht-space-7);
   display: flex;
@@ -404,6 +417,18 @@ async function onUnitsChange(count: number) {
   border-radius: var(--ht-radius-card);
   background: var(--ht-surface-sunk);
   overflow: hidden;
+}
+
+.naradie-detail__thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ht-line-strong);
+}
+
+.naradie-detail__placeholder {
+  width: 32px;
+  height: 32px;
 }
 
 .naradie-detail__thumb img {
@@ -479,12 +504,15 @@ async function onUnitsChange(count: number) {
 
 .naradie-detail__tabs {
   display: flex;
-  flex-wrap: wrap;
+  overflow-x: auto;
+  scrollbar-width: none;
   gap: var(--ht-space-1);
   border-bottom: var(--ht-line-width) solid var(--ht-line);
 }
 
 .naradie-detail__tab {
+  flex: none;
+  white-space: nowrap;
   min-height: 44px;
   padding: 0 var(--ht-space-4);
   border: 0;

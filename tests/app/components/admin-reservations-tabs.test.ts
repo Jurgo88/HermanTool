@@ -66,7 +66,9 @@ describe('Rezervácie tabs (D-90)', () => {
     })
 
     const cells = page.findAll('tbody td').map((td) => td.text())
-    expect(cells.slice(1, 4)).toEqual(['Peter', 'Vibračná doska', '1 deň po termíne'])
+    expect(cells[1]).toContain('Peter')
+    expect(cells[1]).toContain('+421911000000')
+    expect(cells.slice(2, 4)).toEqual(['Vibračná doska', '1 deň po termíne'])
     expect(page.find('tbody .status-pill--danger').exists()).toBe(true)
     const hrefs = page.findAll('tbody a').map((a) => a.attributes('href'))
     expect(hrefs).toEqual(['tel:+421911000000', '/admin/counter/assets/90'])
@@ -78,6 +80,6 @@ describe('Rezervácie tabs (D-90)', () => {
     })
 
     expect(page.find('[aria-selected="true"]').text()).toContain('Všetky')
-    expect(page.text()).toContain(sk.adminReservations.filtersHeading)
+    expect(page.find(`form[aria-label="${sk.adminReservations.filtersHeading}"]`).exists()).toBe(true)
   })
 })

@@ -14,6 +14,7 @@ import { listScheduledLegs } from '../../utils/delivery-schedule'
 import { createHandoverPossessionDeps } from '../../utils/handover-possession-deps'
 import { getJobRunStatuses } from '../../utils/job-run-ledger'
 import { listTodaysPickups, listTodaysReturns } from '../../utils/operator-counter-views'
+import { listUnpaidOnSiteReservationIds } from '../../utils/on-site-payment'
 import { listNoShows, listOverdue } from '../../utils/overdue-noshow-views'
 import { requireOperator } from '../../utils/operator-session'
 
@@ -71,7 +72,14 @@ export default defineEventHandler(async (event): Promise<AdminToday> => {
       pendingActivation.filter((entry) => entry.neverActivated).map((entry) => entry.asset.id),
     )
 
+    const cancellableNoShowIds = await listUnpaidOnSiteReservationIds(
+      availability.sql,
+      tenantId,
+      noShows.map((entry) => entry.reservation.id),
+    )
+
     return buildAdminToday({
+      cancellableNoShowIds,
       today,
       tomorrow,
       hour: Math.floor(tenantMinuteOfDay(now) / 60),

@@ -52,6 +52,7 @@ interface OverdueView extends PersonView {
 interface NoShowView extends PersonView {
   reservationId: number
   period: PeriodView
+  canCancel: boolean
 }
 
 interface LegView {
@@ -166,6 +167,14 @@ const poolEmptyText = computed(() => {
   )
 })
 
+// D-92: the NoShow being resolved in C-36; the row leaves once the server
+// confirmed (the list is read again, never trimmed on a guess).
+const resolving = ref<NoShowView | null>(null)
+async function onResolved() {
+  resolving.value = null
+  await load()
+}
+
 function overdueMeta(entry: OverdueView): string {
   const late =
     entry.lateMinutes !== null
@@ -174,7 +183,8 @@ function overdueMeta(entry: OverdueView): string {
   const shortfall = entry.shortfallDay
     ? ` · ${sk.adminToday.shortfallFrom.replace('{day}', formatDay(entry.shortfallDay))}`
     : ''
-  return `${entry.customerName} · ${late}${shortfall}`
+  const phone = entry.customerPhone ? ` · ${entry.customerPhone}` : ''
+  return `${entry.customerName}${phone} · ${late}${shortfall}`
 }
 
 function legTime(leg: LegView): string {
@@ -278,23 +288,29 @@ const tiles = computed(() =>
             <path d="M12 10v4M12 17v.5" />
           </svg>
           {{ sk.adminOverview.todoHeading }}
-          <StatusPill v-if="todoCount > 0" tone="warn" class="overview__badge">{{
-            todoCount
-          }}</StatusPill>
+          <span v-if="todoCount > 0" class="overview__todo-count">{{
+            formatCount(todoCount, sk.adminOverview.todoCount)
+          }}</span>
         </h2>
         <p v-if="todoCount === 0" class="overview__all-well">{{ sk.adminOverview.allWell }}</p>
         <ul v-else class="overview__todo">
           <li v-for="line in alertLines" :key="line" class="overview__todo-row">
             <div class="overview__todo-text">
-              <p class="overview__todo-title">{{ line }}</p>
+              <p class="overview__todo-title">
+                <StatusPill tone="danger">{{ sk.adminOverview.systemPill }}</StatusPill>
+                {{ line }}
+              </p>
             </div>
-            <NuxtLink to="/admin/status" class="overview__action">{{
-              sk.adminOverview.openAction
-            }}</NuxtLink>
+            <span class="overview__todo-actions">
+              <RowAction to="/admin/status" icon="arrow">{{
+                sk.adminOverview.openStatusAction
+              }}</RowAction>
+            </span>
           </li>
           <li v-if="day.catalog.poolEmptyCount > 0" class="overview__todo-row">
             <div class="overview__todo-text">
               <p class="overview__todo-title">
+                <StatusPill tone="warn">{{ sk.adminOverview.toolsPill }}</StatusPill>
                 {{
                   sk.adminOverview.poolEmptyTitle.replace(
                     '{count}',
@@ -304,22 +320,25 @@ const tiles = computed(() =>
               </p>
               <p class="overview__todo-meta">{{ poolEmptyText }}</p>
             </div>
-            <NuxtLink
-              to="/admin/naradie?show=poolEmpty"
-              class="overview__action overview__action--primary"
-              >{{ sk.adminOverview.addUnitsAction }}</NuxtLink
-            >
+            <span class="overview__todo-actions">
+              <RowAction to="/admin/naradie?show=poolEmpty" tone="primary">{{
+                sk.adminOverview.addUnitsAction
+              }}</RowAction>
+            </span>
           </li>
           <li v-if="day.catalog.toLabelCount > 0" class="overview__todo-row">
             <div class="overview__todo-text">
               <p class="overview__todo-title">
+                <StatusPill tone="neutral">{{ sk.adminOverview.toolsPill }}</StatusPill>
                 {{ formatCount(day.catalog.toLabelCount, sk.adminOverview.toLabelTitle) }}
               </p>
               <p class="overview__todo-meta">{{ sk.adminOverview.toLabelHint }}</p>
             </div>
-            <NuxtLink to="/admin/naradie?show=toLabel" class="overview__action">{{
-              sk.adminOverview.printLabelsAction
-            }}</NuxtLink>
+            <span class="overview__todo-actions">
+              <RowAction to="/admin/naradie?show=toLabel" icon="print">{{
+                sk.adminOverview.printLabelsAction
+              }}</RowAction>
+            </span>
           </li>
           <li
             v-for="entry in day.overdue"
@@ -334,16 +353,18 @@ const tiles = computed(() =>
               <p class="overview__todo-meta">{{ overdueMeta(entry) }}</p>
             </div>
             <span class="overview__todo-actions">
-              <a
+              <RowAction
                 v-if="entry.customerPhone"
                 :href="phoneHref(entry.customerPhone)"
-                class="overview__action"
+                icon="phone"
+                :aria-label="
+                  sk.adminCounter.callCustomerAction.replace('{phone}', entry.customerPhone)
+                "
+                >{{ sk.adminOverview.callAction }}</RowAction
               >
-                {{ sk.adminCounter.callCustomerAction.replace('{phone}', entry.customerPhone) }}
-              </a>
-              <NuxtLink :to="`/admin/counter/assets/${entry.assetId}`" class="overview__action">{{
-                sk.adminOverview.openAction
-              }}</NuxtLink>
+              <RowAction :to="`/admin/counter/assets/${entry.assetId}`" tone="primary">{{
+                sk.adminOverview.openUnitAction
+              }}</RowAction>
             </span>
           </li>
           <li
@@ -353,24 +374,28 @@ const tiles = computed(() =>
           >
             <div class="overview__todo-text">
               <p class="overview__todo-title">
-                <StatusPill tone="warn">{{ sk.adminToday.noShowBadge }}</StatusPill>
+                <StatusPill tone="warn">{{ sk.adminOverview.noShowPill }}</StatusPill>
                 {{ entry.assetTypeName }}
               </p>
               <p class="overview__todo-meta">
-                {{ entry.customerName }} · {{ formatRentalPeriod(entry.period) }}
+                {{ entry.customerName }}
+                <template v-if="entry.customerPhone"> · {{ entry.customerPhone }}</template>
+                · {{ formatRentalPeriod(entry.period) }}
               </p>
             </div>
             <span class="overview__todo-actions">
-              <a
+              <RowAction
                 v-if="entry.customerPhone"
                 :href="phoneHref(entry.customerPhone)"
-                class="overview__action"
+                icon="phone"
+                :aria-label="
+                  sk.adminCounter.callCustomerAction.replace('{phone}', entry.customerPhone)
+                "
+                >{{ sk.adminOverview.callAction }}</RowAction
               >
-                {{ sk.adminCounter.callCustomerAction.replace('{phone}', entry.customerPhone) }}
-              </a>
-              <NuxtLink to="/admin/reservations?tab=noShows" class="overview__action">{{
-                sk.adminOverview.openAction
-              }}</NuxtLink>
+              <RowAction tone="primary" @click="resolving = entry">{{
+                sk.adminOverview.resolveAction
+              }}</RowAction>
             </span>
           </li>
         </ul>
@@ -384,7 +409,7 @@ const tiles = computed(() =>
         <p v-if="day.plan.length === 0" class="overview__note">
           {{ sk.adminToday.nothingWaiting }}
         </p>
-        <AppTable v-else>
+        <AppTable v-else class="overview__plan">
           <thead>
             <tr>
               <th scope="col">{{ sk.adminOverview.planColumns.time }}</th>
@@ -396,13 +421,17 @@ const tiles = computed(() =>
           </thead>
           <tbody>
             <tr v-for="row in day.plan" :key="row.key">
-              <td class="overview__time">
+              <td class="overview__time" :data-label="sk.adminOverview.planColumns.time">
                 {{ row.time ? formatClockTime(row.time) : sk.adminOverview.allDay }}
               </td>
-              <td>{{ sk.adminOverview.planKinds[row.kind] }}</td>
-              <td>{{ row.subject }}</td>
-              <td>{{ row.customerName ?? '' }}</td>
-              <td>
+              <td :data-label="sk.adminOverview.planColumns.kind">
+                {{ sk.adminOverview.planKinds[row.kind] }}
+              </td>
+              <td :data-label="sk.adminOverview.planColumns.subject">{{ row.subject }}</td>
+              <td :data-label="sk.adminOverview.planColumns.customer">
+                {{ row.customerName ?? '' }}
+              </td>
+              <td :data-label="sk.adminOverview.planColumns.note">
                 <StatusPill v-if="row.note" :tone="noteTone(row.note)">{{
                   sk.adminToday[row.note]
                 }}</StatusPill>
@@ -457,13 +486,15 @@ const tiles = computed(() =>
         </ul>
       </details>
     </template>
+
+    <NoShowResolveDialog :target="resolving" @close="resolving = null" @resolved="onResolved" />
   </div>
 </template>
 
 <style scoped>
 .overview {
   box-sizing: border-box;
-  max-width: 1100px;
+  max-width: var(--ht-admin-page-width);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -552,8 +583,10 @@ const tiles = computed(() =>
   font-weight: 700;
 }
 
-.overview__badge {
+.overview__todo-count {
+  color: var(--ht-warn-ink);
   font-size: var(--ht-text-2);
+  font-weight: 500;
 }
 
 .overview__todo-icon {
@@ -613,7 +646,7 @@ const tiles = computed(() =>
 .overview__todo-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--ht-space-3);
+  gap: var(--ht-space-2);
 }
 
 /* The design's buttons: condensed capitals, a hairline, the brand for the main one. */
@@ -644,6 +677,67 @@ const tiles = computed(() =>
 .overview__time {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+/* Phone: three small tiles side by side; the plan as stacked rows. */
+@media (max-width: 640px) {
+  .overview__tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--ht-space-2);
+  }
+
+  .overview__tile {
+    padding: var(--ht-space-3);
+  }
+
+  .overview__tile-count {
+    font-size: var(--ht-text-5);
+  }
+
+  .overview__tile-label {
+    font-size: var(--ht-text-1);
+  }
+
+  .overview__tile-action {
+    display: none;
+  }
+
+  .overview__plan :deep(thead) {
+    display: none;
+  }
+
+  .overview__plan :deep(tr) {
+    display: grid;
+    grid-template-columns: 4rem minmax(0, 1fr);
+    column-gap: var(--ht-space-3);
+    padding: var(--ht-space-3) 0;
+    border-top: var(--ht-line-width) solid var(--ht-line);
+  }
+
+  .overview__plan :deep(td) {
+    grid-column: 2;
+    padding: 0;
+    border: 0;
+  }
+
+  .overview__plan :deep(td.overview__time) {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    font-weight: 600;
+  }
+
+  .overview__plan :deep(td:nth-child(2)) {
+    color: var(--ht-ink-muted);
+    font-size: var(--ht-text-1);
+  }
+
+  .overview__plan :deep(td:nth-child(3)) {
+    font-weight: 600;
+  }
+
+  .overview__plan :deep(td:empty) {
+    display: none;
+  }
 }
 
 .overview__tomorrow summary {

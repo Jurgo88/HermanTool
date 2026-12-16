@@ -70,6 +70,22 @@ describe('listNoShows (FR-28, FR-30, W7)', () => {
     expect(noShows.map((e) => e.reservation.id)).toEqual([reservation.id])
   })
 
+  // D-92: resolved by the Operator — it leaves the list, on the counter too.
+  it('excludes a NoShow the Operator resolved as coming later', async () => {
+    const resolved = await confirmedReservation('2026-03-01', '2026-03-03')
+    const open = await confirmedReservation('2026-03-02', '2026-03-04')
+    await availabilityRepo.insertNoShowResolution(tenantA, {
+      reservationId: resolved.id,
+      outcome: 'later',
+      note: 'Príde zajtra.',
+      operatorId: '33333333-3333-3333-3333-333333333333',
+    })
+
+    const noShows = await listNoShows({ availabilityRepo, handoverRepo, catalogRepo, identityRepo }, { tenantId: tenantA, today: TODAY })
+
+    expect(noShows.map((e) => e.reservation.id)).toEqual([open.id])
+  })
+
   it('excludes a Reservation already handed out', async () => {
     const reservation = await confirmedReservation(TODAY, '2026-03-12')
     const asset = await assetRegistry.insertAsset(tenantA, { assetTypeId: HAMMER, status: 'in_possession', operatorId })
