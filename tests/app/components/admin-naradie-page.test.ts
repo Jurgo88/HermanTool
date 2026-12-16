@@ -63,7 +63,8 @@ describe('Náradie list (D-88, D-87)', () => {
     const pills = (row: typeof drill) =>
       row.findAll('.admin-catalog__pill').map((pill) => [pill.text(), pill.classes().at(-1)])
 
-    expect(drill.attributes('href')).toBe('/admin/naradie/1')
+    // The name's link is stretched over the whole row (D-93).
+    expect(drill.find('a.admin-catalog__tname').attributes('href')).toBe('/admin/naradie/1')
     expect(pills(drill)).toEqual([
       ['● 2 na prenájom', 'admin-catalog__pill--ok'],
       ['◐ 1 vonku', 'admin-catalog__pill--info'],
@@ -175,5 +176,34 @@ describe('Hromadne pridať kusy (D-91)', () => {
     await vi.waitFor(() => expect(registered).toEqual([{ csv: ['1,1', '2,2'].join(String.fromCharCode(10)) }]))
     await vi.waitFor(() => expect(page.find('.admin-catalog__notice').exists()).toBe(true))
     expect(page.find('[aria-pressed="true"]').text()).toContain('Čaká na štítok')
+  })
+})
+
+// D-93: units for a tool with none, right from its row.
+describe('Pridať kusy in the row (D-93)', () => {
+  it('is offered only where a tool has no unit, and registers the chosen count', async () => {
+    const registered: unknown[] = []
+    registerEndpoint('/api/asset-registry/bulk-register', {
+      method: 'POST',
+      handler: async (event) => {
+        const { readBody } = await import('h3')
+        registered.push(await readBody(event))
+        return { units: [] }
+      },
+    })
+    const page = await mountSuspended(NaradiePage)
+    const rows = page.findAll('.admin-catalog__trow')
+    const withAction = rows
+      .filter((row) => row.find('.admin-catalog__quick').exists())
+      .map((row) => row.find('.admin-catalog__tname').text())
+    // 1 has units, 3 has units waiting for labels: neither is offered.
+    expect(withAction).toEqual(['SILVERCREST odvlhčovač', 'Starý kompresor'])
+
+    await rows[1]!.find('.admin-catalog__quick').trigger('click')
+    const form = page.find('.admin-catalog__quick-form')
+    await form.find('input').setValue('3')
+    await form.trigger('submit')
+
+    await vi.waitFor(() => expect(registered).toEqual([{ csv: '2,3' }]))
   })
 })

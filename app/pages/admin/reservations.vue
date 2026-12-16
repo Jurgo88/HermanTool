@@ -374,10 +374,12 @@ const rows = computed<TableRow[]>(() => {
 
 .reservations-page__tabs {
   display: flex;
+  gap: var(--ht-space-2);
   overflow-x: auto;
   scrollbar-width: none;
-  gap: var(--ht-space-1);
-  border-bottom: var(--ht-line-width) solid var(--ht-line);
+  /* Room for the focus ring inside the scrolling row. */
+  padding: var(--ht-focus-ring-offset) var(--ht-focus-ring-width);
+  margin: 0 calc(-1 * var(--ht-focus-ring-width));
 }
 
 .reservations-page__tab {
@@ -388,19 +390,28 @@ const rows = computed<TableRow[]>(() => {
   gap: var(--ht-space-2);
   min-height: var(--ht-hit-min);
   padding: 0 var(--ht-space-4);
-  border: 0;
-  border-bottom: 3px solid transparent;
-  margin-bottom: calc(-1 * var(--ht-line-width));
-  background: none;
+  /* D-92 (owner review): each tab is a whole, bordered control. */
+  border: var(--ht-line-width) solid var(--ht-line);
+  border-radius: var(--ht-radius-card);
+  background: var(--ht-surface);
   color: var(--ht-ink-muted);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+  transition:
+    background-color var(--ht-motion),
+    border-color var(--ht-motion);
+}
+
+.reservations-page__tab:hover {
+  border-color: var(--ht-line-strong);
+  color: var(--ht-ink);
 }
 
 .reservations-page__tab[aria-selected='true'] {
+  border-color: var(--ht-brand);
+  background: var(--ht-brand-tint);
   color: var(--ht-brand);
-  border-bottom-color: var(--ht-brand);
 }
 
 .reservations-page__tab:focus-visible {

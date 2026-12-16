@@ -1,23 +1,23 @@
 <script setup lang="ts">
-// Náradie detail (D-88, D-91, D-87, W9, FR-37, FR-25; S-19 + S-20; #353):
-// one AssetType on its own page, as the design of 16 December — tabs
-// Základné (name, description, classification, content), Cena a záloha,
-// Fotky (one S-19 editor shown a part at a time, so a save keeps every
-// tab's edits) and Kusy (C-33). The header says how the tool stands on
-// the public web, derived from its units (D-87). Publishing and hiding stay
-// here, hiding behind ConfirmAction (C-19). Every request goes through the
-// same Nitro routes as before (requireOperator); a 401 asks for the password
-// over the page (#313).
+// Náradie detail (D-93, D-88, D-87, W9, FR-37, FR-25; S-19 + S-20): one
+// AssetType on its own page in two parts — Základné, what makes it rentable
+// (name, day and hourly rates, deposit — and its units, C-33), and Stránka
+// na webe, how a Visitor sees it (description and classification, content,
+// photographs, related tools). Every card saves on its own and sends only
+// its own fields. The header says how the tool stands on the web (D-87);
+// publishing and hiding stay here, hiding behind ConfirmAction (C-19).
 import { sk } from '~/i18n/sk'
 import { formatMoney } from '~/utils/format'
 import { getErrorCode } from '~/utils/error-code'
-import type { EditableAssetType } from '~/components/AssetTypeEditor.vue'
+import type { EditableAssetType, EditorPart } from '~/components/AssetTypeEditor.vue'
 import type { CatalogImageView } from '~/components/CatalogImageGallery.vue'
 
 definePageMeta({ layout: 'admin' })
 
 interface AssetTypeView extends EditableAssetType {
   published: boolean
+  // D-67: null = day rental only.
+  hourlyRate: { amount: number; currency: string } | null
 }
 
 interface Entry {
@@ -88,14 +88,13 @@ const webState = computed<'hidden' | 'poolEmpty' | 'available'>(() => {
   return poolEmpty.value ? 'poolEmpty' : 'available'
 })
 
-// --- Tabs, kept in the address ---
+// --- Tabs, kept in the address (D-93): what makes the tool rentable, and
+// how its page looks on the web. ?tab=units (from "+ Pridať náradie")
+// opens Základné, where the units are.
 
-const TABS = ['basics', 'price', 'photos', 'related', 'units'] as const
+const TABS = ['basics', 'web'] as const
 type Tab = (typeof TABS)[number]
-const tab = computed<Tab>(() =>
-  TABS.includes(route.query.tab as Tab) ? (route.query.tab as Tab) : 'basics',
-)
-const editorPart = computed(() => (tab.value === 'units' ? 'basics' : tab.value))
+const tab = computed<Tab>(() => (route.query.tab === 'web' ? 'web' : 'basics'))
 // D-88 (#354): opened right after "+ Pridať náradie" registered its units.
 const printOnOpen = route.query.print === '1'
 
@@ -114,55 +113,105 @@ async function setTab(next: Tab, moveFocus = false) {
 }
 
 function onTabKeydown(event: KeyboardEvent) {
-  const index = TABS.indexOf(tab.value)
-  const next =
-    event.key === 'ArrowRight'
-      ? TABS[(index + 1) % TABS.length]
-      : event.key === 'ArrowLeft'
-        ? TABS[(index - 1 + TABS.length) % TABS.length]
-        : event.key === 'Home'
-          ? TABS[0]
-          : event.key === 'End'
-            ? TABS[TABS.length - 1]
-            : undefined
-  if (next) {
-    event.preventDefault()
-    void setTab(next, true)
-  }
+  if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return
+  event.preventDefault()
+  const next: Tab =
+    event.key === 'Home'
+      ? 'basics'
+      : event.key === 'End'
+        ? 'web'
+        : tab.value === 'basics'
+          ? 'web'
+          : 'basics'
+  void setTab(next, true)
 }
 
-function tabLabel(value: Tab): string {
-  return value === 'units'
-    ? sk.adminNaradie.tabs.units.replace('{count}', String(unitCount.value ?? '…'))
-    : sk.adminNaradie.tabs[value]
+// --- Cards, each with its own save (D-93). Each card sends only its own
+// fields (the PATCH is partial), so saving one never overwrites another
+// card's unsaved edits; only the saved card is re-read.
+
+type CardPart = Exclude<EditorPart, 'photos'>
+const CARD_FIELDS: Record<CardPart, string[]> = {
+  essentials: ['name', 'dayRate', 'depositAmount'],
+  description: ['description', 'powerSourceId', 'useAreaIds'],
+  content: ['includedContents', 'handlingNotice', 'specifications'],
+  related: ['principalIds', 'compatibleIds'],
+}
+const CARDS = Object.keys(CARD_FIELDS) as CardPart[]
+const blank = <T,>(value: T) =>
+  Object.fromEntries(CARDS.map((part) => [part, value])) as Record<CardPart, T>
+
+const saving = reactive(blank(false))
+const saved = reactive(blank(false))
+const dirty = reactive(blank(false))
+const editorKeys = reactive(blank(0))
+
+function onDirty(part: CardPart, value: boolean) {
+  dirty[part] = value
+  if (value) saved[part] = false
 }
 
-// --- Saving the editor ---
+// D-67: the hourly rate has its own endpoint (the partial PATCH cannot
+// clear a value); it lives on the essentials card. Empty = by the day only.
+const hourlyEuros = ref('')
+const hourlyFrom = (view: AssetTypeView | null) =>
+  view?.hourlyRate ? (view.hourlyRate.amount / 100).toFixed(2).replace('.', ',') : ''
+watch(
+  assetType,
+  (view) => {
+    if (!saving.essentials) hourlyEuros.value = hourlyFrom(view)
+  },
+  { immediate: true },
+)
+const hourlyValid = computed(() => {
+  const value = String(hourlyEuros.value).trim().replace(',', '.')
+  return value === '' || (/^\d+(\.\d{1,2})?$/.test(value) && Number(value) > 0)
+})
+const hourlyDirty = computed(
+  () =>
+    String(hourlyEuros.value).trim().replace(',', '.') !==
+    hourlyFrom(assetType.value).replace(',', '.'),
+)
+const essentialsDirty = computed(() => dirty.essentials || hourlyDirty.value)
 
-const saving = ref(false)
-const saved = ref(false)
-const editorDirty = ref(false)
-const editorKey = ref(0)
-
-async function save(body: Record<string, unknown>) {
+async function save(part: CardPart, body: Record<string, unknown>) {
   errorCode.value = null
-  saved.value = false
-  saving.value = true
+  saved[part] = false
+  saving[part] = true
   try {
-    await $fetch(`/api/catalog/asset-types/${assetTypeId}`, { method: 'PATCH', body })
+    const own = Object.fromEntries(
+      Object.entries(body).filter(([key]) => CARD_FIELDS[part].includes(key)),
+    )
+    if (part !== 'essentials' || dirty.essentials) {
+      await $fetch(`/api/catalog/asset-types/${assetTypeId}`, { method: 'PATCH', body: own })
+    }
+    if (part === 'essentials' && hourlyDirty.value) {
+      if (!hourlyValid.value) return
+      const value = String(hourlyEuros.value).trim().replace(',', '.')
+      await $fetch(`/api/catalog/asset-types/${assetTypeId}/hourly-rate`, {
+        method: 'PUT',
+        body: {
+          hourlyRate:
+            value === '' ? null : { amount: Math.round(Number(value) * 100), currency: 'EUR' },
+        },
+      })
+    }
     await load()
-    editorKey.value += 1
-    saved.value = true
+    hourlyEuros.value = hourlyFrom(assetType.value)
+    editorKeys[part] += 1
+    dirty[part] = false
+    saved[part] = true
   } catch (err: unknown) {
     await onError(err)
   } finally {
-    saving.value = false
+    saving[part] = false
   }
 }
 
-watch(editorDirty, (dirty) => {
-  if (dirty) saved.value = false
-})
+// A failed check names the card; its tab opens and the browser points at the field.
+function onInvalid(part: EditorPart) {
+  void setTab(part === 'essentials' ? 'basics' : 'web')
+}
 
 // D-78: images are saved by the gallery itself; the header's photo follows.
 function onImagesChange(images: CatalogImageView[]) {
@@ -298,74 +347,138 @@ async function onUnitsChange(count: number) {
             type="button"
             role="tab"
             class="naradie-detail__tab"
-            :aria-controls="
-              section === 'units' ? `${tabId('units')}-panel` : 'naradie-detail-editor'
-            "
+            :aria-controls="`${tabId(section)}-panel`"
             :aria-selected="tab === section"
             :tabindex="tab === section ? 0 : -1"
             @click="setTab(section)"
             @keydown="onTabKeydown"
           >
-            {{ tabLabel(section) }}
+            {{ sk.adminNaradie.tabs[section] }}
           </button>
         </div>
 
-        <!-- One editor for the three data tabs: a save keeps every tab's edits. -->
-        <section
-          v-show="tab !== 'units'"
-          id="naradie-detail-editor"
-          class="naradie-detail__panel"
+        <!-- Základné: what makes the tool rentable — name, prices, units. -->
+        <div
+          v-show="tab === 'basics'"
+          :id="`${tabId('basics')}-panel`"
+          class="naradie-detail__basics"
           role="tabpanel"
-          :aria-labelledby="tabId(tab === 'units' ? 'basics' : tab)"
+          :aria-labelledby="tabId('basics')"
         >
-          <AssetTypeEditor
-            :key="editorKey"
-            :asset-type="assetType"
-            :power-sources="powerSources"
-            :use-areas="useAreas"
-            :principal-candidates="principalCandidates"
-            :part="editorPart"
-            @save="save"
-            @dirty-change="editorDirty = $event"
-            @images-change="onImagesChange"
-            @invalid-part="setTab($event)"
+          <section class="naradie-detail__card" aria-labelledby="naradie-card-essentials">
+            <h2 id="naradie-card-essentials" class="naradie-detail__card-title">
+              {{ sk.adminNaradie.cards.essentials }}
+            </h2>
+            <AssetTypeEditor
+              :key="`essentials-${editorKeys.essentials}`"
+              form-id="naradie-form-essentials"
+              part="essentials"
+              :asset-type="assetType"
+              :power-sources="powerSources"
+              :use-areas="useAreas"
+              :principal-candidates="principalCandidates"
+              @save="save('essentials', $event)"
+              @dirty-change="onDirty('essentials', $event)"
+              @invalid-part="onInvalid"
+            />
+            <label class="naradie-detail__field">
+              <span class="naradie-detail__field-label">{{ sk.adminNaradie.hourlyLabel }}</span>
+              <input
+                v-model="hourlyEuros"
+                type="text"
+                inputmode="decimal"
+                :aria-invalid="!hourlyValid"
+                :placeholder="sk.adminNaradie.hourlyPlaceholder"
+              />
+              <span
+                class="naradie-detail__field-hint"
+                :class="{ 'naradie-detail__field-hint--error': !hourlyValid }"
+              >
+                {{ hourlyValid ? sk.adminNaradie.hourlyHint : sk.adminNaradie.hourlyInvalid }}
+              </span>
+            </label>
+            <div class="naradie-detail__save">
+              <p v-if="essentialsDirty" class="naradie-detail__unsaved">
+                {{ sk.adminNaradie.unsaved }}
+              </p>
+              <p v-else-if="saved.essentials" class="naradie-detail__saved" role="status">
+                {{ sk.adminCatalog.saved }}
+              </p>
+              <AppButton
+                type="submit"
+                form="naradie-form-essentials"
+                :pending="saving.essentials"
+                :disabled="!essentialsDirty || !hourlyValid"
+              >
+                {{ sk.adminCatalog.saveAction }}
+              </AppButton>
+            </div>
+          </section>
+
+          <AssetTypeUnits
+            class="naradie-detail__units"
+            :asset-type-id="assetType.id"
+            :asset-type-name="assetType.name"
+            :print-on-open="printOnOpen"
+            @change="onUnitsChange"
           />
-          <div v-if="tab !== 'photos'" class="naradie-detail__save">
-            <p v-if="editorDirty" class="naradie-detail__unsaved">
-              {{ sk.adminNaradie.unsaved }}
-            </p>
-            <p v-else-if="saved" class="naradie-detail__saved" role="status">
-              {{ sk.adminCatalog.saved }}
-            </p>
-            <AppButton
-              type="submit"
-              form="asset-type-editor-form"
-              variant="primary"
-              :pending="saving"
-              :disabled="!editorDirty"
-            >
-              {{ saving ? sk.adminCatalog.saving : sk.adminCatalog.saveAction }}
-            </AppButton>
-          </div>
-        </section>
+        </div>
+
+        <!-- Stránka na webe: how the tool is presented to a Visitor. -->
+        <div
+          v-show="tab === 'web'"
+          :id="`${tabId('web')}-panel`"
+          class="naradie-detail__web-cards"
+          role="tabpanel"
+          :aria-labelledby="tabId('web')"
+        >
+          <section
+            v-for="part in ['description', 'content', 'photos', 'related'] as const"
+            :key="part"
+            class="naradie-detail__card"
+            :aria-labelledby="`naradie-card-${part}`"
+          >
+            <header class="naradie-detail__card-head">
+              <h2 :id="`naradie-card-${part}`" class="naradie-detail__card-title">
+                {{ sk.adminNaradie.cards[part] }}
+              </h2>
+              <p v-if="part !== 'photos'" class="naradie-detail__card-hint">
+                {{ sk.adminNaradie.cardHints[part] }}
+              </p>
+            </header>
+            <AssetTypeEditor
+              :key="`${part}-${part === 'photos' ? 0 : editorKeys[part]}`"
+              :form-id="`naradie-form-${part}`"
+              :part="part"
+              :asset-type="assetType"
+              :power-sources="powerSources"
+              :use-areas="useAreas"
+              :principal-candidates="principalCandidates"
+              @save="part !== 'photos' && save(part, $event)"
+              @dirty-change="part !== 'photos' && onDirty(part, $event)"
+              @images-change="onImagesChange"
+              @invalid-part="onInvalid"
+            />
+            <div v-if="part !== 'photos'" class="naradie-detail__save">
+              <p v-if="dirty[part]" class="naradie-detail__unsaved">
+                {{ sk.adminNaradie.unsaved }}
+              </p>
+              <p v-else-if="saved[part]" class="naradie-detail__saved" role="status">
+                {{ sk.adminCatalog.saved }}
+              </p>
+              <AppButton
+                type="submit"
+                :form="`naradie-form-${part}`"
+                :pending="saving[part]"
+                :disabled="!dirty[part]"
+              >
+                {{ sk.adminCatalog.saveAction }}
+              </AppButton>
+            </div>
+          </section>
+        </div>
       </template>
     </div>
-
-    <section
-      v-if="assetType"
-      v-show="tab === 'units'"
-      :id="`${tabId('units')}-panel`"
-      class="naradie-detail__panel"
-      role="tabpanel"
-      :aria-labelledby="tabId('units')"
-    >
-      <AssetTypeUnits
-        :asset-type-id="assetType.id"
-        :asset-type-name="assetType.name"
-        :print-on-open="printOnOpen"
-        @change="onUnitsChange"
-      />
-    </section>
 
     <ConfirmAction
       :open="showUnpublishConfirm"
@@ -504,30 +617,44 @@ async function onUnitsChange(count: number) {
 
 .naradie-detail__tabs {
   display: flex;
+  gap: var(--ht-space-2);
   overflow-x: auto;
   scrollbar-width: none;
-  gap: var(--ht-space-1);
-  border-bottom: var(--ht-line-width) solid var(--ht-line);
+  /* Room for the focus ring inside the scrolling row. */
+  padding: var(--ht-focus-ring-offset) var(--ht-focus-ring-width);
+  margin: 0 calc(-1 * var(--ht-focus-ring-width));
 }
 
 .naradie-detail__tab {
   flex: none;
   white-space: nowrap;
-  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ht-space-2);
+  min-height: var(--ht-hit-min);
   padding: 0 var(--ht-space-4);
-  border: 0;
-  border-bottom: 3px solid transparent;
-  margin-bottom: calc(-1 * var(--ht-line-width));
-  background: none;
+  /* D-92 (owner review): each tab is a whole, bordered control. */
+  border: var(--ht-line-width) solid var(--ht-line);
+  border-radius: var(--ht-radius-card);
+  background: var(--ht-surface);
   color: var(--ht-ink-muted);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+  transition:
+    background-color var(--ht-motion),
+    border-color var(--ht-motion);
+}
+
+.naradie-detail__tab:hover {
+  border-color: var(--ht-line-strong);
+  color: var(--ht-ink);
 }
 
 .naradie-detail__tab[aria-selected='true'] {
+  border-color: var(--ht-brand);
+  background: var(--ht-brand-tint);
   color: var(--ht-brand);
-  border-bottom-color: var(--ht-brand);
 }
 
 .naradie-detail__tab:focus-visible {
@@ -555,14 +682,101 @@ async function onUnitsChange(count: number) {
   color: var(--ht-ink-muted);
 }
 
+.naradie-detail__basics {
+  display: grid;
+  grid-template-columns: minmax(18rem, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: var(--ht-space-4);
+}
+
+@media (max-width: 1000px) {
+  .naradie-detail__basics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.naradie-detail__web-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ht-space-4);
+}
+
+.naradie-detail__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ht-space-3);
+  padding: var(--ht-space-4) var(--ht-space-5);
+  border: var(--ht-line-width) solid var(--ht-line);
+  border-radius: var(--ht-radius-card);
+  background: var(--ht-surface);
+  min-width: 0;
+}
+
+.naradie-detail__card-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ht-space-1);
+}
+
+.naradie-detail__card-title {
+  margin: 0;
+  font-size: var(--ht-text-4);
+}
+
+.naradie-detail__card-hint {
+  margin: 0;
+  color: var(--ht-ink-muted);
+  font-size: var(--ht-text-2);
+}
+
+.naradie-detail__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ht-space-1);
+}
+
+.naradie-detail__field-label {
+  font-size: var(--ht-text-1);
+  font-weight: 600;
+  letter-spacing: var(--ht-tracking-wide);
+  text-transform: uppercase;
+  color: var(--ht-ink-muted);
+}
+
+.naradie-detail__field input {
+  min-height: var(--ht-hit-min);
+  padding: 0 var(--ht-space-3);
+  border: var(--ht-line-width) solid var(--ht-line-strong);
+  border-radius: var(--ht-radius-card);
+  font: inherit;
+}
+
+.naradie-detail__field input[aria-invalid='true'] {
+  border-color: var(--ht-danger);
+}
+
+.naradie-detail__field-hint {
+  color: var(--ht-ink-muted);
+  font-size: var(--ht-text-1);
+}
+
+.naradie-detail__field-hint--error {
+  color: var(--ht-danger);
+}
+
 .naradie-detail__panel {
   display: flex;
   flex-direction: column;
 }
 
 @media print {
-  .naradie-detail__screen {
-    display: none;
+  /* Only the label sheet prints (C-33 hides its own screen part). */
+  .naradie-detail__back,
+  .naradie-detail__head,
+  .naradie-detail__tabs,
+  .naradie-detail__basics > .naradie-detail__card,
+  .naradie-detail__web-cards {
+    display: none !important;
   }
 
   .naradie-detail {
