@@ -1214,6 +1214,12 @@ export const sk = {
     title: 'Náradie',
     lead: '{count} druhov náradia · {empty} bez kusov na prenájom',
     newAction: '+ Pridať náradie',
+    // D-88 (#354): the last step of adding a tool.
+    newUnitsLabel: 'Koľko kusov máte?',
+    newUnitsHint:
+      'Každý kus dostane vlastný QR štítok. Po vytvorení sa otvorí záložka Kusy so štítkami na tlač.',
+    newHint:
+      'Fotku, zatriedenie a obsah stránky doplníte na stránke náradia. Nové náradie je skryté, kým ho nezverejníte.',
     showLabel: 'Zobraziť',
     show: {
       all: 'Všetko',

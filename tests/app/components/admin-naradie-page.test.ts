@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import NaradiePage from '~/pages/admin/naradie/index.vue'
 import { sk } from '~/i18n/sk'
@@ -81,5 +81,43 @@ describe('Náradie list (D-88, D-87)', () => {
       'Čaká na štítok 1',
       'Skryté 1',
     ])
+  })
+})
+
+// D-88 (#354): adding a tool ends with its unit count; W9 then applies.
+describe('+ Pridať náradie (D-88, #354)', () => {
+  it('registers the chosen count for the new tool right after creating it', async () => {
+    const created: unknown[] = []
+    const registered: unknown[] = []
+    registerEndpoint('/api/catalog/asset-types', {
+      method: 'POST',
+      handler: async (event) => {
+        const { readBody } = await import('h3')
+        created.push(await readBody(event))
+        return { id: 9 }
+      },
+    })
+    registerEndpoint('/api/asset-registry/bulk-register', {
+      method: 'POST',
+      handler: async (event) => {
+        const { readBody } = await import('h3')
+        registered.push(await readBody(event))
+        return { units: [] }
+      },
+    })
+    const page = await mountSuspended(NaradiePage)
+
+    await page.find('.admin-catalog__head button').trigger('click')
+    const form = page.find('#asset-type-create-form')
+    const [name, , dayRate, deposit] = form.findAll('input')
+    await name!.setValue('Kotúčová píla')
+    await dayRate!.setValue('12')
+    await deposit!.setValue('100')
+    expect(form.text()).toContain(sk.adminNaradie.newUnitsLabel)
+    await form.find('#naradie-new-unit-count').setValue('2')
+    await form.trigger('submit')
+
+    await vi.waitFor(() => expect(registered).toEqual([{ csv: '9,2' }]))
+    expect(created[0]).toMatchObject({ name: 'Kotúčová píla' })
   })
 })

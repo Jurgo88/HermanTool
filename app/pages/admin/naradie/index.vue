@@ -225,6 +225,8 @@ const form = reactive({
 })
 const panel = ref<'new' | null>(null)
 const creating = ref(false)
+// D-88 (#354): adding a tool ends with how many units the Tenant has.
+const unitCount = ref(1)
 
 function startNew() {
   errorCode.value = null
@@ -232,6 +234,7 @@ function startNew() {
   form.description = ''
   form.dayRateEuros = ''
   form.depositEuros = ''
+  unitCount.value = 1
   panel.value = 'new'
 }
 
@@ -268,11 +271,15 @@ function discardPanelChanges() {
   closePanel()
 }
 
+// D-88 (#354): create the AssetType, then register its units through Asset
+// Registry's own route — two contexts, two requests (D-02). The units wait
+// for their labels (W9); the tool opens on Kusy with them ready to print. If
+// registering fails, the tool exists and its Kusy tab offers the count again.
 async function createAssetType() {
   errorCode.value = null
   creating.value = true
   try {
-    await $fetch('/api/catalog/asset-types', {
+    const created = await $fetch<{ id: number }>('/api/catalog/asset-types', {
       method: 'POST',
       body: {
         name: form.name,
@@ -281,12 +288,20 @@ async function createAssetType() {
         depositAmount: { amount: toMinorUnits(form.depositEuros), currency: 'EUR' },
       },
     })
-    form.name = ''
-    form.description = ''
-    form.dayRateEuros = ''
-    form.depositEuros = ''
+    let registered = true
+    try {
+      await $fetch('/api/asset-registry/bulk-register', {
+        method: 'POST',
+        body: { csv: `${created.id},${unitCount.value}` },
+      })
+    } catch {
+      registered = false
+    }
     closePanel()
-    await load()
+    await navigateTo({
+      path: `/admin/naradie/${created.id}`,
+      query: { tab: 'units', ...(registered ? { print: '1' } : {}) },
+    })
   } catch (err: unknown) {
     await handleFetchError(err)
   } finally {
@@ -823,7 +838,23 @@ if (route.query.edit !== undefined && Number.isInteger(Number(route.query.edit))
             </template>
           </AppField>
         </div>
-        <p class="admin-catalog__intro">{{ sk.adminCatalog.newHint }}</p>
+        <!-- D-88 (#354): the last step — without a unit, nobody can rent it. -->
+        <div class="admin-catalog__new-units">
+          <label for="naradie-new-unit-count">{{ sk.adminNaradie.newUnitsLabel }}</label>
+          <QuantityStepper
+            id="naradie-new-unit-count"
+            v-model="unitCount"
+            :min="1"
+            :max="50"
+            :decrease-label="sk.adminAssetRegistry.quantityDecrease"
+            :increase-label="sk.adminAssetRegistry.quantityIncrease"
+            aria-describedby="naradie-new-unit-hint"
+          />
+          <p id="naradie-new-unit-hint" class="admin-catalog__intro">
+            {{ sk.adminNaradie.newUnitsHint }}
+          </p>
+        </div>
+        <p class="admin-catalog__intro">{{ sk.adminNaradie.newHint }}</p>
       </form>
       <template #footer>
         <div class="admin-catalog__editor-footer">
@@ -1375,6 +1406,24 @@ a.admin-catalog__row-name:hover {
 .admin-catalog__new-form {
   display: flex;
   flex-direction: column;
+}
+
+.admin-catalog__new-units {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ht-space-2) var(--ht-space-4);
+  padding-top: var(--ht-space-3);
+  border-top: var(--ht-line-width) solid var(--ht-line);
+}
+
+.admin-catalog__new-units label {
+  font-weight: 600;
+}
+
+.admin-catalog__new-units p {
+  flex-basis: 100%;
+  margin: 0;
 }
 
 .admin-catalog__new-prices {
