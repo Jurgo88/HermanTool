@@ -93,6 +93,21 @@ NORMATIVE. Read it before implementing anything non-trivial.
   "Momentálne nedostupné" with the shop's contact, listed last on S-01,
   never a month of "obsadené" (D-87); `poolEmpty` is derived, whether-not-
   how-many (D-38)
+- Part 4 §16.24 — Náradie (D-88): `/admin/naradie` is the AssetType and its
+  units in one section (S-19 + S-20 merged; old URLs redirect); adding a tool
+  asks for its unit count; W9 unchanged (registration never makes a unit
+  rentable)
+- Part 4 §16.25 — `S-32` Prehľad at `/admin` (D-89, amends D-79): greeting,
+  tiles, „Treba vyriešiť“ (only what applies, incl. tools without units and
+  units to label), „Dnešný plán“ ordered by the server; menu Prehľad ·
+  Rezervácie · Náradie · Štatistiky, „▶ Pult“ apart
+- Part 4 §16.26 — Rezervácie tabs (D-90): Dnes · Všetky (S-30) · Dovozy
+  (S-29, `/admin/delivery` redirects) · Oneskorené · Neprevzaté, the last two
+  from the same derived views as the counter
+- Part 4 §16.27 — the admin follows the 16 Dec design (D-91): light chrome
+  with the brand blue (`data-surface="admin"`), filled status pills
+  (`StatusPill`; Overdue/NoShow filled on admin lists — exception to D-47),
+  „Hromadne pridať kusy“ restored, one tool in four tabs
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)

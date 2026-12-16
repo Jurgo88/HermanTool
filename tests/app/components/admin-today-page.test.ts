@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import TodayPage from '~/pages/admin/index.vue'
 
-// S-31 Dnes (D-79, #316): read-only, every block links to where work is done.
+// S-32 Prehľad (D-89, #355; was S-31 Dnes, D-79, #316): read-only, every
+// item links to where the work is done.
 const person = {
   assetTypeName: 'Vŕtacie kladivo',
   customerName: 'Jana',
@@ -12,6 +13,9 @@ const person = {
 const quietDay = {
   today: '2026-03-10',
   tomorrow: '2026-03-11',
+  partOfDay: 'morning',
+  catalog: { poolEmptyCount: 0, poolEmptySample: [], toLabelCount: 0 },
+  plan: [],
   alerts: { failingJobs: [], backupNeverRan: false, erasureStale: false },
   overdue: [],
   pickups: [],
@@ -24,6 +28,25 @@ const quietDay = {
 
 const busyDay = {
   ...quietDay,
+  catalog: { poolEmptyCount: 21, poolEmptySample: ['Odvlhčovač', 'Píla', 'Brúska'], toLabelCount: 4 },
+  plan: [
+    {
+      key: 'pickup-1',
+      kind: 'pickup',
+      time: null,
+      subject: 'Vŕtacie kladivo',
+      customerName: 'Jana',
+      note: 'viaDelivery',
+    },
+    {
+      key: 'leg-7',
+      kind: 'delivery',
+      time: '09:30',
+      subject: 'Hlavná 1, Jacovce',
+      customerName: 'Jana',
+      note: 'needsPrice',
+    },
+  ],
   alerts: { failingJobs: ['expiry_sweep'], backupNeverRan: false, erasureStale: true },
   overdue: [
     {
@@ -63,17 +86,43 @@ const busyDay = {
   ],
 }
 
-describe('S-31 Dnes page (D-79)', () => {
-  it('on a quiet day says nothing is waiting and shows no empty blocks', async () => {
+describe('S-32 Prehľad page (D-89)', () => {
+  it('on a quiet day says all is well and nothing is waiting', async () => {
     registerEndpoint('/api/admin/today', () => quietDay)
     const page = await mountSuspended(TodayPage)
 
+    expect(page.find('h1').text()).toContain('Dobré ráno')
+    expect(page.text()).toContain('Všetko v poriadku ✓')
+    expect(page.findAll('.overview__todo-row')).toHaveLength(0)
     expect(page.text()).toContain('Dnes už nič nečaká.')
-    expect(page.find('#today-alerts').exists()).toBe(false)
-    expect(page.find('#today-overdue').exists()).toBe(false)
-    expect(page.find('#today-noshows').exists()).toBe(false)
-    expect(page.find('#today-deliveries').exists()).toBe(false)
+    expect(page.findAll('.overview__tile-count').map((c) => c.text())).toEqual(['0', '0', '0'])
     expect(page.text()).toContain('Na zajtra zatiaľ nič.')
+  })
+
+  it('lists only what needs doing, with the Náradie section first in line (D-88)', async () => {
+    registerEndpoint('/api/admin/today', () => busyDay)
+    const page = await mountSuspended(TodayPage)
+
+    expect(page.text()).toContain('21 náradí nemá žiadny kus na prenájom')
+    expect(page.text()).toContain('Napr. Odvlhčovač, Píla, Brúska…')
+    expect(page.text()).toContain('4 kusy čakajú na štítok')
+    // Two job alerts, two Náradie items, one Overdue, one NoShow.
+    expect(page.find('.overview__badge').text()).toBe('6')
+    const hrefs = page.findAll('a').map((a) => a.attributes('href'))
+    expect(hrefs).toEqual(
+      expect.arrayContaining(['/admin/naradie?show=poolEmpty', '/admin/naradie?show=toLabel']),
+    )
+  })
+
+  it('plans the day in the server’s order, day rentals as „Počas dňa“', async () => {
+    registerEndpoint('/api/admin/today', () => busyDay)
+    const page = await mountSuspended(TodayPage)
+    const rows = page.findAll('tbody tr').map((row) => row.findAll('td').map((td) => td.text()))
+
+    expect(rows).toEqual([
+      ['Počas dňa', 'Výdaj', 'Vŕtacie kladivo', 'Jana', 's dovozom'],
+      ['9:30', 'Dovoz', 'Hlavná 1, Jacovce', 'Jana', 'bez ceny'],
+    ])
   })
 
   it('shows each block with a link to the screen where the work is done', async () => {
@@ -84,15 +133,13 @@ describe('S-31 Dnes page (D-79)', () => {
     expect(page.text()).toContain('Výmaz identifikačných dokladov už dlho neprebehol.')
     expect(page.text()).toContain('Zlyháva úloha: Kontrola vypršaných rezervácií')
     expect(page.text()).toContain('3 dni po termíne')
-    expect(page.text()).toContain('s dovozom')
-    expect(page.text()).toContain('bez ceny')
     expect(hrefs).toEqual(
       expect.arrayContaining([
         '/admin/status',
         '/admin/counter/assets/90',
-        '/admin/counter',
-        '/admin/counter/no-shows',
-        '/admin/delivery',
+        '/admin/reservations?tab=today',
+        '/admin/reservations?tab=noShows',
+        '/admin/reservations?tab=deliveries',
         'tel:+421900000000',
       ]),
     )

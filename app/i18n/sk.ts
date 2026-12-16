@@ -559,16 +559,17 @@ export const sk = {
     brandName: 'Rent Star',
     brandSuffix: 'Správa',
     navLabel: 'Správa',
-    todayLink: 'Dnes',
-    catalogLink: 'Katalóg',
+    overviewLink: 'Prehľad',
+    // D-88 (#353): Katalóg and Kusy a štítky, one section.
+    naradieLink: 'Náradie',
     statisticsLink: 'Štatistiky',
     reservationsLink: 'Rezervácie',
     settingsLink: 'Nastavenia',
-    deliveryLink: 'Dovoz',
-    assetRegistryLink: 'Kusy a štítky',
     statusLink: 'Stav systému',
     pinLink: 'Môj PIN',
     counterLink: 'Pult',
+    // S-32 (#355): the counter entry reads as a way in — decorative only.
+    counterGlyph: '▶',
     // The Operator menu behind the name (S-23): tenant set-up and the
     // Operator's own PIN and logout.
     menuToggleLabel: '{name} – nastavenia a odhlásenie',
@@ -1209,6 +1210,88 @@ export const sk = {
   assetTagSheet: {
     sheetLabel: 'Hárok štítkov {page} z {pages}',
   },
+  // Náradie (D-88, D-87; #353): the AssetTypes with their units.
+  adminNaradie: {
+    title: 'Náradie',
+    lead: '{count} druhov náradia · {empty} bez kusov na prenájom',
+    newAction: '+ Pridať náradie',
+    // D-88 (#354): the last step of adding a tool.
+    newUnitsLabel: 'Koľko kusov máte?',
+    newUnitsHint:
+      'Každý kus dostane vlastný QR štítok. Po vytvorení sa otvorí záložka Kusy so štítkami na tlač.',
+    newHint:
+      'Fotku, zatriedenie a obsah stránky doplníte na stránke náradia. Nové náradie je skryté, kým ho nezverejníte.',
+    showLabel: 'Zobraziť',
+    // D-91: the design of 16 December.
+    showWithCount: '{label} ({count})',
+    searchPlaceholder: 'Hľadať náradie…',
+    pricesLink: 'Ceny všetkých',
+    filtersLink: 'Filtre katalógu',
+    pageTitles: { prices: 'Ceny všetkých', filters: 'Filtre katalógu' },
+    bulkAction: 'Hromadne pridať kusy',
+    bulkHeading: 'Hromadne pridať kusy',
+    bulkDone:
+      'Zaregistrované: {count}. Vytlačte ich štítky na stránke náradia a potvrďte nalepenie.',
+    columns: { tool: 'Náradie', price: 'Cena', units: 'Kusy' },
+    show: {
+      all: 'Všetko',
+      rentable: 'Na prenájom',
+      poolEmpty: 'Bez kusov',
+      toLabel: 'Čaká na štítok',
+      unpublished: 'Skryté',
+    },
+    poolEmptyBanner: '{count} náradí nemá žiadny kus na prenájom.',
+    poolEmptyBannerHint:
+      'Na webe sa zobrazujú ako „Momentálne nedostupné“. Pridajte im kusy alebo ich skryte.',
+    poolEmptyShowAction: 'Zobraziť ich',
+    units: {
+      rentable: '● {count} na prenájom',
+      out: '◐ {count} vonku',
+      toLabel: '{count} čaká na štítok',
+      offline: '{count} mimo prevádzky',
+      poolEmpty: '⚠ Bez kusov – na webe nedostupné',
+      hidden: 'Skryté na webe',
+    },
+    openAction: 'Otvoriť',
+    openActionFor: 'Otvoriť {name}',
+    backToList: '‹ Náradie',
+    backToListArrow: '← Náradie',
+    tabsLabel: 'Časti náradia',
+    // D-91: the design's four tabs.
+    tabs: {
+      basics: 'Základné',
+      price: 'Cena a záloha',
+      photos: 'Fotky',
+      units: 'Kusy ({count})',
+    },
+    unsaved: 'Máte neuložené zmeny.',
+    webStates: {
+      available: '● Na webe dostupné',
+      poolEmpty: '⚠ Na webe „Momentálne nedostupné“ – žiadny kus na prenájom',
+      hidden: 'Skryté na webe',
+    },
+    viewOnWeb: 'Zobraziť na webe ↗',
+  },
+  // C-33 (D-88, W9; #353): the Kusy tab of one tool.
+  adminAssetTypeUnits: {
+    heading: 'Kusy ({count})',
+    loading: 'Načítavam kusy…',
+    empty:
+      'Zatiaľ žiadne kusy. Kým nepridáte aspoň jeden a nepotvrdíte jeho štítok, zákazníci vidia náradie ako „Momentálne nedostupné“.',
+    addHeading: 'Pridať kusy',
+    quantityLabel: 'Koľko kusov máte?',
+    addAction: 'Pridať {count} ks',
+    stepsHeading: 'Ako sa kus dostane na web',
+    steps: [
+      'Pridajte kusy – každý dostane vlastný QR kód.',
+      'Vytlačte štítky (A4, mierka 100 %) a nalepte ich na náradie.',
+      'Potvrďte nalepenie – až potom je kus na prenájom.',
+    ],
+    printAction: 'Tlačiť štítky ({count})',
+    stuckAction: 'Potvrdiť nalepené ({count})',
+    reprintAction: 'Štítok',
+    reprintLabel: 'Vytlačiť znova štítok {tag}',
+  },
   adminAssetRegistry: {
     title: 'Kusy a štítky',
     intro:
@@ -1553,6 +1636,36 @@ export const sk = {
   // S-29 (D-66): the Operator's Delivery and Collection surface.
   adminReservations: {
     title: 'Rezervácie',
+    // D-90 (#356): everything about Reservations under one menu entry.
+    tabsLabel: 'Pohľady na rezervácie',
+    tabs: {
+      today: 'Dnes',
+      all: 'Všetky',
+      deliveries: 'Dovozy',
+      overdue: 'Oneskorené',
+      noShows: 'Neprevzaté',
+    },
+    tabCount: '{label}, {count}',
+    tabHints: {
+      today: 'Výdaje, vrátenia a dovozy na dnes, zoradené podľa času.',
+      all: 'Všetky rezervácie s filtrom podľa obdobia, stavu a zákazníka.',
+      deliveries: 'Dovoz a odvoz – adresy, časy, ceny a nastavenia.',
+      overdue: 'Náradie, ktoré malo byť vrátené a ešte nie je.',
+      noShows: 'Zákazník si rezervované náradie neprišiel vyzdvihnúť. Nič sa automaticky neuvoľňuje.',
+    },
+    actionColumn: 'Akcia',
+    handOutAction: 'Vydať',
+    takeBackAction: 'Prevziať',
+    detailAction: 'Detail',
+    // D-91: one table for Dnes, Oneskorené and Neprevzaté.
+    columns: { when: 'Kedy', customer: 'Zákazník', tool: 'Náradie', state: 'Stav' },
+    callAction: 'Zavolať',
+    resolveAction: 'Vyriešiť',
+    emptyHints: {
+      today: 'Dnes už nič nečaká.',
+      overdue: 'Nič nie je po termíne.',
+      noShows: 'Nikto nechýba.',
+    },
     filtersHeading: 'Filter',
     windowLabel: 'Obdobie',
     windows: {
@@ -1798,6 +1911,38 @@ export const sk = {
     questionsLoadError: 'Otázky sa nepodarilo načítať.',
   },
   // S-31 Dnes (D-79, #316): the admin's home — the Tenant's day, read-only.
+  // S-32 Prehľad (D-89, #355): the admin's home.
+  adminOverview: {
+    title: 'Prehľad',
+    greeting: { morning: 'Dobré ráno', day: 'Dobrý deň', evening: 'Dobrý večer' },
+    tilesLabel: 'Dnes',
+    tiles: { pickups: 'Výdaje dnes', returns: 'Vrátenia dnes', deliveries: 'Dovozy dnes' },
+    tileAction: 'Otvoriť →',
+    tileNext: 'Najbližší o {time} →',
+    todoHeading: 'Treba vyriešiť',
+    allWell: 'Všetko v poriadku ✓',
+    openAction: 'Otvoriť',
+    poolEmptyTitle: '{count} náradí nemá žiadny kus na prenájom',
+    poolEmptyHint: 'Na webe sú „Momentálne nedostupné“. Napr. {names}',
+    addUnitsAction: 'Pridať kusy',
+    toLabelTitle: {
+      one: '{count} kus čaká na štítok',
+      few: '{count} kusy čakajú na štítok',
+      many: '{count} kusov čaká na štítok',
+    },
+    toLabelHint: 'Po nalepení a potvrdení sa dajú prenajať.',
+    printLabelsAction: 'Tlačiť štítky',
+    planHeading: 'Dnešný plán',
+    planColumns: {
+      time: 'Čas',
+      kind: 'Čo',
+      subject: 'Náradie / adresa',
+      customer: 'Zákazník',
+      note: 'Poznámka',
+    },
+    planKinds: { pickup: 'Výdaj', return: 'Vrátenie', delivery: 'Dovoz', collection: 'Odvoz' },
+    allDay: 'Počas dňa',
+  },
   adminToday: {
     title: 'Dnes',
     loading: 'Načítavam dnešný deň…',

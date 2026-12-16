@@ -13,11 +13,11 @@ export interface AdminLink {
 
 // Order of use, not order of build (S-23).
 export const ADMIN_PRIMARY_LINKS: AdminLink[] = [
-  { to: '/admin', label: sk.operatorBar.todayLink, exact: true },
+  // S-32 (D-89, #355): Prehľad, the admin's home.
+  { to: '/admin', label: sk.operatorBar.overviewLink, exact: true },
   { to: '/admin/reservations', label: sk.operatorBar.reservationsLink },
-  { to: '/admin/delivery', label: sk.operatorBar.deliveryLink },
-  { to: '/admin/catalog', label: sk.operatorBar.catalogLink },
-  { to: '/admin/asset-registry', label: sk.operatorBar.assetRegistryLink },
+  // D-88 (#353): the AssetTypes and their units, one section.
+  { to: '/admin/naradie', label: sk.operatorBar.naradieLink },
   { to: '/admin/statistics', label: sk.operatorBar.statisticsLink },
 ]
 
@@ -84,7 +84,8 @@ export function useAdminAttention() {
   const systemProblem = computed(() => attention.value?.systemNeedsAttention === true)
 
   function linkCount(to: string): number {
-    return to === '/admin/delivery' ? deliveryWaiting.value : 0
+    // D-90 (#356): Delivery work waits under Rezervácie, its Dovozy tab.
+    return to === '/admin/reservations' ? deliveryWaiting.value : 0
   }
 
   function linkLabel(link: AdminLink): string | undefined {

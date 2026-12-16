@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { Reservation } from '../../../server/contexts/availability-reservation'
 import type { RentalAgreement } from '../../../server/contexts/handover-possession'
-import { buildAdminToday, type AdminTodayInput } from '../../../server/utils/admin-today'
+import {
+  buildAdminToday,
+  partOfDayAt,
+  type AdminTodayInput,
+} from '../../../server/utils/admin-today'
 import type { ScheduledLeg } from '../../../server/utils/delivery-schedule'
 
 const TODAY = '2026-03-10'
@@ -42,6 +46,9 @@ const leg = (overrides: Partial<ScheduledLeg>): ScheduledLeg =>
 const empty = (): AdminTodayInput => ({
   today: TODAY,
   tomorrow: TOMORROW,
+  hour: 9,
+  assetTypes: [],
+  unitSummaries: [],
   alerts: { failingJobs: [], backupNeverRan: false, erasureStale: false },
   overdue: [],
   pickups: [],
@@ -178,5 +185,79 @@ describe('buildAdminToday (S-31, D-79)', () => {
       daysOverdue: 3,
       shortfallDay: '2026-03-12',
     })
+  })
+})
+
+describe('S-32 Prehľad (D-89, D-88, D-87; #355)', () => {
+  const summary = (assetTypeId: number, over: Partial<Record<string, number | boolean>> = {}) => ({
+    assetTypeId,
+    rentable: 0,
+    out: 0,
+    toLabel: 0,
+    offline: 0,
+    poolEmpty: true,
+    ...over,
+  })
+
+  it('counts published tools nobody can rent, and units waiting for a label', () => {
+    const view = buildAdminToday({
+      ...empty(),
+      assetTypes: [
+        { id: 1, name: 'Vibračná doska', published: true },
+        { id: 2, name: 'Odvlhčovač', published: true },
+        { id: 3, name: 'Zametací stroj', published: true },
+        { id: 4, name: 'Skrytý kompresor', published: false },
+      ],
+      unitSummaries: [
+        summary(1, { rentable: 2, poolEmpty: false }),
+        summary(3, { toLabel: 2 }),
+      ],
+    })
+
+    expect(view.catalog).toEqual({
+      poolEmptyCount: 2,
+      poolEmptySample: ['Odvlhčovač', 'Zametací stroj'],
+      toLabelCount: 2,
+    })
+  })
+
+  it('plans the day: untimed day rentals first, then by time across pickups, returns and legs', () => {
+    const view = buildAdminToday({
+      ...empty(),
+      pickups: [
+        {
+          reservation: {
+            ...reservation(1, 10, TODAY, TODAY),
+            period: { startDay: TODAY, endDay: TODAY, startMinute: 600, endMinute: 720 },
+          } as Reservation,
+          ...person,
+          handlingNotice: '',
+          customerId: 1,
+        },
+        {
+          reservation: reservation(2, 20, TODAY, '2026-03-12'),
+          ...person,
+          assetTypeName: 'Píla',
+          handlingNotice: '',
+          customerId: 2,
+        },
+      ],
+      legs: [leg({ deliveryId: 5, reservationGroupId: 20, effectiveTime: '08:30' })],
+    })
+
+    expect(view.plan.map((row) => [row.kind, row.time, row.note])).toEqual([
+      ['pickup', null, 'viaDelivery'],
+      ['delivery', '08:30', 'needsCall'],
+      ['pickup', '10:00', null],
+    ])
+    expect(view.plan[1]?.subject).toBe('Hlavná 1, Jacovce')
+  })
+
+  it('greets by the Tenant’s hour', () => {
+    expect([partOfDayAt(7), partOfDayAt(12), partOfDayAt(19)]).toEqual([
+      'morning',
+      'day',
+      'evening',
+    ])
   })
 })

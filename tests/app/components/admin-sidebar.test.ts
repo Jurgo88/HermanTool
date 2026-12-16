@@ -29,9 +29,7 @@ describe('AdminSidebar (C-31, #317)', () => {
     expect(hrefs).toEqual([
       '/admin',
       '/admin/reservations',
-      '/admin/delivery',
-      '/admin/catalog',
-      '/admin/asset-registry',
+      '/admin/naradie',
       '/admin/statistics',
       '/admin/settings',
       '/admin/status',
@@ -50,10 +48,11 @@ describe('AdminSidebar (C-31, #317)', () => {
 
     const counter = sidebar.find('.admin-sidebar__counter')
     expect(counter.attributes('aria-label')).toBe('Pult, dnes 3, po termíne 1')
-    const delivery = sidebar
+    // D-90: Delivery work waits under Rezervácie.
+    const reservations = sidebar
       .findAll('nav a')
-      .find((a) => a.attributes('href') === '/admin/delivery')!
-    expect(delivery.attributes('aria-label')).toBe('Dovoz, čaká 3')
+      .find((a) => a.attributes('href') === '/admin/reservations')!
+    expect(reservations.attributes('aria-label')).toBe('Rezervácie, čaká 3')
     const status = sidebar.findAll('nav a').find((a) => a.attributes('href') === '/admin/status')!
     expect(status.text()).toContain('Problém')
   })
