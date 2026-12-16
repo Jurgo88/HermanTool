@@ -131,3 +131,47 @@ describe('getAvailabilityMonth (D-58, FR-03)', () => {
     expect(next.previousMonth).toBe('2026-10')
   })
 })
+
+describe('an empty pool is "currently unavailable", not "taken" (D-87, D-38)', () => {
+  const GRINDER = 3 // an AssetType with no unit at all
+  let repo: FakeAvailabilityReservationRepository
+
+  beforeEach(() => {
+    repo = createFakeAvailabilityReservationRepository()
+    repo.seedCapacity(SAW, 1)
+  })
+
+  const month = (assetTypeId: number) =>
+    repo.transaction((trx, getPool) =>
+      getAvailabilityMonth(trx, getPool, {
+        tenantId: tenantA,
+        assetTypeId,
+        month: '2026-10',
+        today: '2026-10-01',
+      }),
+    )
+
+  it('flags an AssetType with no unit in the pool', async () => {
+    const calendar = await month(GRINDER)
+    expect(calendar.poolEmpty).toBe(true)
+  })
+
+  it('keeps a fully reserved AssetType as "none", not unavailable', async () => {
+    await checkoutReservationGroup(repo, {
+      tenantId: tenantA,
+      lines: [{ assetTypeId: SAW, period: { startDay: '2026-10-05', endDay: '2026-10-06' } }],
+    })
+    const calendar = await month(SAW)
+
+    expect(calendar.poolEmpty).toBe(false)
+    expect(calendar.days.find((d) => d.day === '2026-10-05')?.level).toBe('none')
+  })
+
+  it('lists which AssetTypes have a unit, never how many', async () => {
+    repo.seedCapacity(DRILL, 4)
+    const withPool = await repo.readAssetTypeIdsWithPool(tenantA)
+
+    expect([...withPool].sort()).toEqual([DRILL, SAW])
+    expect(withPool.has(GRINDER)).toBe(false)
+  })
+})

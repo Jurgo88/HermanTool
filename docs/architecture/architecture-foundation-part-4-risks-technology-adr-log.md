@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.21, `D-85`; in §16.22, `D-86`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.21, `D-85`; in §16.22, `D-86`; in §16.23, `D-87`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -362,6 +362,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-84** | **Once a returned Asset is back in the pool, its Reservation stops holding capacity from the next 30-minute slot to the end of its period: the rest of that day and every later day are released, at once and automatically. The paid period and the price do not change and nothing is refunded. Return to the pool no longer waits for the day after the period.** | P4 §16.20 | accepted — owner decision 14 Dec 2026; supersedes D-09 (and FR-05's "rejoins the pool the following day"); OQ #1 stays open |
 | **D-85** | **D-65's limit is three active on-site ReservationGroups per contact, not one.** | P4 §16.21 | accepted — owner decision 14 Dec 2026; amends D-65 |
 | **D-86** | **Production deploys from a `production` branch, moved to `main` only by a manual release that requires green CI, fast-forwards, and applies migrations before the code.** | P4 §16.22 | accepted — owner decision 16 Dec 2026; amends D-30's trigger; builds R-03's mitigation |
+| **D-87** | **An AssetType whose pool is 0 is shown as "Momentálne nedostupné" with the shop's contact, listed last on S-01; never as a month of "taken" days. Derived, never stored.** | P4 §16.23 | accepted — owner decision 16 Dec 2026 |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -1258,6 +1259,23 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 **Consequence:** scheduled jobs call the deployed API, so a job workflow merged to `main` before its endpoint is released fails until the release. Release both together.
 
 **Revisit when:** the Tenant moves to a paid Netlify plan, or a rehearsal Supabase project exists (R-05) — then a release can rehearse migrations there first.
+
+## 16.23 An AssetType with no unit is "currently unavailable" (16 December 2026)
+
+### D-87 — An empty pool is shown as "Momentálne nedostupné", never as "taken" (S-01, S-02)
+
+**Context:** 21 of the 71 imported AssetTypes have no Asset yet, so their D-38 pool is 0. The S-02 calendar measured every day against that pool and painted the whole month "obsadené". A Visitor read it as "everything is rented out" — a claim about demand that is false: there is nothing to rent at all.
+
+**Considered:** (a) leave it; (b) unpublish AssetTypes without units; (c) keep them published and say "currently unavailable", with the shop's contact; (d) show the calendar with a note.
+
+**Trade-offs:** (a) misinforms. (b) hides tools the Tenant wants to show and is lost the day a unit is registered, by someone who has to remember to republish. (d) still shows a month of "taken" next to a sentence saying otherwise.
+
+**Recommended: (c).** Owner decision 16 Dec 2026.
+- An AssetType whose pool (Rentable + InPossession + UnderInspection, D-38) is 0 carries `poolEmpty: true` on the public list, the S-02 detail, the month calendar and the per-period availability. It says whether a unit exists, never how many.
+- S-02 shows "Momentálne nedostupné" and the shop's phone and e-mail in place of the calendar and the reservation controls. S-01 shows the same words as a derived badge and lists these AssetTypes after every one that can be rented, keeping the catalog order within each half.
+- A pool of one or more that is fully reserved stays `none` — "obsadené" is true there.
+- Nothing is stored: `poolEmpty` is derived on every read (FR-28), and checkout is unchanged — D-33's hold already refuses a pool of 0.
+- `selectable` keeps its meaning, "not before today". A `none` day stays selectable because an hourly Reservation may still fit it (D-67, #288); the calendar already refuses `none` in day mode.
 
 ## Appendix — Open Questions
 

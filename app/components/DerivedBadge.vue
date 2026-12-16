@@ -4,9 +4,11 @@
   stored state gets. The visual difference IS the difference between a
   fact the system stores and a fact it computes; this rule has no
   exceptions. Slot holds the label (real sk.ts copy, D-20 — wording
-  varies by context: "Po termíne", "Nedostavil sa", "Chýba 2 dni"). -->
+  varies by context: "Po termíne", "Nedostavil sa", "Chýba 2 dni").
+  `muted`: a derived fact that is no alarm — "Momentálne nedostupné" on the
+  public catalog (D-87). -->
 <script setup lang="ts">
-withDefaults(defineProps<{ tone?: 'overdue' | 'noshow' }>(), { tone: 'overdue' })
+withDefaults(defineProps<{ tone?: 'overdue' | 'noshow' | 'muted' }>(), { tone: 'overdue' })
 </script>
 
 <template>
@@ -35,5 +37,10 @@ withDefaults(defineProps<{ tone?: 'overdue' | 'noshow' }>(), { tone: 'overdue' }
 .derived-badge--noshow {
   border-color: var(--ht-derived-noshow);
   color: var(--ht-derived-noshow);
+}
+
+.derived-badge--muted {
+  border-color: var(--ht-ink-muted);
+  color: var(--ht-ink-muted);
 }
 </style>

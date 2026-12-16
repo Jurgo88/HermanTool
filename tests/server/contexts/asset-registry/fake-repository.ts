@@ -91,6 +91,18 @@ export function createFakeAssetRegistryRepository(): FakeAssetRegistryRepository
         ).length
       },
 
+      async listAssetTypeIdsWithPool(tenantId) {
+        return new Set(
+          target.assets
+            .filter(
+              (a) =>
+                a.tenantId === tenantId &&
+                (a.status === 'rentable' || a.status === 'in_possession' || a.status === 'under_inspection'),
+            )
+            .map((a) => a.assetTypeId),
+        )
+      },
+
       async getAsset(tenantId, assetId) {
         const asset = target.assets.find((a) => a.tenantId === tenantId && a.id === assetId)
         return asset ? { ...asset } : null

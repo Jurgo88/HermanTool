@@ -150,6 +150,10 @@ export interface AvailabilityReservationRepository {
   // `transaction` (D-33).
   readRentablePoolCount: CapacitySource
 
+  // D-87: which AssetTypes have any unit in the pool, for the browse list
+  // (one read, not one per AssetType). Display only, like the above.
+  readAssetTypeIdsWithPool(tenantId: TenantId): Promise<Set<number>>
+
   // FR-42: "today's pickups" — Confirmed Reservations whose RentalPeriod
   // begins on `day`. Only Confirmed: a Pending Reservation starting today
   // is not a real commitment yet (unpaid), and Cancelled/Expired ones
@@ -496,6 +500,9 @@ export function createPostgresAvailabilityReservationRepository(
 
     readRentablePoolCount: (tenantId, assetTypeId) =>
       createPostgresAssetRegistryRepository(sql).getRentablePoolCount(tenantId, assetTypeId),
+
+    readAssetTypeIdsWithPool: (tenantId) =>
+      createPostgresAssetRegistryRepository(sql).listAssetTypeIdsWithPool(tenantId),
 
     async listReservationsStartingOn(tenantId, day) {
       const rows = await sql<ReservationRow[]>`

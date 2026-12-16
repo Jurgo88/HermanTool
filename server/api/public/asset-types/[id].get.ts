@@ -9,6 +9,7 @@ import {
   translateCatalogError,
 } from '../../../utils/catalog-deps'
 import { applyOnlinePaymentDiscount } from '../../../contexts/payments'
+import { createAvailabilityReservationDeps } from '../../../utils/availability-reservation-deps'
 import { getSeededTenantId } from '../../../utils/tenant'
 import { getTenantSettings } from '../../../utils/tenant-settings'
 import { isOnlinePaymentEnabled } from '../../../utils/online-payment'
@@ -21,14 +22,16 @@ import { catalogImageUrls, primaryCatalogImageUrl } from '../../../utils/catalog
 export default defineEventHandler(async (event) => {
   const assetTypeId = getAssetTypeIdParam(event)
   const { repo, sql, close } = createCatalogDeps(event)
+  const availability = createAvailabilityReservationDeps(event)
 
   try {
     const tenantId = await getSeededTenantId(sql)
     const assetType = await getPublishedAssetType(repo, { tenantId, assetTypeId })
-    const [accessories, compatible, settings] = await Promise.all([
+    const [accessories, compatible, settings, pool] = await Promise.all([
       listPublishedAccessoriesOf(repo, { tenantId, principalId: assetTypeId }),
       listPublishedCompatibleOf(repo, { tenantId, assetTypeId }),
       getTenantSettings(sql, tenantId),
+      availability.repo.readRentablePoolCount(tenantId, assetTypeId),
     ])
     // D-65: "25 €/deň · pri platbe online 22,50 €" — computed here, never
     // in the browser. Null when the Tenant has set no discount (OQ #31).
@@ -46,6 +49,9 @@ export default defineEventHandler(async (event) => {
       depositAmount: assetType.depositAmount,
       // D-67 (#288): null = day rental only.
       hourlyRate: assetType.hourlyRate,
+      // D-87: no unit at all — S-02 says "currently unavailable" instead of
+      // a month of "taken" days. Whether, never how many (D-38).
+      poolEmpty: pool === 0,
       powerSourceId: assetType.powerSourceId,
       useAreaIds: assetType.useAreaIds,
       specifications: assetType.specifications,
@@ -73,6 +79,6 @@ export default defineEventHandler(async (event) => {
   } catch (err) {
     translateCatalogError(err)
   } finally {
-    await close()
+    await Promise.all([close(), availability.close()])
   }
 })

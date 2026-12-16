@@ -54,6 +54,9 @@ interface AssetTypeDetailView {
   accessories: AccessoryView[]
   // D-62: standalone AssetTypes suggested alongside this one.
   compatible: CompatibleAssetTypeView[]
+  // D-87: no unit to rent at all — say so and how to reach the shop,
+  // instead of a month of "taken" days.
+  poolEmpty: boolean
 }
 
 const route = useRoute()
@@ -69,6 +72,8 @@ const [{ data: assetType, error: loadError }, { data: firstMonth }] = await Prom
 if (loadError.value?.statusCode === 404) {
   throw createError({ statusCode: 404, statusMessage: 'Not found', fatal: true })
 }
+// D-87: the phone and e-mail for an AssetType that is currently unavailable.
+const { data: shopInfo } = await useShopInfo()
 
 const calendar = ref<CalendarMonth | null>(firstMonth.value ?? null)
 const calendarStatus = ref<'loading' | 'loaded' | 'error'>(firstMonth.value ? 'loaded' : 'loading')
@@ -420,6 +425,33 @@ const modeGroupId = useId()
         </section>
 
         <div class="detail__side">
+          <!-- D-87: no unit at all is "currently unavailable", never "taken". -->
+          <section
+            v-if="assetType.poolEmpty"
+            class="detail__card"
+            aria-labelledby="detail-unavailable-heading"
+          >
+            <h2 id="detail-unavailable-heading" class="detail__card-heading">
+              {{ sk.assetTypeDetail.poolEmptyHeading }}
+            </h2>
+            <p class="detail__note">{{ sk.assetTypeDetail.poolEmptyText }}</p>
+            <dl v-if="shopInfo && (shopInfo.phoneHref || shopInfo.email)" class="detail__contact">
+              <template v-if="shopInfo.phone && shopInfo.phoneHref">
+                <dt>{{ sk.shopInfo.phoneLabel }}</dt>
+                <dd>
+                  <a :href="shopInfo.phoneHref">{{ shopInfo.phone }}</a>
+                </dd>
+              </template>
+              <template v-if="shopInfo.email">
+                <dt>{{ sk.shopInfo.emailLabel }}</dt>
+                <dd>
+                  <a :href="`mailto:${shopInfo.email}`">{{ shopInfo.email }}</a>
+                </dd>
+              </template>
+            </dl>
+          </section>
+
+          <template v-else>
           <section class="detail__card" aria-labelledby="detail-reserve-heading">
             <h2 id="detail-reserve-heading" class="detail__card-heading">
               {{ sk.assetTypeDetail.reserveHeading }}
@@ -636,6 +668,7 @@ const modeGroupId = useId()
             @add="addCompatible"
             @move-period="movePeriod"
           />
+          </template>
         </div>
 
         <section
@@ -890,6 +923,21 @@ const modeGroupId = useId()
 .detail__card-heading {
   margin: 0;
   font-size: var(--ht-text-4);
+}
+
+.detail__contact {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--ht-space-1) var(--ht-space-3);
+  margin: 0;
+}
+
+.detail__contact dt {
+  color: var(--ht-ink-muted);
+}
+
+.detail__contact dd {
+  margin: 0;
 }
 
 .detail__mode {

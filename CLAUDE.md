@@ -89,6 +89,10 @@ NORMATIVE. Read it before implementing anything non-trivial.
   `main`; `release.yml` (run by hand) needs green CI, fast-forwards only,
   applies migrations first, then pushes `main` → `production`. Never commit
   to `production` directly.
+- Part 4 §16.23 — an AssetType with an empty pool (no unit) is
+  "Momentálne nedostupné" with the shop's contact, listed last on S-01,
+  never a month of "obsadené" (D-87); `poolEmpty` is derived, whether-not-
+  how-many (D-38)
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)

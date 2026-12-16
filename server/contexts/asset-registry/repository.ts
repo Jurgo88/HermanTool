@@ -47,6 +47,11 @@ export interface AssetRegistryRepository {
   // today.
   getRentablePoolCount(tenantId: TenantId, assetTypeId: number): Promise<number>
 
+  // D-87: the AssetTypes whose pool (as above) is not empty, in one read —
+  // for a browse list that must not ask once per AssetType. Says only
+  // whether there is a unit, never how many.
+  listAssetTypeIdsWithPool(tenantId: TenantId): Promise<Set<number>>
+
   getAsset(tenantId: TenantId, assetId: number): Promise<Asset | null>
 
   // W9/F10, issue #9 follow-up: registration (single or bulk) leaves an
@@ -239,6 +244,15 @@ export function createPostgresAssetRegistryRepository(
           and status in ('rentable', 'in_possession', 'under_inspection')
       `
       return Number(rows[0]!.count)
+    },
+
+    async listAssetTypeIdsWithPool(tenantId) {
+      const rows = await sql<{ asset_type_id: number }[]>`
+        select distinct asset_type_id from assets
+        where tenant_id = ${tenantId}
+          and status in ('rentable', 'in_possession', 'under_inspection')
+      `
+      return new Set(rows.map((row) => Number(row.asset_type_id)))
     },
 
     async getAsset(tenantId, assetId) {

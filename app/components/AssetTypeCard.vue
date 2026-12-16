@@ -14,6 +14,8 @@ defineProps<{
   // empty = none. A strip on the image, so every card keeps its height;
   // the full text is on S-02.
   handlingNotice?: string
+  // D-87: no unit to rent at all — a derived fact, never "taken".
+  poolEmpty?: boolean
 }>()
 </script>
 
@@ -39,6 +41,9 @@ defineProps<{
     <span class="asset-type-card__rate">
       <MoneyAmount :amount="dayRate" /> {{ sk.publicCatalog.perDaySuffix }}
     </span>
+    <DerivedBadge v-if="poolEmpty" tone="muted" class="asset-type-card__unavailable">
+      {{ sk.publicCatalog.poolEmptyBadge }}
+    </DerivedBadge>
   </NuxtLink>
 </template>
 
@@ -98,6 +103,10 @@ defineProps<{
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+.asset-type-card__unavailable {
+  align-self: flex-start;
 }
 
 .asset-type-card__notice {
