@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.21, `D-85`; in §16.22, `D-86`; in §16.23, `D-87`; in §16.24, `D-88`; in §16.25, `D-89`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.21, `D-85`; in §16.22, `D-86`; in §16.23, `D-87`; in §16.24, `D-88`; in §16.25, `D-89`; in §16.26, `D-90`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -365,6 +365,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-87** | **An AssetType whose pool is 0 is shown as "Momentálne nedostupné" with the shop's contact, listed last on S-01; never as a month of "taken" days. Derived, never stored.** | P4 §16.23 | accepted — owner decision 16 Dec 2026 |
 | **D-88** | **One admin section, Náradie, for an AssetType and its units (S-19 + S-20); adding a tool ends with its unit count, registered right after; W9 unchanged.** | P4 §16.24 | accepted — owner decision 16 Dec 2026 |
 | **D-89** | **`S-32` Prehľad replaces `S-31` Dnes at `/admin`: greeting, three tiles, "Treba vyriešiť" with only what applies, "Dnešný plán" in server order. Menu: Prehľad · Rezervácie · Náradie · Štatistiky, "▶ Pult" apart.** | P4 §16.25 | accepted — owner decision 16 Dec 2026; amends D-79 |
+| **D-90** | **Rezervácie holds the tabs Dnes · Všetky · Dovozy · Oneskorené · Neprevzaté (S-30 + S-29 + the counter's Overdue/NoShow data); Dovoz leaves the menu; no second logic.** | P4 §16.26 | accepted — owner decision 16 Dec 2026 |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -1311,6 +1312,22 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 - `GET /api/admin/today` gains `partOfDay`, `catalog` (pool-empty count with up to three names, units to label) and `plan`. Nothing is stored.
 - **Menu** (`S-23`): Prehľad · Rezervácie · Náradie · Štatistiky; the counter entry stays a separate, highlighted "▶ Pult"; settings, status, PIN and logout stay behind the Operator's name (FR-34, D-16). The phone behaviour of #312 (sideways scroll, active link in view) is unchanged.
 - D-79's other terms stand: read-only, the counter is still the post-login destination.
+
+## 16.26 Rezervácie: one menu entry, five tabs (16 December 2026)
+
+### D-90 — Rezervácie holds Dnes · Všetky · Dovozy · Oneskorené · Neprevzaté; Dovoz leaves the menu
+
+**Context:** Delivery was its own menu entry (`S-29`, `/admin/delivery`), and Overdue and NoShow were reachable only through the counter (`/admin/counter/overdue`, `/admin/counter/no-shows`). Everything about Reservations was in three places.
+
+**Considered:** (a) keep the entries and cross-link them; (b) one entry, Rezervácie, with tabs; (c) fold the lists into `S-32`.
+
+**Trade-offs:** (a) keeps the menu long and the Operator guessing. (c) turns a read-only home into a workplace. (b) is a change of navigation only — the data and every rule stay where they are.
+
+**Recommended: (b).** Owner decision 16 Dec 2026.
+- `/admin/reservations` has tabs, kept in the URL (`?tab=`), with counts: **Dnes** (the plan of `S-32` with an action per row — Vydať / Prevziať → the counter, Detail → Dovozy), **Všetky** (the `S-30` list, its filter beside the tab in the URL; an older filter link without a tab opens here), **Dovozy** (`S-29` unchanged, PIN-gated as before), **Oneskorené** and **Neprevzaté** (derived, FR-28; worded and with `C-08` badges, the counts dashed red and orange, never colour alone).
+- Dnes, Oneskorené and Neprevzaté read `GET /api/admin/today`, which composes the same views as the counter's lists — no second logic. The counter keeps its own Overdue and NoShow pages (`S-08`).
+- `/admin/delivery` redirects to the Dovozy tab; Delivery work waiting is counted on Rezervácie in the menu. The menu is now Prehľad · Rezervácie · Náradie · Štatistiky (D-89).
+- No cancel action anywhere (OQ #1); a NoShow releases nothing (D-17).
 
 ## Appendix — Open Questions
 

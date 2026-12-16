@@ -1,347 +1,488 @@
 <script setup lang="ts">
-// S-30 Rezervácie: read-only list of Reservations grouped by
-// ReservationGroup (D-13) — one Customer, one payment, one row per
-// Reservation because each owns its RentalPeriod. Two clocks per row
-// (TwoClockRow, C-16): the stored commercial state as a solid StateChip
-// (FR-28) and the physical side derived from the RentalAgreement. No
-// actions here beyond pointing at the counter; cancelling waits on OQ #1.
-// Days and states come from the server; the filter lives in the URL.
+// Rezervácie (D-90, #356; S-30 + S-29): everything about Reservations under
+// one menu entry, as tabs kept in the URL — Dnes, Všetky (the S-30 list),
+// Dovozy (S-29), Oneskorené and Neprevzaté. Dnes, Oneskorené and Neprevzaté
+// read GET /api/admin/today, which composes the same views as S-08, the
+// counter's Overdue and NoShow lists and S-32 — no second logic (FR-28:
+// Overdue and NoShow are derived, worded and badged, never colour alone).
+// Read-only: every row links to where the work is done.
 import { sk } from '~/i18n/sk'
-import { formatDateTime, formatDay, formatRentalPeriod } from '~/utils/format'
 import { getErrorCode } from '~/utils/error-code'
-import { phoneHref } from '~/utils/phone'
 import {
-  ALL_STATES,
-  filterFromQuery,
-  filterToQuery,
-  type ReservationListFilter,
-  type ReservationStateView,
-} from '~/utils/reservation-list-filter'
+  formatClockTime,
+  formatCount,
+  formatDay,
+  formatLateMinutes,
+  formatRentalPeriod,
+} from '~/utils/format'
+import { phoneHref } from '~/utils/phone'
+import { FILTER_QUERY_KEYS } from '~/utils/reservation-list-filter'
 
 definePageMeta({ layout: 'admin' })
 
-type PossessionView = 'not_handed_out' | 'with_customer' | 'returned' | 'lost'
+interface PeriodView {
+  startDay: string
+  endDay: string
+  startMinute?: number
+  endMinute?: number
+}
 
-interface EntryView {
+interface OverdueView {
+  reservationId: number
+  assetId: number
+  assetTypeName: string
+  customerName: string
+  customerPhone: string | null
+  period: PeriodView
+  daysOverdue: number
+  lateMinutes: number | null
+  shortfallDay: string | null
+}
+
+interface NoShowView {
   reservationId: number
   assetTypeName: string
-  period: { startDay: string; endDay: string; startMinute?: number; endMinute?: number }
-  state: ReservationStateView
-  pendingExpiresAt: string | null
-  possession: PossessionView
-  rentalAgreementId: number | null
-  pickupToday: boolean
+  customerName: string
+  customerPhone: string | null
+  period: PeriodView
 }
 
-interface GroupView {
-  reservationGroupId: number
-  paymentMethod: 'online' | 'on_site'
-  hasDelivery: boolean
-  customer: { id: number; name: string | null; phone: string | null } | null
-  reservations: EntryView[]
+interface PlanRowView {
+  key: string
+  kind: 'pickup' | 'return' | 'delivery' | 'collection'
+  time: string | null
+  subject: string
+  customerName: string | null
+  note: 'viaDelivery' | 'viaCollection' | 'needsCall' | 'needsPrice' | 'feeToAttest' | null
 }
 
-interface ListView {
-  today: string
-  fromDay: string
-  toDay: string
-  truncated: boolean
-  groups: GroupView[]
+interface TodayView {
+  plan: PlanRowView[]
+  overdue: OverdueView[]
+  noShows: NoShowView[]
+  deliveries: unknown[]
 }
 
-const MAX_ROWS = 500
+const TABS = ['today', 'all', 'deliveries', 'overdue', 'noShows'] as const
+type Tab = (typeof TABS)[number]
 
-const handleAuthError = useOperatorAuthError()
 const route = useRoute()
 const router = useRouter()
 const requestFetch = useRequestFetch()
+const handleAuthError = useOperatorAuthError()
 
-const form = reactive<ReservationListFilter>(filterFromQuery(route.query))
-const list = ref<ListView | null>(null)
-const status = ref<'idle' | 'loading' | 'error'>('idle')
-const errorMessage = ref<string | null>(null)
+// A link with an S-30 filter but no tab (older bookmarks) opens Všetky.
+const tab = computed<Tab>(() => {
+  const value = route.query.tab as Tab
+  if (TABS.includes(value)) return value
+  return FILTER_QUERY_KEYS.some((key) => route.query[key] !== undefined) ? 'all' : 'today'
+})
 
-function errorText(err: unknown): string {
-  const code = getErrorCode(err)
-  return (
-    (code ? (sk.errors.operator as Record<string, string>)[code] : undefined) ??
-    sk.adminReservations.loadError
-  )
-}
+const day = ref<TodayView | null>(null)
+const errorCode = ref<string | null>(null)
 
 async function load() {
-  status.value = 'loading'
-  errorMessage.value = null
   try {
-    const filter = filterFromQuery(route.query)
-    list.value = await requestFetch<ListView>('/api/admin/reservations', {
-      query: { window: filter.window, ...filterToQuery(filter), states: filter.states.join(',') },
-    })
-    status.value = 'idle'
-  } catch (err) {
+    day.value = await requestFetch<TodayView>('/api/admin/today')
+    errorCode.value = null
+  } catch (err: unknown) {
     if ((await handleAuthError(err)) !== 'unhandled') return
-    errorMessage.value = errorText(err)
-    status.value = 'error'
+    errorCode.value = getErrorCode(err) ?? 'UNKNOWN'
   }
 }
 
 await load()
 
-watch(
-  () => route.query,
-  (query) => {
-    Object.assign(form, filterFromQuery(query))
-    load()
-  },
-)
+function onVisibilityChange() {
+  if (document.visibilityState === 'visible') load()
+}
+onMounted(() => document.addEventListener('visibilitychange', onVisibilityChange))
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisibilityChange))
 
-function apply() {
-  const next = filterToQuery(form)
-  // Same filter again: the URL does not change, so reload by hand.
-  if (JSON.stringify(next) === JSON.stringify(filterToQuery(filterFromQuery(route.query)))) {
-    load()
-    return
+const counts = computed<Record<Tab, number | null>>(() => ({
+  today: day.value?.plan.length ?? null,
+  all: null,
+  deliveries: day.value?.deliveries.length ?? null,
+  overdue: day.value?.overdue.length ?? null,
+  noShows: day.value?.noShows.length ?? null,
+}))
+
+function tabId(value: Tab) {
+  return `reservations-tab-${value}`
+}
+
+async function setTab(next: Tab, moveFocus = false) {
+  // Leaving Všetky drops its filter from the URL; it comes back as set.
+  await router.replace({ query: next === 'all' ? { ...route.query, tab: next } : { tab: next } })
+  if (moveFocus) {
+    await nextTick()
+    document.getElementById(tabId(next))?.focus()
   }
-  router.replace({ query: next })
 }
 
-function toggleState(state: ReservationStateView, checked: boolean) {
-  form.states = checked
-    ? ALL_STATES.filter((s) => s === state || form.states.includes(s))
-    : form.states.filter((s) => s !== state)
+function onTabKeydown(event: KeyboardEvent) {
+  const index = TABS.indexOf(tab.value)
+  const next =
+    event.key === 'ArrowRight'
+      ? TABS[(index + 1) % TABS.length]
+      : event.key === 'ArrowLeft'
+        ? TABS[(index - 1 + TABS.length) % TABS.length]
+        : event.key === 'Home'
+          ? TABS[0]
+          : event.key === 'End'
+            ? TABS[TABS.length - 1]
+            : undefined
+  if (next) {
+    event.preventDefault()
+    void setTab(next, true)
+  }
 }
 
-const stateTone = (state: ReservationStateView) => state
-
-function customerLabel(group: GroupView): string {
-  if (!group.customer) return sk.adminReservations.unknownCustomer
-  return group.customer.name ?? sk.adminReservations.erasedCustomer
+function tabLabel(value: Tab): string {
+  const count = counts.value[value]
+  return count === null || count === 0
+    ? sk.adminReservations.tabs[value]
+    : sk.adminReservations.tabCount
+        .replace('{label}', sk.adminReservations.tabs[value])
+        .replace('{count}', String(count))
 }
 
-const rowCount = computed(
-  () => list.value?.groups.reduce((sum, g) => sum + g.reservations.length, 0) ?? 0,
-)
+// Dnes: what each row asks of the Operator, and where.
+function planAction(row: PlanRowView): { label: string; to: string } {
+  if (row.kind === 'pickup') return { label: sk.adminReservations.handOutAction, to: '/admin/counter' }
+  if (row.kind === 'return') return { label: sk.adminReservations.takeBackAction, to: '/admin/counter' }
+  return { label: sk.adminReservations.detailAction, to: '/admin/reservations?tab=deliveries' }
+}
+
+function overdueMeta(entry: OverdueView): string {
+  const late =
+    entry.lateMinutes !== null
+      ? sk.adminToday.lateBy.replace('{time}', formatLateMinutes(entry.lateMinutes))
+      : formatCount(entry.daysOverdue, sk.adminToday.daysOverdue)
+  const shortfall = entry.shortfallDay
+    ? ` · ${sk.adminToday.shortfallFrom.replace('{day}', formatDay(entry.shortfallDay))}`
+    : ''
+  return `${formatRentalPeriod(entry.period)} · ${late}${shortfall}`
+}
 </script>
 
 <template>
-  <div class="reservations-admin">
-    <h1 class="reservations-admin__title">{{ sk.adminReservations.title }}</h1>
+  <div class="reservations-page">
+    <h1 class="reservations-page__title">{{ sk.adminReservations.title }}</h1>
 
-    <section class="reservations-admin__card" aria-labelledby="reservations-filter-heading">
-      <h2 id="reservations-filter-heading">{{ sk.adminReservations.filtersHeading }}</h2>
-      <form class="reservations-admin__filters" @submit.prevent="apply">
-        <AppField :label="sk.adminReservations.windowLabel">
-          <template #default="slotProps">
-            <select :id="slotProps.id" v-model="form.window">
-              <option value="upcoming">{{ sk.adminReservations.windows.upcoming }}</option>
-              <option value="current">{{ sk.adminReservations.windows.current }}</option>
-              <option value="custom">{{ sk.adminReservations.windows.custom }}</option>
-            </select>
-          </template>
-        </AppField>
-        <template v-if="form.window === 'custom'">
-          <AppField :label="sk.adminReservations.fromLabel">
-            <template #default="slotProps">
-              <input :id="slotProps.id" v-model="form.from" type="date" required />
-            </template>
-          </AppField>
-          <AppField :label="sk.adminReservations.toLabel">
-            <template #default="slotProps">
-              <input :id="slotProps.id" v-model="form.to" type="date" required />
-            </template>
-          </AppField>
-        </template>
-        <AppField :label="sk.adminReservations.searchLabel">
-          <template #default="slotProps">
-            <input :id="slotProps.id" v-model="form.q" type="search" maxlength="100" />
-          </template>
-        </AppField>
-        <fieldset class="reservations-admin__states">
-          <legend>{{ sk.adminReservations.statesLabel }}</legend>
-          <label v-for="state in ALL_STATES" :key="state" class="reservations-admin__state">
-            <input
-              type="checkbox"
-              :checked="form.states.includes(state)"
-              @change="toggleState(state, ($event.target as HTMLInputElement).checked)"
-            />
-            {{ sk.adminReservations.states[state] }}
-          </label>
-        </fieldset>
-        <AppButton type="submit" :pending="status === 'loading'">
-          {{ sk.adminReservations.applyAction }}
-        </AppButton>
-      </form>
-    </section>
+    <div class="reservations-page__tabs" role="tablist" :aria-label="sk.adminReservations.tabsLabel">
+      <button
+        v-for="value in TABS"
+        :id="tabId(value)"
+        :key="value"
+        type="button"
+        role="tab"
+        class="reservations-page__tab"
+        :aria-controls="`${tabId(value)}-panel`"
+        :aria-selected="tab === value"
+        :tabindex="tab === value ? 0 : -1"
+        @click="setTab(value)"
+        @keydown="onTabKeydown"
+      >
+        {{ sk.adminReservations.tabs[value] }}
+        <span
+          v-if="counts[value]"
+          class="reservations-page__count"
+          :class="{
+            'reservations-page__count--overdue': value === 'overdue',
+            'reservations-page__count--noshow': value === 'noShows',
+          }"
+          :aria-label="tabLabel(value)"
+          >{{ counts[value] }}</span
+        >
+      </button>
+    </div>
 
-    <section class="reservations-admin__card" aria-live="polite">
-      <AppAlert v-if="status === 'error'" :message="errorMessage" />
-      <AppButton v-if="status === 'error'" variant="secondary" @click="load">
-        {{ sk.adminReservations.retryAction }}
-      </AppButton>
+    <AppAlert v-if="errorCode" :code="errorCode" />
 
-      <template v-else-if="list">
-        <p class="reservations-admin__note">
-          {{
-            sk.adminReservations.rangeSummary
-              .replace('{from}', formatDay(list.fromDay))
-              .replace('{to}', formatDay(list.toDay))
-          }}
+    <section
+      :id="`${tabId(tab)}-panel`"
+      class="reservations-page__panel"
+      role="tabpanel"
+      :aria-labelledby="tabId(tab)"
+    >
+      <p class="reservations-page__hint">{{ sk.adminReservations.tabHints[tab] }}</p>
+
+      <!-- Dnes: pickups, returns and legs, in the server's order. -->
+      <template v-if="tab === 'today' && day">
+        <p v-if="day.plan.length === 0" class="reservations-page__hint">
+          {{ sk.adminToday.nothingWaiting }}
         </p>
-        <AppAlert
-          v-if="list.truncated"
-          variant="warn"
-          :message="sk.adminReservations.truncated.replace('{count}', String(MAX_ROWS))"
-        />
-        <EmptyState v-if="rowCount === 0" :message="sk.adminReservations.empty" />
+        <AppTable v-else>
+          <thead>
+            <tr>
+              <th scope="col">{{ sk.adminOverview.planColumns.time }}</th>
+              <th scope="col">{{ sk.adminOverview.planColumns.kind }}</th>
+              <th scope="col">{{ sk.adminOverview.planColumns.subject }}</th>
+              <th scope="col">{{ sk.adminOverview.planColumns.customer }}</th>
+              <th scope="col">{{ sk.adminOverview.planColumns.note }}</th>
+              <th scope="col">
+                <span class="reservations-page__visually-hidden">{{
+                  sk.adminReservations.actionColumn
+                }}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in day.plan" :key="row.key">
+              <td class="reservations-page__time">
+                {{ row.time ? formatClockTime(row.time) : sk.adminOverview.allDay }}
+              </td>
+              <td>{{ sk.adminOverview.planKinds[row.kind] }}</td>
+              <td>{{ row.subject }}</td>
+              <td>{{ row.customerName ?? '' }}</td>
+              <td>
+                <DerivedBadge
+                  v-if="
+                    row.note === 'needsCall' ||
+                    row.note === 'needsPrice' ||
+                    row.note === 'feeToAttest'
+                  "
+                  :tone="row.note === 'needsCall' ? 'noshow' : 'overdue'"
+                >
+                  {{ sk.adminToday[row.note] }}
+                </DerivedBadge>
+                <template v-else-if="row.note">{{ sk.adminToday[row.note] }}</template>
+              </td>
+              <td class="reservations-page__action-cell">
+                <NuxtLink :to="planAction(row).to" class="reservations-page__action">{{
+                  planAction(row).label
+                }}</NuxtLink>
+              </td>
+            </tr>
+          </tbody>
+        </AppTable>
+      </template>
 
-        <ul v-else class="reservations-admin__groups">
-          <li
-            v-for="group in list.groups"
-            :key="group.reservationGroupId"
-            class="reservations-admin__group"
-          >
-            <p class="reservations-admin__group-head">
-              <strong>{{ customerLabel(group) }}</strong>
-              <a v-if="group.customer?.phone" :href="phoneHref(group.customer.phone)">{{
-                sk.adminReservations.callCustomerAction.replace('{phone}', group.customer.phone)
-              }}</a>
-              <span class="reservations-admin__note">
-                · {{ sk.adminReservations.paymentMethods[group.paymentMethod] }}
-              </span>
-              <StateChip
-                v-if="group.hasDelivery"
-                tone="neutral"
-                :label="sk.adminReservations.deliveryBadge"
-              />
-            </p>
+      <AdminReservationList v-else-if="tab === 'all'" />
 
-            <TwoClockRow
-              v-for="entry in group.reservations"
-              :key="entry.reservationId"
-              :title="entry.assetTypeName"
-              :expected-label="sk.adminReservations.expectedLabel"
-              :expected-value="formatRentalPeriod(entry.period)"
-              :actual-label="sk.adminReservations.actualLabel"
-              :actual-value="sk.adminReservations.possession[entry.possession]"
-            >
-              <div class="reservations-admin__entry-extra">
-                <StateChip
-                  :tone="stateTone(entry.state)"
-                  :label="sk.adminReservations.states[entry.state]"
-                />
-                <span v-if="entry.pendingExpiresAt" class="reservations-admin__note">
-                  {{
-                    sk.adminReservations.pendingUntil.replace(
-                      '{time}',
-                      formatDateTime(entry.pendingExpiresAt),
-                    )
-                  }}
-                </span>
-                <NuxtLink v-if="entry.pickupToday" to="/admin/counter">
-                  {{ sk.adminReservations.handOverAction }}
-                </NuxtLink>
-              </div>
-            </TwoClockRow>
+      <AdminDeliverySchedule v-else-if="tab === 'deliveries'" />
+
+      <!-- Oneskorené: derived Overdue (FR-28), ranked shortfall first (FR-29). -->
+      <template v-else-if="tab === 'overdue' && day">
+        <EmptyState v-if="day.overdue.length === 0" :message="sk.adminReservations.overdueEmpty" />
+        <ul v-else class="reservations-page__rows">
+          <li v-for="entry in day.overdue" :key="entry.reservationId" class="reservations-page__row">
+            <div class="reservations-page__row-main">
+              <p class="reservations-page__row-title">
+                <DerivedBadge>{{ sk.adminToday.overdueBadge }}</DerivedBadge>
+                {{ entry.assetTypeName }} — {{ entry.customerName }}
+              </p>
+              <p class="reservations-page__row-meta">{{ overdueMeta(entry) }}</p>
+            </div>
+            <span class="reservations-page__row-actions">
+              <a
+                v-if="entry.customerPhone"
+                :href="phoneHref(entry.customerPhone)"
+                class="reservations-page__action"
+              >
+                {{ sk.adminCounter.callCustomerAction.replace('{phone}', entry.customerPhone) }}
+              </a>
+              <NuxtLink
+                :to="`/admin/counter/assets/${entry.assetId}`"
+                class="reservations-page__action"
+                >{{ sk.adminToday.openAssetAction }}</NuxtLink
+              >
+            </span>
           </li>
         </ul>
       </template>
 
-      <p v-else-if="status === 'loading'" aria-busy="true">{{ sk.adminReservations.loading }}</p>
+      <!-- Neprevzaté: derived NoShow (D-17) — nothing is released; no cancel (OQ #1). -->
+      <template v-else-if="tab === 'noShows' && day">
+        <EmptyState v-if="day.noShows.length === 0" :message="sk.adminReservations.noShowsEmpty" />
+        <ul v-else class="reservations-page__rows">
+          <li v-for="entry in day.noShows" :key="entry.reservationId" class="reservations-page__row">
+            <div class="reservations-page__row-main">
+              <p class="reservations-page__row-title">
+                <DerivedBadge tone="noshow">{{ sk.adminToday.noShowBadge }}</DerivedBadge>
+                {{ entry.assetTypeName }} — {{ entry.customerName }}
+              </p>
+              <p class="reservations-page__row-meta">{{ formatRentalPeriod(entry.period) }}</p>
+            </div>
+            <span class="reservations-page__row-actions">
+              <a
+                v-if="entry.customerPhone"
+                :href="phoneHref(entry.customerPhone)"
+                class="reservations-page__action"
+              >
+                {{ sk.adminCounter.callCustomerAction.replace('{phone}', entry.customerPhone) }}
+              </a>
+              <NuxtLink to="/admin/counter/no-shows" class="reservations-page__action">{{
+                sk.adminReservations.toCounterNoShows
+              }}</NuxtLink>
+            </span>
+          </li>
+        </ul>
+      </template>
     </section>
   </div>
 </template>
 
 <style scoped>
-.reservations-admin {
+.reservations-page {
   display: flex;
   flex-direction: column;
   gap: var(--ht-space-4);
   padding: var(--ht-space-5) var(--ht-space-4);
 }
 
-.reservations-admin__title {
+.reservations-page__title {
   margin: 0;
   font-size: var(--ht-text-5);
 }
 
-.reservations-admin__card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ht-space-3);
-  padding: var(--ht-space-4);
-  background: var(--ht-surface);
-  border: var(--ht-line-width) solid var(--ht-line);
-  border-radius: var(--ht-radius-card);
-}
-
-.reservations-admin__card h2 {
-  margin: 0;
-  font-size: var(--ht-text-4);
-}
-
-.reservations-admin__filters {
+.reservations-page__tabs {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--ht-space-3);
+  gap: var(--ht-space-1);
+  border-bottom: var(--ht-line-width) solid var(--ht-line);
 }
 
-.reservations-admin__states {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ht-space-3);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.reservations-admin__states legend {
-  padding: 0;
-  margin-bottom: var(--ht-space-1);
-  font-size: var(--ht-text-2);
-}
-
-.reservations-admin__state {
+.reservations-page__tab {
   display: inline-flex;
   align-items: center;
-  gap: var(--ht-space-1);
-}
-
-.reservations-admin__note {
-  margin: 0;
+  gap: var(--ht-space-2);
+  min-height: var(--ht-hit-min);
+  padding: 0 var(--ht-space-4);
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: calc(-1 * var(--ht-line-width));
+  background: none;
   color: var(--ht-ink-muted);
-  font-size: var(--ht-text-2);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.reservations-admin__groups {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.reservations-page__tab[aria-selected='true'] {
+  color: var(--ht-ink);
+  border-bottom-color: var(--ht-brand);
+}
+
+.reservations-page__tab:focus-visible,
+.reservations-page__action:focus-visible {
+  outline: var(--ht-focus-ring-width) solid var(--ht-signal-deep);
+  outline-offset: var(--ht-focus-ring-offset);
+}
+
+/* Derived counts: dashed outline (C-08), the number in words for a reader. */
+.reservations-page__count {
+  min-width: 1.5em;
+  padding: 0 var(--ht-space-1);
+  border: var(--ht-line-width) solid var(--ht-line);
+  border-radius: var(--ht-radius-plate);
+  font-family: var(--ht-font-condensed);
+  font-size: var(--ht-text-1);
+  text-align: center;
+}
+
+.reservations-page__count--overdue {
+  border: var(--ht-line-width) dashed var(--ht-derived-overdue);
+  color: var(--ht-derived-overdue);
+}
+
+.reservations-page__count--noshow {
+  border: var(--ht-line-width) dashed var(--ht-derived-noshow);
+  color: var(--ht-derived-noshow);
+}
+
+.reservations-page__panel {
   display: flex;
   flex-direction: column;
   gap: var(--ht-space-4);
 }
 
-.reservations-admin__group {
+.reservations-page__hint {
+  margin: 0;
+  color: var(--ht-ink-muted);
+}
+
+.reservations-page__time {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.reservations-page__action-cell {
+  text-align: right;
+}
+
+.reservations-page__action {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ht-hit-min);
+  padding: 0 var(--ht-space-3);
+  border: var(--ht-line-width) solid var(--ht-line);
+  border-radius: var(--ht-radius-card);
+  color: var(--ht-ink);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.reservations-page__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--ht-surface);
+  border: var(--ht-line-width) solid var(--ht-line);
+  border-radius: var(--ht-radius-card);
+}
+
+.reservations-page__row {
   display: flex;
-  flex-direction: column;
-  gap: var(--ht-space-2);
-  padding-top: var(--ht-space-3);
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ht-space-2) var(--ht-space-4);
+  padding: var(--ht-space-3) var(--ht-space-4);
   border-top: var(--ht-line-width) solid var(--ht-line);
 }
 
-.reservations-admin__group-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ht-space-2);
+.reservations-page__row:first-child {
+  border-top: 0;
+}
+
+.reservations-page__row-main {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+
+.reservations-page__row-title,
+.reservations-page__row-meta {
   margin: 0;
 }
 
-.reservations-admin__entry-extra {
+.reservations-page__row-title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ht-space-2);
+  font-weight: 600;
+}
+
+.reservations-page__row-meta {
+  color: var(--ht-ink-muted);
+  font-size: var(--ht-text-2);
+}
+
+.reservations-page__row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ht-space-3);
+}
+
+.reservations-page__visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 </style>

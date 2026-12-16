@@ -30,7 +30,7 @@ const groups = [
   {
     id: 'operations',
     heading: sk.operatorBar.sidebar.groups.operations,
-    links: ['/admin', '/admin/reservations', '/admin/delivery'].map(byPath),
+    links: ['/admin', '/admin/reservations'].map(byPath),
   },
   {
     id: 'offer',

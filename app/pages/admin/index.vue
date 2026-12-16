@@ -204,19 +204,19 @@ const tiles = computed(() =>
           id: 'pickups',
           label: sk.adminOverview.tiles.pickups,
           count: day.value.pickups.length,
-          to: '/admin/counter',
+          to: '/admin/reservations?tab=today',
         },
         {
           id: 'returns',
           label: sk.adminOverview.tiles.returns,
           count: day.value.returns.length,
-          to: '/admin/counter',
+          to: '/admin/reservations?tab=today',
         },
         {
           id: 'deliveries',
           label: sk.adminOverview.tiles.deliveries,
           count: day.value.deliveries.length,
-          to: '/admin/delivery',
+          to: '/admin/reservations?tab=deliveries',
         },
       ]
     : [],
@@ -337,7 +337,7 @@ const tiles = computed(() =>
               >
                 {{ sk.adminCounter.callCustomerAction.replace('{phone}', entry.customerPhone) }}
               </a>
-              <NuxtLink to="/admin/counter/no-shows" class="overview__action">{{
+              <NuxtLink to="/admin/reservations?tab=noShows" class="overview__action">{{
                 sk.adminOverview.openAction
               }}</NuxtLink>
             </span>

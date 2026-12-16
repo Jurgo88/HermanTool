@@ -565,7 +565,6 @@ export const sk = {
     statisticsLink: 'Štatistiky',
     reservationsLink: 'Rezervácie',
     settingsLink: 'Nastavenia',
-    deliveryLink: 'Dovoz',
     statusLink: 'Stav systému',
     pinLink: 'Môj PIN',
     counterLink: 'Pult',
@@ -1614,6 +1613,30 @@ export const sk = {
   // S-29 (D-66): the Operator's Delivery and Collection surface.
   adminReservations: {
     title: 'Rezervácie',
+    // D-90 (#356): everything about Reservations under one menu entry.
+    tabsLabel: 'Pohľady na rezervácie',
+    tabs: {
+      today: 'Dnes',
+      all: 'Všetky',
+      deliveries: 'Dovozy',
+      overdue: 'Oneskorené',
+      noShows: 'Neprevzaté',
+    },
+    tabCount: '{label}, {count}',
+    tabHints: {
+      today: 'Výdaje, vrátenia a dovozy na dnes, zoradené podľa času.',
+      all: 'Všetky rezervácie s filtrom podľa obdobia, stavu a zákazníka.',
+      deliveries: 'Dovoz a odvoz – adresy, časy, ceny a nastavenia.',
+      overdue: 'Náradie, ktoré malo byť vrátené a ešte nie je.',
+      noShows: 'Zákazník si rezervované náradie neprišiel vyzdvihnúť. Nič sa automaticky neuvoľňuje.',
+    },
+    actionColumn: 'Akcia',
+    handOutAction: 'Vydať',
+    takeBackAction: 'Prevziať',
+    detailAction: 'Detail',
+    overdueEmpty: 'Nič nie je po termíne.',
+    noShowsEmpty: 'Nikto nechýba.',
+    toCounterNoShows: 'Otvoriť na pulte',
     filtersHeading: 'Filter',
     windowLabel: 'Obdobie',
     windows: {
