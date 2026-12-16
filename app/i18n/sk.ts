@@ -638,6 +638,8 @@ export const sk = {
     useAreaGroup: 'Oblasť použitia',
     clearFilters: 'Zrušiť filtre',
     loading: 'Načítavam katalóg…',
+    // D-87: an AssetType with no unit to rent — a derived fact, not "taken".
+    poolEmptyBadge: 'Momentálne nedostupné',
     loadError: 'Katalóg sa nepodarilo načítať.',
     retryAction: 'Skúsiť znova',
     empty: 'Zatiaľ nie je publikované žiadne náradie.',
@@ -707,6 +709,10 @@ export const sk = {
     depositLabel: 'Záloha',
     depositInline: 'záloha {amount} v hotovosti pri prevzatí',
     reserveHeading: 'Kedy ho potrebujete?',
+    // D-87: in place of the calendar when there is no unit to rent.
+    poolEmptyHeading: 'Momentálne nedostupné',
+    poolEmptyText:
+      'Toto náradie teraz nemáme na požičanie. Ak ho potrebujete, ozvite sa nám – poradíme vám s náhradou alebo s termínom.',
     rateChip: '{amount} / deň',
     // D-65: shown only when the Tenant has set a discount for paying online.
     onlineRateChip: 'pri platbe online {amount}',

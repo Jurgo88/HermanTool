@@ -22,6 +22,8 @@ interface AssetTypeView {
   useAreaIds: number[]
   imageUrl: string | null
   handlingNotice: string
+  // D-87: listed last by the server, with a "currently unavailable" badge.
+  poolEmpty: boolean
 }
 
 interface ClassificationView {
@@ -96,6 +98,7 @@ function clearSelection() {
           :day-rate="assetType.dayRate"
           :image-url="assetType.imageUrl"
           :handling-notice="assetType.handlingNotice"
+          :pool-empty="assetType.poolEmpty"
         />
       </li>
     </ul>

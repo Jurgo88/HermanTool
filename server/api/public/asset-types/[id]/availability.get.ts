@@ -59,7 +59,10 @@ export default defineEventHandler(async (event) => {
       period,
     })
 
-    return { assetTypeId, days: perDay }
+    // D-87: an empty pool is "currently unavailable", not "taken".
+    const poolEmpty = (await availability.repo.readRentablePoolCount(tenantId, assetTypeId)) === 0
+
+    return { assetTypeId, poolEmpty, days: perDay }
   } catch (err) {
     translateAvailabilityReservationError(err)
   } finally {

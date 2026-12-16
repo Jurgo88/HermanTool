@@ -278,6 +278,9 @@ export function createFakeAvailabilityReservationRepository(): FakeAvailabilityR
 
       readRentablePoolCount: async (_tenantId, assetTypeId) => target.capacities.get(assetTypeId) ?? 0,
 
+      readAssetTypeIdsWithPool: async () =>
+        new Set([...target.capacities].filter(([, pool]) => pool > 0).map(([id]) => id)),
+
       async listReservationsStartingOn(tenantId, day) {
         return target.reservations
           .filter((r) => r.tenantId === tenantId && r.period.startDay === day && r.state === 'confirmed')

@@ -22,6 +22,10 @@ export interface AvailabilityDay {
 
 export interface AvailabilityMonth {
   month: string
+  // D-87: the AssetType has no unit in the pool at all (D-38) — nothing is
+  // out, there is simply nothing to rent. Every day then reads `none`, but
+  // a Visitor must be told "currently unavailable", never "taken".
+  poolEmpty: boolean
   // null when the previous month is entirely in the past.
   previousMonth: string | null
   nextMonth: string
@@ -71,6 +75,7 @@ export async function getAvailabilityMonth(
   const previousMonth = shiftMonth(month, -1)
   return {
     month,
+    poolEmpty: pool === 0,
     previousMonth: previousMonth >= monthOfDay(today) ? previousMonth : null,
     nextMonth: shiftMonth(month, 1),
     days: calendar,

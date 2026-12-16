@@ -62,5 +62,20 @@ describe('AssetTypeCard (C-23)', () => {
 
     expect(card.find('.asset-type-card__notice').exists()).toBe(false)
   })
+
+  // D-87: no unit to rent is a derived fact, said in words — never "taken".
+  it('marks an AssetType with an empty pool as currently unavailable', async () => {
+    const card = await mountSuspended(AssetTypeCard, {
+      props: { ...base, imageUrl: null, poolEmpty: true },
+    })
+
+    expect(card.find('.derived-badge').text()).toBe(sk.publicCatalog.poolEmptyBadge)
+  })
+
+  it('shows no badge when the pool has a unit', async () => {
+    const card = await mountSuspended(AssetTypeCard, { props: { ...base, imageUrl: null } })
+
+    expect(card.find('.derived-badge').exists()).toBe(false)
+  })
 })
 
