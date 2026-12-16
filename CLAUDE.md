@@ -101,6 +101,9 @@ NORMATIVE. Read it before implementing anything non-trivial.
   tiles, „Treba vyriešiť“ (only what applies, incl. tools without units and
   units to label), „Dnešný plán“ ordered by the server; menu Prehľad ·
   Rezervácie · Náradie · Štatistiky, „▶ Pult“ apart
+- Part 4 §16.26 — Rezervácie tabs (D-90): Dnes · Všetky (S-30) · Dovozy
+  (S-29, `/admin/delivery` redirects) · Oneskorené · Neprevzaté, the last two
+  from the same derived views as the counter
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)
