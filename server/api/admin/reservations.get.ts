@@ -8,6 +8,7 @@ import {
   listReservationRows,
   parseReservationListQuery,
 } from '../../utils/reservation-list-view'
+import { listExcludedReservationGroupIds } from '../../utils/statistics-exclusion'
 
 // S-30 Rezervácie: read-only, scoped to the signed-in Operator's
 // Tenant (FR-33). "Today" is the Tenant's day, never the browser's (D-51).
@@ -32,12 +33,22 @@ export default defineEventHandler(async (event) => {
 
   const sql = getSharedDatabaseClient(useRuntimeConfig(event).databaseUrl)
   const { rows, truncated } = await listReservationRows(sql, { tenantId: operator.tenantId, query })
+  const groups = groupReservationRows(rows, today)
+  // D-94: which groups the Operator kept out of Štatistiky.
+  const excluded = await listExcludedReservationGroupIds(
+    sql,
+    operator.tenantId,
+    groups.map((g) => g.reservationGroupId),
+  )
   return {
     today,
     fromDay: query.fromDay,
     toDay: query.toDay,
     states: query.states,
     truncated,
-    groups: groupReservationRows(rows, today),
+    groups: groups.map((g) => ({
+      ...g,
+      excludedFromStatistics: excluded.has(g.reservationGroupId),
+    })),
   }
 })

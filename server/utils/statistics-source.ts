@@ -3,6 +3,11 @@
 // where they already answer the question, read-only SQL over Payments'
 // and Handover & Possession's tables where they publish no read for it.
 // Nothing here writes. Every query filters by tenant_id (FR-33).
+//
+// D-94: a ReservationGroup the Operator kept out of Štatistiky (the owner's
+// own trials) is left out of everything that happened in a range —
+// Reservations, Payments, on-site attestations. The "now" figures (open
+// Possessions, deposits held) stay physical facts and still count it.
 import type postgres from 'postgres'
 import { createMonetaryAmount, type MonetaryAmount, type TenantId } from '../contexts/_shared'
 import {
@@ -12,6 +17,7 @@ import {
 } from '../contexts/availability-reservation'
 import { createPostgresCatalogRepository } from '../contexts/catalog'
 import type { ReportedReservation, ReportingSource } from '../contexts/utilisation-reporting'
+import { excludedReservationGroupIds } from './statistics-exclusion'
 
 const formatDay = (date: Date) => date.toISOString().slice(0, 10)
 
@@ -63,6 +69,7 @@ export function createPostgresReportingSource(sql: postgres.Sql): ReportingSourc
         from reservations
         where tenant_id = ${tenantId} and state = 'confirmed'
           and start_day <= ${period.endDay}::date and end_day >= ${period.startDay}::date
+          and reservation_group_id not in (${excludedReservationGroupIds(sql, tenantId)})
         order by id
       `
       return rows.map(mapReservation)
@@ -76,6 +83,7 @@ export function createPostgresReportingSource(sql: postgres.Sql): ReportingSourc
         from reservations
         where tenant_id = ${tenantId} and state = 'confirmed'
           and reservation_group_id in ${sql(reservationGroupIds)}
+          and reservation_group_id not in (${excludedReservationGroupIds(sql, tenantId)})
         order by id
       `
       return rows.map(mapReservation)
@@ -91,6 +99,7 @@ export function createPostgresReportingSource(sql: postgres.Sql): ReportingSourc
           (updated_at at time zone ${TENANT_TIME_ZONE})::date as day
         from payments
         where tenant_id = ${tenantId} and status = 'succeeded'
+          and reservation_group_id not in (${excludedReservationGroupIds(sql, tenantId)})
           and (updated_at at time zone ${TENANT_TIME_ZONE})::date
             between ${period.startDay}::date and ${period.endDay}::date
         order by id
@@ -111,6 +120,7 @@ export function createPostgresReportingSource(sql: postgres.Sql): ReportingSourc
           (p.attested_at at time zone ${TENANT_TIME_ZONE})::date as day
         from on_site_payments p
         where p.tenant_id = ${tenantId}
+          and p.reservation_group_id not in (${excludedReservationGroupIds(sql, tenantId)})
           and not exists (
             select 1 from on_site_payments s
             where s.tenant_id = p.tenant_id and s.supersedes_id = p.id

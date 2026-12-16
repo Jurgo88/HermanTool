@@ -44,20 +44,36 @@ async function submit() {
 
 <template>
   <main class="admin-pin">
-    <h1>{{ sk.adminPin.title }}</h1>
-    <p>{{ sk.adminPin.intro }}</p>
+    <h1 class="admin-pin__title">{{ sk.adminPin.title }}</h1>
+    <p class="admin-pin__intro">{{ sk.adminPin.intro }}</p>
     <AppAlert :code="errorCode" :message="errorMessage" />
-    <p v-if="success">{{ sk.adminPin.success }}</p>
+    <AppAlert v-if="success" variant="ok" :message="sk.adminPin.success" />
 
-    <form @submit.prevent="submit">
+    <form class="admin-pin__card" @submit.prevent="submit">
       <AppField :label="sk.adminPin.pinLabel">
         <template #default="slotProps">
-          <input :id="slotProps.id" v-model="pin" type="password" inputmode="numeric" autocomplete="off" minlength="4" required />
+          <input
+            :id="slotProps.id"
+            v-model="pin"
+            type="password"
+            inputmode="numeric"
+            autocomplete="off"
+            minlength="4"
+            required
+          />
         </template>
       </AppField>
       <AppField :label="sk.adminPin.confirmLabel">
         <template #default="slotProps">
-          <input :id="slotProps.id" v-model="confirmPin" type="password" inputmode="numeric" autocomplete="off" minlength="4" required />
+          <input
+            :id="slotProps.id"
+            v-model="confirmPin"
+            type="password"
+            inputmode="numeric"
+            autocomplete="off"
+            minlength="4"
+            required
+          />
         </template>
       </AppField>
       <AppButton type="submit" variant="primary" :pending="submitting">
@@ -69,11 +85,41 @@ async function submit() {
 
 <style scoped>
 .admin-pin {
-  max-width: 420px;
+  box-sizing: border-box;
+  /* Admin review (D-95): aligned with the bar like every admin page. */
+  max-width: var(--ht-admin-page-width);
   margin: 0 auto;
-  padding: var(--ht-space-5);
+  padding: var(--ht-space-5) var(--ht-space-4) var(--ht-space-7);
   display: flex;
   flex-direction: column;
   gap: var(--ht-space-4);
+}
+
+.admin-pin > * {
+  max-width: 28rem;
+}
+
+.admin-pin__title {
+  margin: 0;
+  font-size: var(--ht-text-5);
+}
+
+.admin-pin__intro {
+  margin: 0;
+  color: var(--ht-ink-muted);
+}
+
+.admin-pin__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: var(--ht-space-4);
+  background: var(--ht-surface);
+  border: var(--ht-line-width) solid var(--ht-line);
+  border-radius: var(--ht-radius-card);
+}
+
+.admin-pin__card :deep(.app-field) {
+  align-self: stretch;
 }
 </style>

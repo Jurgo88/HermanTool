@@ -249,6 +249,16 @@
   --ht-table-head-case: none;
   --ht-table-head-tracking: normal;
   --ht-table-head-line: var(--ht-line);
+  /* Admin review (D-95): figures in the body face like the public surface,
+   * and form labels in sentence case like every other admin label. */
+  --ht-font-money: var(--ht-font-sans);
+  /* A popover (C-39) lifts off the flat cards. */
+  --ht-shadow-raised: 0 8px 24px rgb(20 24 27 / 14%);
+  --ht-field-label-font: var(--ht-font-sans);
+  --ht-field-label-case: none;
+  --ht-field-label-tracking: normal;
+  --ht-field-label-size: var(--ht-text-2);
+  --ht-field-label-ink: var(--ht-ink);
 }
 
 /* AssetTag label sheet (S-20, FR-26; issue #130). A4, 3 × 7 = 21 labels of

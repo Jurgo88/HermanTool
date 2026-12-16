@@ -5,12 +5,14 @@
 // Reservation because each owns its RentalPeriod. Two clocks per row
 // (TwoClockRow, C-16): the stored commercial state as a solid StateChip
 // (FR-28) and the physical side derived from the RentalAgreement. No
-// actions here beyond pointing at the counter; cancelling waits on OQ #1.
+// actions here beyond pointing at the counter and keeping a group out of
+// Štatistiky (D-94, C-38); cancelling waits on OQ #1.
 // Days and states come from the server; the filter lives in the URL.
 import { sk } from '~/i18n/sk'
 import { formatCount, formatDateTime, formatDay, formatRentalPeriod } from '~/utils/format'
 import { getErrorCode } from '~/utils/error-code'
 import { phoneHref } from '~/utils/phone'
+import type { StatisticsExclusionTarget } from '~/components/StatisticsExclusionDialog.vue'
 import {
   ALL_STATES,
   filterFromQuery,
@@ -38,6 +40,7 @@ interface GroupView {
   hasDelivery: boolean
   customer: { id: number; name: string | null; phone: string | null } | null
   reservations: EntryView[]
+  excludedFromStatistics: boolean
 }
 
 interface ListView {
@@ -119,6 +122,50 @@ const stateTone = (state: ReservationStateView) => state
 function customerLabel(group: GroupView): string {
   if (!group.customer) return sk.adminReservations.unknownCustomer
   return group.customer.name ?? sk.adminReservations.erasedCustomer
+}
+
+// D-94: keep a group out of Štatistiky (dialog), or put it back (one click,
+// reversible). The mark shows only once the server confirmed it.
+const exclusionTarget = ref<StatisticsExclusionTarget | null>(null)
+const restoring = ref<number | null>(null)
+const restoreError = ref<{ groupId: number; code: string } | null>(null)
+
+function setExcluded(groupId: number, excluded: boolean) {
+  const group = list.value?.groups.find((g) => g.reservationGroupId === groupId)
+  if (group) group.excludedFromStatistics = excluded
+}
+
+function openExclusion(group: GroupView) {
+  exclusionTarget.value = {
+    reservationGroupId: group.reservationGroupId,
+    customerName: customerLabel(group),
+    assetTypeNames: group.reservations.map((r) => r.assetTypeName),
+  }
+}
+
+function onExcluded(groupId: number) {
+  setExcluded(groupId, true)
+  exclusionTarget.value = null
+}
+
+async function restore(group: GroupView) {
+  restoring.value = group.reservationGroupId
+  restoreError.value = null
+  try {
+    await $fetch(`/api/admin/reservation-groups/${group.reservationGroupId}/statistics-exclusion`, {
+      method: 'POST',
+      body: { excluded: false, note: '' },
+    })
+    setExcluded(group.reservationGroupId, false)
+  } catch (err) {
+    if ((await handleAuthError(err)) !== 'unhandled') return
+    restoreError.value = {
+      groupId: group.reservationGroupId,
+      code: getErrorCode(err) ?? 'UNKNOWN',
+    }
+  } finally {
+    restoring.value = null
+  }
 }
 
 const rowCount = computed(
@@ -231,6 +278,9 @@ const rowCount = computed(
                     <StatusPill v-if="group.hasDelivery" tone="info">{{
                       sk.adminReservations.deliveryBadge
                     }}</StatusPill>
+                    <StatusPill v-if="group.excludedFromStatistics" tone="warn">{{
+                      sk.adminReservations.excludedBadge
+                    }}</StatusPill>
                     <RowAction
                       v-if="group.customer?.phone"
                       class="reservations-admin__call"
@@ -244,7 +294,28 @@ const rowCount = computed(
                       "
                       >{{ sk.adminReservations.callAction }}</RowAction
                     >
+                    <!-- D-95: the rare action behind „⋯“, not text on every row. -->
+                    <RowMenu
+                      class="reservations-admin__exclusion"
+                      :label="
+                        sk.adminReservations.moreActions.replace('{name}', customerLabel(group))
+                      "
+                      :entries="[
+                        group.excludedFromStatistics
+                          ? {
+                              key: 'include',
+                              text: sk.adminReservations.includeShort,
+                              disabled: restoring === group.reservationGroupId,
+                            }
+                          : { key: 'exclude', text: sk.adminReservations.excludeShort },
+                      ]"
+                      @select="(key) => (key === 'include' ? restore(group) : openExclusion(group))"
+                    />
                   </span>
+                  <AppAlert
+                    v-if="restoreError?.groupId === group.reservationGroupId"
+                    :code="restoreError.code"
+                  />
                 </th>
               </tr>
               <tr v-for="entry in group.reservations" :key="entry.reservationId">
@@ -283,6 +354,12 @@ const rowCount = computed(
 
       <p v-else-if="status === 'loading'" aria-busy="true">{{ sk.adminReservations.loading }}</p>
     </div>
+
+    <StatisticsExclusionDialog
+      :target="exclusionTarget"
+      @close="exclusionTarget = null"
+      @excluded="onExcluded"
+    />
   </div>
 </template>
 
@@ -417,8 +494,13 @@ const rowCount = computed(
   font-weight: 400;
 }
 
-.reservations-admin__call {
+.reservations-admin__call,
+.reservations-admin__exclusion {
   margin-left: auto;
+}
+
+.reservations-admin__call + .reservations-admin__exclusion {
+  margin-left: 0;
 }
 
 .reservations-admin__tool {
