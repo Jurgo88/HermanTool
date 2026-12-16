@@ -43,10 +43,9 @@ describe('AssetTypeUnits (C-33, D-88)', () => {
     // Another tool's unit is not listed here.
     expect(units.text()).not.toContain('RS-0009')
 
-    const add = units
-      .findAll('button')
-      .find((button) => button.text() === sk.adminAssetTypeUnits.addAction.replace('{count}', '1'))!
-    await add.trigger('click')
+    const add = units.find('form.asset-type-units__add')
+    expect(add.text()).toContain(sk.adminAssetTypeUnits.addAction.replace('{count}', '1'))
+    await add.trigger('submit')
 
     await vi.waitFor(() => expect(units.text()).toContain('RS-0050'))
     expect(registered.at(-1)).toEqual({ csv: `${DRILL},1` })
