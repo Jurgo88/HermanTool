@@ -41,6 +41,16 @@
   --ht-derived-overdue: #b3261e;
   --ht-derived-noshow: #b85c00;
 
+  /* Pale fills for the admin's status pills (D-91, the 16 December 2026
+   * design). Each pairs with the ink beside it, measured on its wash:
+   * --ht-ok 4.9:1, --ht-info 5.6:1, --ht-warn-ink 6.4:1, --ht-danger 5.3:1,
+   * --ht-ink-muted on --ht-surface-sunk 5.4:1 (NFR-11). */
+  --ht-ok-wash: #e3f2ea;
+  --ht-info-wash: #d8ecf8;
+  --ht-warn-wash: #fdf0e3;
+  --ht-warn-ink: #8a4500;
+  --ht-danger-wash: #fbe4e2;
+
   /* Geometry */
   --ht-radius-plate: 2px; /* identifiers, chips, inputs */
   --ht-radius-card: 8px;
@@ -206,6 +216,30 @@
   --ht-on-brand-glass: rgb(255 255 255 / 16%);
   /* How far content rises into a hero band above it. */
   --ht-hero-overlap: calc(var(--ht-space-7) * 2);
+}
+
+/* Admin surface (D-91, owner decision 16 December 2026): the design of
+ * 16 December — a light bar and sidebar, the Rent Star blue marking where
+ * the Operator is and what the main action is. Like the public surface, the
+ * signal re-points at the brand, so components need no surface branch; the
+ * counter (S-08) keeps its own dark palette and yellow. Flat cards with a
+ * hairline, no shadow; the designer's 8 px. */
+[data-surface='admin'] {
+  --ht-brand-deep: #2b2f8f;
+  --ht-brand: #1f5fa8;
+  --ht-on-brand: #ffffff;
+  /* The active menu entry's fill; --ht-brand on it ≈5.0:1. */
+  --ht-brand-tint: #d8ecf8;
+  --ht-signal: var(--ht-brand);
+  --ht-on-signal: var(--ht-on-brand);
+  --ht-signal-deep: var(--ht-brand-deep);
+  --ht-paper: #f6f8fb;
+  --ht-radius-plate: 8px;
+  --ht-radius-card: 8px;
+  --ht-radius-tile: 8px;
+  --ht-button-radius: var(--ht-radius-tile);
+  --ht-button-primary-bg: var(--ht-brand);
+  --ht-button-primary-hover: var(--ht-brand-deep);
 }
 
 /* AssetTag label sheet (S-20, FR-26; issue #130). A4, 3 × 7 = 21 labels of

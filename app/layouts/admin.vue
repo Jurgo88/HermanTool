@@ -15,7 +15,7 @@ usePwaHead('operator', 'public')
 </script>
 
 <template>
-  <div class="admin-surface">
+  <div class="admin-surface" data-surface="admin">
     <!-- S-23: the top bar below 1280 px, the sidebar (C-31, #317) from 1280 px.
       The bar comes first: it loads the signed-in Operator the sidebar shows. -->
     <OperatorBar />

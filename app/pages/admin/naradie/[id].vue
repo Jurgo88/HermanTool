@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// Náradie detail (D-88, D-87, W9, FR-37, FR-25; S-19 + S-20; #353): one
-// AssetType on its own page — its data in the S-19 editor (which keeps its
-// own sections: basics with the price and deposit, classification, content,
-// photographs) and its units (C-33). The header says how the tool stands on
+// Náradie detail (D-88, D-91, D-87, W9, FR-37, FR-25; S-19 + S-20; #353):
+// one AssetType on its own page, as the design of 16 December — tabs
+// Základné (name, description, classification, content), Cena a záloha,
+// Fotky (one S-19 editor shown a part at a time, so a save keeps every
+// tab's edits) and Kusy (C-33). The header says how the tool stands on
 // the public web, derived from its units (D-87). Publishing and hiding stay
 // here, hiding behind ConfirmAction (C-19). Every request goes through the
 // same Nitro routes as before (requireOperator); a 401 asks for the password
@@ -89,8 +90,12 @@ const webState = computed<'hidden' | 'poolEmpty' | 'available'>(() => {
 
 // --- Tabs, kept in the address ---
 
-type Tab = 'data' | 'units'
-const tab = computed<Tab>(() => (route.query.tab === 'units' ? 'units' : 'data'))
+const TABS = ['basics', 'price', 'photos', 'units'] as const
+type Tab = (typeof TABS)[number]
+const tab = computed<Tab>(() =>
+  TABS.includes(route.query.tab as Tab) ? (route.query.tab as Tab) : 'basics',
+)
+const editorPart = computed(() => (tab.value === 'units' ? 'basics' : tab.value))
 // D-88 (#354): opened right after "+ Pridať náradie" registered its units.
 const printOnOpen = route.query.print === '1'
 
@@ -100,7 +105,7 @@ function tabId(value: Tab) {
 
 async function setTab(next: Tab, moveFocus = false) {
   await router.replace({
-    query: { ...route.query, tab: next === 'data' ? undefined : next, print: undefined },
+    query: { ...route.query, tab: next === 'basics' ? undefined : next, print: undefined },
   })
   if (moveFocus) {
     await nextTick()
@@ -109,12 +114,27 @@ async function setTab(next: Tab, moveFocus = false) {
 }
 
 function onTabKeydown(event: KeyboardEvent) {
-  if (['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) {
+  const index = TABS.indexOf(tab.value)
+  const next =
+    event.key === 'ArrowRight'
+      ? TABS[(index + 1) % TABS.length]
+      : event.key === 'ArrowLeft'
+        ? TABS[(index - 1 + TABS.length) % TABS.length]
+        : event.key === 'Home'
+          ? TABS[0]
+          : event.key === 'End'
+            ? TABS[TABS.length - 1]
+            : undefined
+  if (next) {
     event.preventDefault()
-    const next: Tab =
-      event.key === 'Home' ? 'data' : event.key === 'End' ? 'units' : tab.value === 'data' ? 'units' : 'data'
     void setTab(next, true)
   }
+}
+
+function tabLabel(value: Tab): string {
+  return value === 'units'
+    ? sk.adminNaradie.tabs.units.replace('{count}', String(unitCount.value ?? '…'))
+    : sk.adminNaradie.tabs[value]
 }
 
 // --- Saving the editor ---
@@ -193,14 +213,20 @@ async function onUnitsChange(count: number) {
   <main class="naradie-detail">
     <div class="naradie-detail__screen">
       <NuxtLink to="/admin/naradie" class="naradie-detail__back">{{
-        sk.adminNaradie.backToList
+        sk.adminNaradie.backToListArrow
       }}</NuxtLink>
       <AppAlert :code="errorCode" />
 
       <template v-if="assetType">
         <header class="naradie-detail__head">
           <span class="naradie-detail__thumb" aria-hidden="true">
-            <img v-if="assetType.imageUrl" :src="assetType.imageUrl" alt="" width="144" height="144" />
+            <img
+              v-if="assetType.imageUrl"
+              :src="assetType.imageUrl"
+              alt=""
+              width="144"
+              height="144"
+            />
           </span>
           <div class="naradie-detail__title-block">
             <h1 class="naradie-detail__title">{{ assetType.name }}</h1>
@@ -212,20 +238,13 @@ async function onUnitsChange(count: number) {
                   formatMoney(assetType.depositAmount),
                 )
               }}
-              <span v-if="assetType.principalIds.length > 0">
+              <template v-if="assetType.principalIds.length > 0">
                 · {{ sk.adminCatalog.accessoryBadge }}
-              </span>
-            </p>
-            <p class="naradie-detail__web">
-              <StateChip
-                v-if="webState === 'hidden'"
-                tone="neutral"
-                :label="sk.adminCatalog.unpublished"
-              />
-              <DerivedBadge v-else-if="webState === 'poolEmpty'" tone="noshow">
-                {{ sk.adminNaradie.webPoolEmpty }}
-              </DerivedBadge>
-              <span v-else class="naradie-detail__web-ok">{{ sk.adminNaradie.webAvailable }}</span>
+              </template>
+              ·
+              <span :class="`naradie-detail__web naradie-detail__web--${webState}`">{{
+                sk.adminNaradie.webStates[webState]
+              }}</span>
             </p>
           </div>
           <div class="naradie-detail__head-actions">
@@ -260,32 +279,31 @@ async function onUnitsChange(count: number) {
 
         <div class="naradie-detail__tabs" role="tablist" :aria-label="sk.adminNaradie.tabsLabel">
           <button
-            v-for="section in ['data', 'units'] as const"
+            v-for="section in TABS"
             :id="tabId(section)"
             :key="section"
             type="button"
             role="tab"
             class="naradie-detail__tab"
-            :aria-controls="`${tabId(section)}-panel`"
+            :aria-controls="
+              section === 'units' ? `${tabId('units')}-panel` : 'naradie-detail-editor'
+            "
             :aria-selected="tab === section"
             :tabindex="tab === section ? 0 : -1"
             @click="setTab(section)"
             @keydown="onTabKeydown"
           >
-            {{
-              section === 'data'
-                ? sk.adminNaradie.tabs.data
-                : sk.adminNaradie.tabs.units.replace('{count}', String(unitCount ?? '…'))
-            }}
+            {{ tabLabel(section) }}
           </button>
         </div>
 
+        <!-- One editor for the three data tabs: a save keeps every tab's edits. -->
         <section
-          v-show="tab === 'data'"
-          :id="`${tabId('data')}-panel`"
+          v-show="tab !== 'units'"
+          id="naradie-detail-editor"
           class="naradie-detail__panel"
           role="tabpanel"
-          :aria-labelledby="tabId('data')"
+          :aria-labelledby="tabId(tab === 'units' ? 'basics' : tab)"
         >
           <AssetTypeEditor
             :key="editorKey"
@@ -293,12 +311,17 @@ async function onUnitsChange(count: number) {
             :power-sources="powerSources"
             :use-areas="useAreas"
             :principal-candidates="principalCandidates"
+            :part="editorPart"
             @save="save"
             @dirty-change="editorDirty = $event"
             @images-change="onImagesChange"
+            @invalid-part="setTab($event)"
           />
-          <div class="naradie-detail__save">
-            <p v-if="saved && !editorDirty" class="naradie-detail__saved" role="status">
+          <div v-if="tab !== 'photos'" class="naradie-detail__save">
+            <p v-if="editorDirty" class="naradie-detail__unsaved">
+              {{ sk.adminNaradie.unsaved }}
+            </p>
+            <p v-else-if="saved" class="naradie-detail__saved" role="status">
               {{ sk.adminCatalog.saved }}
             </p>
             <AppButton
@@ -346,7 +369,7 @@ async function onUnitsChange(count: number) {
 <style scoped>
 .naradie-detail {
   box-sizing: border-box;
-  max-width: 1100px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: var(--ht-space-5) var(--ht-space-4) var(--ht-space-7);
   display: flex;
@@ -363,6 +386,8 @@ async function onUnitsChange(count: number) {
 .naradie-detail__back {
   align-self: flex-start;
   font-size: var(--ht-text-2);
+  color: var(--ht-brand);
+  text-decoration: none;
 }
 
 .naradie-detail__head {
@@ -397,18 +422,31 @@ async function onUnitsChange(count: number) {
 
 .naradie-detail__title {
   margin: 0;
+  font-size: var(--ht-text-5);
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
-.naradie-detail__meta,
-.naradie-detail__web {
+.naradie-detail__meta {
   margin: 0;
   color: var(--ht-ink-muted);
 }
 
-.naradie-detail__web-ok {
+/* D-87: how the tool stands on the web — in words, coloured as the design. */
+.naradie-detail__web {
+  font-weight: 500;
+}
+
+.naradie-detail__web--available {
   color: var(--ht-ok);
-  font-weight: 600;
+}
+
+.naradie-detail__web--poolEmpty {
+  color: var(--ht-warn-ink);
+}
+
+.naradie-detail__web--hidden {
+  color: var(--ht-ink-muted);
 }
 
 .naradie-detail__head-actions {
@@ -419,7 +457,20 @@ async function onUnitsChange(count: number) {
 }
 
 .naradie-detail__web-link {
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ht-hit-min);
+  padding: 0 var(--ht-space-4);
+  border: var(--ht-line-width) solid var(--ht-line);
+  border-radius: var(--ht-radius-card);
+  background: var(--ht-surface);
+  color: var(--ht-ink);
+  font-family: var(--ht-button-font);
+  font-size: var(--ht-text-2);
+  font-weight: var(--ht-button-weight);
+  letter-spacing: var(--ht-button-tracking);
+  text-transform: var(--ht-button-case);
+  text-decoration: none;
 }
 
 .naradie-detail__unpublish {
@@ -447,7 +498,7 @@ async function onUnitsChange(count: number) {
 }
 
 .naradie-detail__tab[aria-selected='true'] {
-  color: var(--ht-ink);
+  color: var(--ht-brand);
   border-bottom-color: var(--ht-brand);
 }
 
@@ -469,6 +520,16 @@ async function onUnitsChange(count: number) {
   margin: 0;
   color: var(--ht-ok);
   font-weight: 600;
+}
+
+.naradie-detail__unsaved {
+  margin: 0;
+  color: var(--ht-ink-muted);
+}
+
+.naradie-detail__panel {
+  display: flex;
+  flex-direction: column;
 }
 
 @media print {

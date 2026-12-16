@@ -52,9 +52,9 @@ describe('Rezervácie tabs (D-90)', () => {
     ])
   })
 
-  it('marks Oneskorené as a derived count, in words for a reader (FR-28)', async () => {
+  it('fills the Oneskorené count red, spoken with its tab for a reader (D-91)', async () => {
     const page = await mountSuspended(ReservationsPage, { route: '/admin/reservations' })
-    const count = page.find('.reservations-page__count--overdue')
+    const count = page.find('.status-pill--danger.status-pill--solid')
 
     expect(count.text()).toBe('1')
     expect(count.attributes('aria-label')).toBe('Oneskorené, 1')
@@ -65,8 +65,10 @@ describe('Rezervácie tabs (D-90)', () => {
       route: '/admin/reservations?tab=overdue',
     })
 
-    expect(page.text()).toContain('Vibračná doska — Peter')
-    const hrefs = page.findAll('.reservations-page__row a').map((a) => a.attributes('href'))
+    const cells = page.findAll('tbody td').map((td) => td.text())
+    expect(cells.slice(1, 4)).toEqual(['Peter', 'Vibračná doska', '1 deň po termíne'])
+    expect(page.find('tbody .status-pill--danger').exists()).toBe(true)
+    const hrefs = page.findAll('tbody a').map((a) => a.attributes('href'))
     expect(hrefs).toEqual(['tel:+421911000000', '/admin/counter/assets/90'])
   })
 

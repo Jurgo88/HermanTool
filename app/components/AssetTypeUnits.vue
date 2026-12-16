@@ -83,6 +83,13 @@ function stateOf(unit: TaggedUnit): UnitState {
   return unit.status as UnitState
 }
 
+// D-91: the design's pills — a wash with its ink, the words carry the state.
+function pillTone(state: UnitState): 'ok' | 'info' | 'neutral' {
+  if (state === 'rentable') return 'ok'
+  if (state === 'in_possession' || state === 'under_inspection') return 'info'
+  return 'neutral'
+}
+
 function stateLabel(state: UnitState): string {
   return state === 'toLabel'
     ? sk.adminAssetRegistry.toLabelStatus
@@ -223,9 +230,25 @@ onMounted(() => {
           />
           <ul v-else class="asset-type-units__list">
             <li v-for="unit in tagged" :key="unit.assetId" class="asset-type-units__unit">
-              <TagCodePlate>{{ unit.tagCode }}</TagCodePlate>
-              <span :class="`asset-type-units__state asset-type-units__state--${stateOf(unit)}`">
-                {{ stateLabel(stateOf(unit)) }}
+              <svg
+                class="asset-type-units__qr"
+                width="40"
+                height="40"
+                viewBox="0 0 40 40"
+                aria-hidden="true"
+              >
+                <path
+                  d="M4 4h12v12H4zM24 4h12v12H24zM4 24h12v12H4zM8 8h4v4H8zM28 8h4v4h-4zM8 28h4v4H8zM24 24h4v4h-4zM32 24h4v4h-4zM28 28h4v4h-4zM24 32h4v4h-4zM32 32h4v4h-4z"
+                  fill="currentColor"
+                />
+              </svg>
+              <span class="asset-type-units__code">{{ unit.tagCode }}</span>
+              <span class="asset-type-units__state">
+                <span
+                  :class="`asset-type-units__pill asset-type-units__pill--${pillTone(stateOf(unit))}`"
+                >
+                  {{ stateLabel(stateOf(unit)) }}
+                </span>
               </span>
               <span class="asset-type-units__actions">
                 <AppButton
@@ -414,8 +437,8 @@ onMounted(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--ht-space-3);
-  padding: var(--ht-space-2) 0;
+  gap: var(--ht-space-4);
+  padding: var(--ht-space-3) 0;
   border-top: var(--ht-line-width) solid var(--ht-line);
 }
 
@@ -423,19 +446,41 @@ onMounted(() => {
   border-top: 0;
 }
 
+.asset-type-units__qr {
+  flex: none;
+  color: var(--ht-ink);
+}
+
+.asset-type-units__code {
+  flex: 0 1 9rem;
+  font-family: var(--ht-font-mono);
+  font-size: var(--ht-text-3);
+}
+
 .asset-type-units__state {
   flex: 1 1 8rem;
+}
+
+.asset-type-units__pill {
+  padding: 3px 10px;
+  border-radius: var(--ht-radius-pill);
+  font-size: var(--ht-text-1);
   white-space: nowrap;
 }
 
-.asset-type-units__state--rentable {
+.asset-type-units__pill--ok {
+  background: var(--ht-ok-wash);
   color: var(--ht-ok);
-  font-weight: 600;
 }
 
-.asset-type-units__state--toLabel {
-  color: var(--ht-signal-deep);
-  font-weight: 600;
+.asset-type-units__pill--info {
+  background: var(--ht-info-wash);
+  color: var(--ht-info);
+}
+
+.asset-type-units__pill--neutral {
+  background: var(--ht-surface-sunk);
+  color: var(--ht-ink-muted);
 }
 
 .asset-type-units__actions {

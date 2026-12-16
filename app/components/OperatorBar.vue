@@ -372,6 +372,55 @@ await load()
   }
 }
 
+/* D-91: the admin bar is light; the brand marks where the Operator is. The
+ * counter's bar (S-08) keeps the dark ground below. */
+.operator-bar:not(.operator-bar--counter) {
+  background: var(--ht-surface);
+  color: var(--ht-ink);
+  border-bottom: var(--ht-line-width) solid var(--ht-line);
+}
+
+.operator-bar:not(.operator-bar--counter) .operator-bar__suffix,
+.operator-bar:not(.operator-bar--counter) .operator-bar__who,
+.operator-bar:not(.operator-bar--counter) .operator-bar__logout {
+  color: var(--ht-ink-muted);
+}
+
+.operator-bar:not(.operator-bar--counter) .operator-bar__link {
+  border-bottom: 0;
+  border-radius: var(--ht-radius-card);
+  color: var(--ht-ink-muted);
+}
+
+.operator-bar:not(.operator-bar--counter) .operator-bar__link:hover,
+.operator-bar:not(.operator-bar--counter) .operator-bar__menu-toggle:hover,
+.operator-bar:not(.operator-bar--counter) .operator-bar__menu-toggle[aria-expanded='true'] {
+  background: var(--ht-surface-sunk);
+  color: var(--ht-ink);
+}
+
+.operator-bar:not(.operator-bar--counter) .operator-bar__link--active,
+.operator-bar:not(.operator-bar--counter) .operator-bar__menu-toggle--active {
+  background: var(--ht-brand-tint);
+  color: var(--ht-brand);
+  border-bottom-color: transparent;
+}
+
+.operator-bar:not(.operator-bar--counter) .operator-bar__menu-toggle {
+  border-bottom: 0;
+  border-radius: var(--ht-radius-card);
+  color: var(--ht-ink);
+}
+
+.operator-bar:not(.operator-bar--counter) .operator-bar__initials {
+  border-color: var(--ht-line);
+  color: var(--ht-ink);
+}
+
+.operator-bar:not(.operator-bar--counter) .operator-bar__count {
+  color: var(--ht-ink);
+}
+
 /* The Operator's own chrome: the counter's dark ground and yellow signal,
  * so the admin and the counter read as one application. */
 .operator-bar {

@@ -38,7 +38,10 @@ registerEndpoint('/api/catalog/classification/power-sources', () => [])
 registerEndpoint('/api/catalog/classification/use-areas', () => [])
 
 const rowNames = (page: Awaited<ReturnType<typeof mountSuspended>>) =>
-  page.findAll('.admin-catalog__row-name').map((row) => row.text())
+  page.findAll('.admin-catalog__tname').map((row) => row.text())
+
+const buttonByText = (page: Awaited<ReturnType<typeof mountSuspended>>, text: string) =>
+  page.findAll('button').find((button) => button.text() === text)!
 
 describe('Náradie list (D-88, D-87)', () => {
   it('says how many tools nobody can rent, and filters to them', async () => {
@@ -53,19 +56,28 @@ describe('Náradie list (D-88, D-87)', () => {
     expect(rowNames(page)).toEqual(['SILVERCREST odvlhčovač', 'Zametací stroj'])
   })
 
-  it('words the units of each tool, and opens it on its own page', async () => {
+  it('shows the units of each tool as worded pills, the whole row opening it (D-91)', async () => {
     const page = await mountSuspended(NaradiePage)
-    const rows = page.findAll('.admin-catalog__row')
+    const rows = page.findAll('.admin-catalog__trow')
     const drill = rows.find((row) => row.text().includes('Vibračná doska'))!
+    const pills = (row: typeof drill) =>
+      row.findAll('.admin-catalog__pill').map((pill) => [pill.text(), pill.classes().at(-1)])
 
-    expect(drill.text()).toContain('● 2 na prenájom')
-    expect(drill.text()).toContain('◐ 1 vonku')
-    expect(drill.find('.derived-badge').exists()).toBe(false)
-    expect(drill.find('a').attributes('href')).toBe('/admin/naradie/1')
+    expect(drill.attributes('href')).toBe('/admin/naradie/1')
+    expect(pills(drill)).toEqual([
+      ['● 2 na prenájom', 'admin-catalog__pill--ok'],
+      ['◐ 1 vonku', 'admin-catalog__pill--info'],
+    ])
 
     const sweeper = rows.find((row) => row.text().includes('Zametací stroj'))!
-    expect(sweeper.text()).toContain('2 čaká na štítok')
-    expect(sweeper.find('.derived-badge').text()).toBe(sk.adminNaradie.units.poolEmpty)
+    expect(pills(sweeper)).toEqual([
+      ['2 čaká na štítok', 'admin-catalog__pill--neutral'],
+      [sk.adminNaradie.units.poolEmpty, 'admin-catalog__pill--warn'],
+    ])
+
+    // A hidden tool says so, not "unavailable on the web".
+    const hidden = rows.find((row) => row.text().includes('Starý kompresor'))!
+    expect(pills(hidden)).toEqual([[sk.adminNaradie.units.hidden, 'admin-catalog__pill--neutral']])
   })
 
   it('counts every filter', async () => {
@@ -75,12 +87,19 @@ describe('Náradie list (D-88, D-87)', () => {
       .map((option) => option.text().replace(/\s+/g, ' '))
 
     expect(counts).toEqual([
-      'Všetko 4',
-      'Na prenájom 1',
-      'Bez kusov 2',
-      'Čaká na štítok 1',
-      'Skryté 1',
+      'Všetko (4)',
+      'Na prenájom (1)',
+      'Bez kusov (2)',
+      'Čaká na štítok (1)',
+      'Skryté (1)',
     ])
+  })
+
+  it('opens the price table and the catalog filters from the header', async () => {
+    const page = await mountSuspended(NaradiePage)
+    const hrefs = page.findAll('.admin-catalog__head-link').map((a) => a.attributes('href'))
+
+    expect(hrefs).toEqual(['/admin/naradie?tab=prices', '/admin/naradie?tab=filters'])
   })
 })
 
@@ -107,7 +126,7 @@ describe('+ Pridať náradie (D-88, #354)', () => {
     })
     const page = await mountSuspended(NaradiePage)
 
-    await page.find('.admin-catalog__head button').trigger('click')
+    await buttonByText(page, sk.adminNaradie.newAction).trigger('click')
     const form = page.find('#asset-type-create-form')
     const [name, , dayRate, deposit] = form.findAll('input')
     await name!.setValue('Kotúčová píla')
@@ -119,5 +138,42 @@ describe('+ Pridať náradie (D-88, #354)', () => {
 
     await vi.waitFor(() => expect(registered).toEqual([{ csv: '9,2' }]))
     expect(created[0]).toMatchObject({ name: 'Kotúčová píla' })
+  })
+})
+
+// D-91: several tools' units at once, restored from S-20.
+describe('Hromadne pridať kusy (D-91)', () => {
+  it('registers lines for several tools in one request and shows what waits for a label', async () => {
+    const registered: unknown[] = []
+    registerEndpoint('/api/asset-registry/bulk-register', {
+      method: 'POST',
+      handler: async (event) => {
+        const { readBody } = await import('h3')
+        registered.push(await readBody(event))
+        return { units: [{}, {}, {}] }
+      },
+    })
+    const page = await mountSuspended(NaradiePage)
+
+    await buttonByText(page, sk.adminNaradie.bulkAction).trigger('click')
+    const panel = page.find('.bulk-units')
+    for (const [name, pickIndex] of [
+      ['Vibr', 0],
+      ['SILVER', 0],
+    ] as const) {
+      await panel.find('input[type="search"]').setValue(name)
+      await panel.findAll('.bulk-units__match')[pickIndex]!.trigger('click')
+      await buttonByText(page, sk.adminAssetRegistry.addLineAction).trigger('click')
+    }
+    // The second line gets 2 units.
+    await panel.findAll('.bulk-units__line input')[1]!.setValue('2')
+    await panel
+      .findAll('button')
+      .find((button) => button.text().startsWith('Zaregistrovať'))!
+      .trigger('click')
+
+    await vi.waitFor(() => expect(registered).toEqual([{ csv: ['1,1', '2,2'].join(String.fromCharCode(10)) }]))
+    await vi.waitFor(() => expect(page.find('.admin-catalog__notice').exists()).toBe(true))
+    expect(page.find('[aria-pressed="true"]').text()).toContain('Čaká na štítok')
   })
 })

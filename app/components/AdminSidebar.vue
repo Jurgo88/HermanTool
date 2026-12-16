@@ -151,8 +151,10 @@ onMounted(() => load(true))
   height: 100dvh;
   overflow-y: auto;
   padding: max(var(--ht-space-4), var(--ht-safe-top)) var(--ht-space-3) var(--ht-space-4);
-  background: var(--ht-ink);
-  color: var(--ht-paper);
+  /* D-91: light, with the brand marking where the Operator is. */
+  background: var(--ht-surface);
+  color: var(--ht-ink);
+  border-right: var(--ht-line-width) solid var(--ht-line);
 }
 
 @media print {
@@ -184,7 +186,7 @@ onMounted(() => load(true))
   font-size: var(--ht-text-1);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--ht-signal);
+  color: var(--ht-ink-muted);
 }
 
 .admin-sidebar__actions {
@@ -226,7 +228,7 @@ onMounted(() => load(true))
   font-size: var(--ht-text-1);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--ht-line-strong);
+  color: var(--ht-ink-muted);
 }
 
 .admin-sidebar__list {
@@ -243,10 +245,10 @@ onMounted(() => load(true))
   min-height: var(--ht-hit-min);
   padding: 0 var(--ht-space-2);
   border: 0;
-  border-left: 3px solid transparent;
+  border-left: 0;
   border-radius: var(--ht-radius-plate);
   background: transparent;
-  color: var(--ht-line-strong);
+  color: var(--ht-ink-muted);
   font: inherit;
   font-weight: 600;
   font-size: var(--ht-text-2);
@@ -259,12 +261,13 @@ onMounted(() => load(true))
 }
 
 .admin-sidebar__link:hover {
-  color: var(--ht-paper);
+  color: var(--ht-ink);
+  background: var(--ht-surface-sunk);
 }
 
 .admin-sidebar__link--active {
-  border-left-color: var(--ht-signal);
-  color: var(--ht-paper);
+  background: var(--ht-brand-tint);
+  color: var(--ht-brand);
 }
 
 .admin-sidebar__link--quiet {
@@ -284,7 +287,7 @@ onMounted(() => load(true))
   font-family: var(--ht-font-condensed);
   font-weight: 700;
   font-size: var(--ht-text-1);
-  color: var(--ht-paper);
+  color: var(--ht-ink);
 }
 
 .admin-sidebar__count--on-signal {
@@ -314,7 +317,7 @@ onMounted(() => load(true))
   gap: var(--ht-space-1);
   margin-top: auto;
   padding-top: var(--ht-space-2);
-  border-top: 1px solid var(--ht-line-strong);
+  border-top: 1px solid var(--ht-line);
 }
 
 .admin-sidebar__who {
@@ -331,7 +334,7 @@ onMounted(() => load(true))
   place-items: center;
   width: var(--ht-space-6);
   height: var(--ht-space-6);
-  border: 1px solid var(--ht-line-strong);
+  border: 1px solid var(--ht-line);
   border-radius: var(--ht-radius-pill);
   font-family: var(--ht-font-condensed);
   font-weight: 700;
@@ -344,7 +347,7 @@ onMounted(() => load(true))
   font-size: var(--ht-text-1);
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--ht-line-strong);
+  color: var(--ht-ink-muted);
 }
 
 .admin-sidebar__name {

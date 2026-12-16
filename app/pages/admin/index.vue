@@ -197,6 +197,18 @@ const tomorrowSummary = computed(() =>
     : '',
 )
 
+// D-91: the plan's notes as the design's pills.
+function noteTone(note: NonNullable<PlanRowView['note']>): 'info' | 'warn' | 'danger' {
+  if (note === 'needsCall') return 'warn'
+  if (note === 'needsPrice' || note === 'feeToAttest') return 'danger'
+  return 'info'
+}
+
+// The first timed pickup, as the server ordered the plan.
+const nextPickupTime = computed(
+  () => day.value?.plan.find((row) => row.kind === 'pickup' && row.time !== null)?.time ?? null,
+)
+
 const tiles = computed(() =>
   day.value
     ? [
@@ -205,18 +217,23 @@ const tiles = computed(() =>
           label: sk.adminOverview.tiles.pickups,
           count: day.value.pickups.length,
           to: '/admin/reservations?tab=today',
+          action: nextPickupTime.value
+            ? sk.adminOverview.tileNext.replace('{time}', formatClockTime(nextPickupTime.value))
+            : sk.adminOverview.tileAction,
         },
         {
           id: 'returns',
           label: sk.adminOverview.tiles.returns,
           count: day.value.returns.length,
           to: '/admin/reservations?tab=today',
+          action: sk.adminOverview.tileAction,
         },
         {
           id: 'deliveries',
           label: sk.adminOverview.tiles.deliveries,
           count: day.value.deliveries.length,
           to: '/admin/reservations?tab=deliveries',
+          action: sk.adminOverview.tileAction,
         },
       ]
     : [],
@@ -239,15 +256,31 @@ const tiles = computed(() =>
         <NuxtLink v-for="tile in tiles" :key="tile.id" :to="tile.to" class="overview__tile">
           <span class="overview__tile-label">{{ tile.label }}</span>
           <span class="overview__tile-count">{{ tile.count }}</span>
-          <span class="overview__tile-action">{{ sk.adminOverview.tileAction }}</span>
+          <span class="overview__tile-action">{{ tile.action }}</span>
         </NuxtLink>
       </section>
 
       <!-- Treba vyriešiť: only what applies, the silent failure first (NFR-14). -->
       <section class="overview__card" aria-labelledby="overview-todo">
         <h2 id="overview-todo" class="overview__card-heading">
+          <svg
+            v-if="todoCount > 0"
+            class="overview__todo-icon"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <path d="M12 3 2 20h20L12 3z" />
+            <path d="M12 10v4M12 17v.5" />
+          </svg>
           {{ sk.adminOverview.todoHeading }}
-          <span v-if="todoCount > 0" class="overview__badge">{{ todoCount }}</span>
+          <StatusPill v-if="todoCount > 0" tone="warn" class="overview__badge">{{
+            todoCount
+          }}</StatusPill>
         </h2>
         <p v-if="todoCount === 0" class="overview__all-well">{{ sk.adminOverview.allWell }}</p>
         <ul v-else class="overview__todo">
@@ -280,9 +313,7 @@ const tiles = computed(() =>
           <li v-if="day.catalog.toLabelCount > 0" class="overview__todo-row">
             <div class="overview__todo-text">
               <p class="overview__todo-title">
-                {{
-                  formatCount(day.catalog.toLabelCount, sk.adminOverview.toLabelTitle)
-                }}
+                {{ formatCount(day.catalog.toLabelCount, sk.adminOverview.toLabelTitle) }}
               </p>
               <p class="overview__todo-meta">{{ sk.adminOverview.toLabelHint }}</p>
             </div>
@@ -297,7 +328,7 @@ const tiles = computed(() =>
           >
             <div class="overview__todo-text">
               <p class="overview__todo-title">
-                <DerivedBadge>{{ sk.adminToday.overdueBadge }}</DerivedBadge>
+                <StatusPill tone="danger">{{ sk.adminToday.overdueBadge }}</StatusPill>
                 {{ entry.assetTypeName }}
               </p>
               <p class="overview__todo-meta">{{ overdueMeta(entry) }}</p>
@@ -322,7 +353,7 @@ const tiles = computed(() =>
           >
             <div class="overview__todo-text">
               <p class="overview__todo-title">
-                <DerivedBadge tone="noshow">{{ sk.adminToday.noShowBadge }}</DerivedBadge>
+                <StatusPill tone="warn">{{ sk.adminToday.noShowBadge }}</StatusPill>
                 {{ entry.assetTypeName }}
               </p>
               <p class="overview__todo-meta">
@@ -350,7 +381,9 @@ const tiles = computed(() =>
         <h2 id="overview-plan" class="overview__card-heading">
           {{ sk.adminOverview.planHeading }}
         </h2>
-        <p v-if="day.plan.length === 0" class="overview__note">{{ sk.adminToday.nothingWaiting }}</p>
+        <p v-if="day.plan.length === 0" class="overview__note">
+          {{ sk.adminToday.nothingWaiting }}
+        </p>
         <AppTable v-else>
           <thead>
             <tr>
@@ -370,13 +403,9 @@ const tiles = computed(() =>
               <td>{{ row.subject }}</td>
               <td>{{ row.customerName ?? '' }}</td>
               <td>
-                <DerivedBadge
-                  v-if="row.note === 'needsCall' || row.note === 'needsPrice' || row.note === 'feeToAttest'"
-                  :tone="row.note === 'needsCall' ? 'noshow' : 'overdue'"
-                >
-                  {{ sk.adminToday[row.note] }}
-                </DerivedBadge>
-                <template v-else-if="row.note">{{ sk.adminToday[row.note] }}</template>
+                <StatusPill v-if="row.note" :tone="noteTone(row.note)">{{
+                  sk.adminToday[row.note]
+                }}</StatusPill>
               </td>
             </tr>
           </tbody>
@@ -524,14 +553,12 @@ const tiles = computed(() =>
 }
 
 .overview__badge {
-  min-width: 1.5em;
-  padding: 0 var(--ht-space-2);
-  border: var(--ht-line-width) dashed var(--ht-derived-noshow);
-  border-radius: var(--ht-radius-plate);
-  color: var(--ht-derived-noshow);
-  font-family: var(--ht-font-condensed);
   font-size: var(--ht-text-2);
-  text-align: center;
+}
+
+.overview__todo-icon {
+  flex: none;
+  color: var(--ht-warn);
 }
 
 .overview__all-well {
@@ -589,23 +616,29 @@ const tiles = computed(() =>
   gap: var(--ht-space-3);
 }
 
+/* The design's buttons: condensed capitals, a hairline, the brand for the main one. */
 .overview__action {
   display: inline-flex;
   align-items: center;
   min-height: var(--ht-hit-min);
-  padding: 0 var(--ht-space-3);
+  padding: 0 var(--ht-space-4);
   border: var(--ht-line-width) solid var(--ht-line);
-  border-radius: var(--ht-radius-card);
+  border-radius: var(--ht-button-radius);
+  background: var(--ht-surface);
   color: var(--ht-ink);
-  font-weight: 600;
+  font-family: var(--ht-button-font);
+  font-size: var(--ht-text-2);
+  font-weight: var(--ht-button-weight);
+  letter-spacing: var(--ht-button-tracking);
+  text-transform: var(--ht-button-case);
   text-decoration: none;
   white-space: nowrap;
 }
 
 .overview__action--primary {
-  border-color: var(--ht-brand);
-  background: var(--ht-brand);
-  color: var(--ht-on-brand);
+  border-color: var(--ht-button-primary-bg);
+  background: var(--ht-button-primary-bg);
+  color: var(--ht-on-signal);
 }
 
 .overview__time {

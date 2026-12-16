@@ -35,6 +35,10 @@ const props = defineProps<{
   // D-62: AssetTypes that may be linked as compatible — standalone ones,
   // not this one. Defaults to principalCandidates, which is the same set.
   compatibleCandidates?: { id: number; name: string }[]
+  // D-91 (#353 follow-up): the Náradie detail shows the editor one part per
+  // page tab — basics (name, description, classification, content), price
+  // (day rate and deposit) or photos. Unset: the editor's own section tabs.
+  part?: 'basics' | 'price' | 'photos'
 }>()
 
 const emit = defineEmits<{
@@ -42,6 +46,8 @@ const emit = defineEmits<{
   'dirty-change': [dirty: boolean]
   // D-78: the images were changed and are already saved.
   'images-change': [images: CatalogImageView[]]
+  // D-91: with `part`, a save that fails validation names the page tab to open.
+  'invalid-part': [part: 'basics' | 'price']
 }>()
 
 const toEuros = (amount: number) => (amount / 100).toFixed(2)
@@ -92,6 +98,16 @@ const editorSections = computed(() => [
   { id: 'image' as const, label: sk.adminCatalog.editorSections.image },
 ])
 const activeSection = ref<EditorSection>('basics')
+
+// D-91: with `part` set, which sections and fields show.
+const showsSection = (section: EditorSection) => {
+  if (!props.part) return activeSection.value === section
+  if (props.part === 'photos') return section === 'image'
+  if (props.part === 'price') return section === 'basics'
+  return section !== 'image'
+}
+const showsIdentityFields = computed(() => props.part !== 'price')
+const showsPriceFields = computed(() => props.part !== 'basics')
 const principalSearch = ref('')
 
 const fold = (text: string) =>
@@ -190,6 +206,11 @@ function save() {
 
   if (invalidSection) {
     activeSection.value = invalidSection
+    if (props.part) {
+      const priceInvalid =
+        !!form.name && (!isValidPrice(form.dayRateEuros) || !isValidPrice(form.depositEuros))
+      emit('invalid-part', priceInvalid ? 'price' : 'basics')
+    }
     nextTick(() => {
       const formElement = document.getElementById('asset-type-editor-form')
       formElement
@@ -219,9 +240,10 @@ function save() {
 
 <template>
   <form id="asset-type-editor-form" class="asset-type-editor" novalidate @submit.prevent="save">
-    <p class="asset-type-editor__intro">{{ sk.adminCatalog.editorIntro }}</p>
+    <p v-if="!part" class="asset-type-editor__intro">{{ sk.adminCatalog.editorIntro }}</p>
 
     <div
+      v-if="!part"
       class="asset-type-editor__tabs"
       role="tablist"
       :aria-label="sk.adminCatalog.editorTabsLabel"
@@ -244,12 +266,12 @@ function save() {
     </div>
 
     <section
-      v-show="activeSection === 'basics'"
+      v-show="showsSection('basics')"
       id="asset-type-editor-panel-basics"
       class="asset-type-editor__panel"
-      role="tabpanel"
-      aria-labelledby="asset-type-editor-tab-basics"
-      tabindex="0"
+      :role="part ? undefined : 'tabpanel'"
+      :aria-labelledby="part ? undefined : 'asset-type-editor-tab-basics'"
+      :tabindex="part ? undefined : 0"
     >
       <div class="asset-type-editor__panel-heading">
         <span class="asset-type-editor__panel-mark" aria-hidden="true">01</span>
@@ -259,23 +281,25 @@ function save() {
         </div>
       </div>
       <fieldset class="asset-type-editor__fields">
-        <AppField :label="sk.adminCatalog.fieldName">
-          <template #default="slotProps">
-            <input
-              :id="slotProps.id"
-              v-model="form.name"
-              name="asset-type-name"
-              type="text"
-              required
-            />
-          </template>
-        </AppField>
-        <AppField :label="sk.adminCatalog.fieldDescription">
-          <template #default="slotProps">
-            <textarea :id="slotProps.id" v-model="form.description" rows="3" />
-          </template>
-        </AppField>
-        <div class="asset-type-editor__price-fields">
+        <template v-if="showsIdentityFields">
+          <AppField :label="sk.adminCatalog.fieldName">
+            <template #default="slotProps">
+              <input
+                :id="slotProps.id"
+                v-model="form.name"
+                name="asset-type-name"
+                type="text"
+                required
+              />
+            </template>
+          </AppField>
+          <AppField :label="sk.adminCatalog.fieldDescription">
+            <template #default="slotProps">
+              <textarea :id="slotProps.id" v-model="form.description" rows="3" />
+            </template>
+          </AppField>
+        </template>
+        <div v-show="showsPriceFields" class="asset-type-editor__price-fields">
           <AppField :label="sk.adminCatalog.fieldDayRate">
             <template #default="slotProps">
               <input
@@ -305,12 +329,12 @@ function save() {
     </section>
 
     <section
-      v-show="activeSection === 'classification'"
+      v-show="showsSection('classification')"
       id="asset-type-editor-panel-classification"
       class="asset-type-editor__panel"
-      role="tabpanel"
-      aria-labelledby="asset-type-editor-tab-classification"
-      tabindex="0"
+      :role="part ? undefined : 'tabpanel'"
+      :aria-labelledby="part ? undefined : 'asset-type-editor-tab-classification'"
+      :tabindex="part ? undefined : 0"
     >
       <div class="asset-type-editor__panel-heading">
         <span class="asset-type-editor__panel-mark" aria-hidden="true">02</span>
@@ -495,12 +519,12 @@ function save() {
     </section>
 
     <section
-      v-show="activeSection === 'content'"
+      v-show="showsSection('content')"
       id="asset-type-editor-panel-content"
       class="asset-type-editor__panel"
-      role="tabpanel"
-      aria-labelledby="asset-type-editor-tab-content"
-      tabindex="0"
+      :role="part ? undefined : 'tabpanel'"
+      :aria-labelledby="part ? undefined : 'asset-type-editor-tab-content'"
+      :tabindex="part ? undefined : 0"
     >
       <div class="asset-type-editor__panel-heading">
         <span class="asset-type-editor__panel-mark" aria-hidden="true">03</span>
@@ -576,12 +600,12 @@ function save() {
     </section>
 
     <section
-      v-show="activeSection === 'image'"
+      v-show="showsSection('image')"
       id="asset-type-editor-panel-image"
       class="asset-type-editor__panel"
-      role="tabpanel"
-      aria-labelledby="asset-type-editor-tab-image"
-      tabindex="0"
+      :role="part ? undefined : 'tabpanel'"
+      :aria-labelledby="part ? undefined : 'asset-type-editor-tab-image'"
+      :tabindex="part ? undefined : 0"
     >
       <div class="asset-type-editor__panel-heading">
         <span class="asset-type-editor__panel-mark" aria-hidden="true">04</span>

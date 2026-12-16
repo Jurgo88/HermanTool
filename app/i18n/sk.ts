@@ -1222,6 +1222,17 @@ export const sk = {
     newHint:
       'Fotku, zatriedenie a obsah stránky doplníte na stránke náradia. Nové náradie je skryté, kým ho nezverejníte.',
     showLabel: 'Zobraziť',
+    // D-91: the design of 16 December.
+    showWithCount: '{label} ({count})',
+    searchPlaceholder: 'Hľadať náradie…',
+    pricesLink: 'Ceny všetkých',
+    filtersLink: 'Filtre katalógu',
+    pageTitles: { prices: 'Ceny všetkých', filters: 'Filtre katalógu' },
+    bulkAction: 'Hromadne pridať kusy',
+    bulkHeading: 'Hromadne pridať kusy',
+    bulkDone:
+      'Zaregistrované: {count}. Vytlačte ich štítky na stránke náradia a potvrďte nalepenie.',
+    columns: { tool: 'Náradie', price: 'Cena', units: 'Kusy' },
     show: {
       all: 'Všetko',
       rentable: 'Na prenájom',
@@ -1238,15 +1249,27 @@ export const sk = {
       out: '◐ {count} vonku',
       toLabel: '{count} čaká na štítok',
       offline: '{count} mimo prevádzky',
-      poolEmpty: 'Bez kusov – na webe nedostupné',
+      poolEmpty: '⚠ Bez kusov – na webe nedostupné',
+      hidden: 'Skryté na webe',
     },
     openAction: 'Otvoriť',
     openActionFor: 'Otvoriť {name}',
     backToList: '‹ Náradie',
+    backToListArrow: '← Náradie',
     tabsLabel: 'Časti náradia',
-    tabs: { data: 'Údaje', units: 'Kusy ({count})' },
-    webAvailable: '● Na webe dostupné',
-    webPoolEmpty: 'Na webe „Momentálne nedostupné“ – žiadny kus na prenájom',
+    // D-91: the design's four tabs.
+    tabs: {
+      basics: 'Základné',
+      price: 'Cena a záloha',
+      photos: 'Fotky',
+      units: 'Kusy ({count})',
+    },
+    unsaved: 'Máte neuložené zmeny.',
+    webStates: {
+      available: '● Na webe dostupné',
+      poolEmpty: '⚠ Na webe „Momentálne nedostupné“ – žiadny kus na prenájom',
+      hidden: 'Skryté na webe',
+    },
     viewOnWeb: 'Zobraziť na webe ↗',
   },
   // C-33 (D-88, W9; #353): the Kusy tab of one tool.
@@ -1634,9 +1657,15 @@ export const sk = {
     handOutAction: 'Vydať',
     takeBackAction: 'Prevziať',
     detailAction: 'Detail',
-    overdueEmpty: 'Nič nie je po termíne.',
-    noShowsEmpty: 'Nikto nechýba.',
-    toCounterNoShows: 'Otvoriť na pulte',
+    // D-91: one table for Dnes, Oneskorené and Neprevzaté.
+    columns: { when: 'Kedy', customer: 'Zákazník', tool: 'Náradie', state: 'Stav' },
+    callAction: 'Zavolať',
+    resolveAction: 'Vyriešiť',
+    emptyHints: {
+      today: 'Dnes už nič nečaká.',
+      overdue: 'Nič nie je po termíne.',
+      noShows: 'Nikto nechýba.',
+    },
     filtersHeading: 'Filter',
     windowLabel: 'Obdobie',
     windows: {
@@ -1889,6 +1918,7 @@ export const sk = {
     tilesLabel: 'Dnes',
     tiles: { pickups: 'Výdaje dnes', returns: 'Vrátenia dnes', deliveries: 'Dovozy dnes' },
     tileAction: 'Otvoriť →',
+    tileNext: 'Najbližší o {time} →',
     todoHeading: 'Treba vyriešiť',
     allWell: 'Všetko v poriadku ✓',
     openAction: 'Otvoriť',

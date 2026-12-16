@@ -19,7 +19,7 @@
 // can be reported without losing edits. Unpublish lives in the panel and
 // goes through ConfirmAction (C-19).
 import { sk } from '~/i18n/sk'
-import { formatMoney } from '~/utils/format'
+import { formatCount, formatMoney } from '~/utils/format'
 import { getErrorCode } from '~/utils/error-code'
 import type { EditableAssetType } from '~/components/AssetTypeEditor.vue'
 
@@ -54,7 +54,6 @@ interface UnitSummary {
 const handleAuthError = useOperatorAuthError()
 const requestFetch = useRequestFetch()
 const route = useRoute()
-const router = useRouter()
 
 const assetTypes = ref<AssetTypeView[]>([])
 const unitSummaries = ref<UnitSummary[]>([])
@@ -100,64 +99,14 @@ async function handleFetchError(err: unknown) {
   errorCode.value = getErrorCode(err) ?? 'UNKNOWN'
 }
 
-// --- Tabs, kept in the address so a reload or a shared link keeps them ---
+// --- Which screen: the list, or the price table / catalog filters that open
+// from its header (D-91). Kept in the address, so a reload keeps it.
 
 type Tab = 'tools' | 'prices' | 'filters'
 const tab = computed<Tab>(() => {
   const value = route.query.tab
   return value === 'prices' || value === 'filters' ? value : 'tools'
 })
-
-const visitedTabs = ref(new Set<Tab>([tab.value]))
-
-watch(tab, (selected) => {
-  if (!visitedTabs.value.has(selected)) {
-    visitedTabs.value = new Set(visitedTabs.value).add(selected)
-  }
-})
-
-function tabId(value: Tab) {
-  return `admin-catalog-tab-${value}`
-}
-
-function tabPanelId(value: Tab) {
-  return `admin-catalog-panel-${value}`
-}
-
-async function setTab(next: Tab, moveFocus = false) {
-  visitedTabs.value = new Set(visitedTabs.value).add(next)
-  await router.replace({ query: { ...route.query, tab: next === 'tools' ? undefined : next } })
-  if (moveFocus) {
-    await nextTick()
-    document.getElementById(tabId(next))?.focus()
-  }
-}
-
-function onTabKeydown(event: KeyboardEvent, current: Tab) {
-  const currentIndex = tabs.value.findIndex((item) => item.id === current)
-  let next: Tab | undefined
-
-  if (event.key === 'ArrowRight') {
-    next = tabs.value[(currentIndex + 1) % tabs.value.length]?.id
-  } else if (event.key === 'ArrowLeft') {
-    next = tabs.value[(currentIndex - 1 + tabs.value.length) % tabs.value.length]?.id
-  } else if (event.key === 'Home') {
-    next = tabs.value[0]?.id
-  } else if (event.key === 'End') {
-    next = tabs.value[tabs.value.length - 1]?.id
-  }
-
-  if (next) {
-    event.preventDefault()
-    void setTab(next, true)
-  }
-}
-
-const tabs = computed(() => [
-  { id: 'tools' as const, label: sk.adminCatalog.tabs.tools },
-  { id: 'prices' as const, label: sk.adminCatalog.tabs.prices },
-  { id: 'filters' as const, label: sk.adminCatalog.tabs.filters },
-])
 
 // --- The list: search and a filter by how the units stand (D-88) ---
 
@@ -194,6 +143,32 @@ const matchesShow = (assetType: AssetTypeView, value: Show) =>
   (value === 'toLabel' && unitsOf(assetType).toLabel > 0) ||
   (value === 'unpublished' && !assetType.published)
 
+// D-91 (design of 16 December): the units of a tool as pills — words and a
+// glyph, so a pill never says its fact by colour alone.
+type ChipTone = 'ok' | 'info' | 'neutral' | 'warn'
+function unitChips(assetType: AssetTypeView): { key: string; text: string; tone: ChipTone }[] {
+  const units = unitsOf(assetType)
+  const chips: { key: string; text: string; tone: ChipTone }[] = []
+  const add = (key: keyof typeof sk.adminNaradie.units, count: number, tone: ChipTone) => {
+    if (count > 0) {
+      chips.push({ key, text: sk.adminNaradie.units[key].replace('{count}', String(count)), tone })
+    }
+  }
+  add('rentable', units.rentable, 'ok')
+  add('out', units.out, 'info')
+  add('toLabel', units.toLabel, 'neutral')
+  add('offline', units.offline, 'neutral')
+  if (!assetType.published) {
+    chips.push({ key: 'hidden', text: sk.adminNaradie.units.hidden, tone: 'neutral' })
+  } else if (units.poolEmpty) {
+    chips.push({ key: 'poolEmpty', text: sk.adminNaradie.units.poolEmpty, tone: 'warn' })
+  }
+  if (assetType.principalIds.length > 0) {
+    chips.push({ key: 'accessory', text: sk.adminCatalog.accessoryBadge, tone: 'neutral' })
+  }
+  return chips
+}
+
 // D-87: published tools nobody can rent — the banner's count.
 const poolEmptyCount = computed(
   () => assetTypes.value.filter((a) => matchesShow(a, 'poolEmpty')).length,
@@ -223,10 +198,25 @@ const form = reactive({
   dayRateEuros: '',
   depositEuros: '',
 })
-const panel = ref<'new' | null>(null)
+const panel = ref<'new' | 'bulk' | null>(null)
 const creating = ref(false)
 // D-88 (#354): adding a tool ends with how many units the Tenant has.
 const unitCount = ref(1)
+
+// D-91: several tools' units at once (restored from S-20).
+const bulkRegistered = ref<number | null>(null)
+
+function startBulk() {
+  errorCode.value = null
+  panel.value = 'bulk'
+}
+
+async function onBulkRegistered(count: number) {
+  panel.value = null
+  bulkRegistered.value = count
+  show.value = 'toLabel'
+  await load()
+}
 
 function startNew() {
   errorCode.value = null
@@ -454,10 +444,16 @@ if (route.query.edit !== undefined && Number.isInteger(Number(route.query.edit))
 
 <template>
   <main class="admin-catalog">
+    <!-- The price table and the catalog filters open from the header (D-91). -->
+    <NuxtLink v-if="tab !== 'tools'" to="/admin/naradie" class="admin-catalog__back">{{
+      sk.adminNaradie.backToList
+    }}</NuxtLink>
     <header class="admin-catalog__head">
-      <div>
-        <h1 class="admin-catalog__title">{{ sk.adminNaradie.title }}</h1>
-        <p class="admin-catalog__lead">
+      <div class="admin-catalog__head-text">
+        <h1 class="admin-catalog__title">
+          {{ tab === 'tools' ? sk.adminNaradie.title : sk.adminNaradie.pageTitles[tab] }}
+        </h1>
+        <p v-if="tab === 'tools'" class="admin-catalog__lead">
           {{
             sk.adminNaradie.lead
               .replace('{count}', String(assetTypes.length))
@@ -465,41 +461,48 @@ if (route.query.edit !== undefined && Number.isInteger(Number(route.query.edit))
           }}
         </p>
       </div>
-      <AppButton variant="primary" @click="startNew">{{ sk.adminNaradie.newAction }}</AppButton>
+      <div v-if="tab === 'tools'" class="admin-catalog__head-actions">
+        <NuxtLink to="/admin/naradie?tab=prices" class="admin-catalog__head-link">{{
+          sk.adminNaradie.pricesLink
+        }}</NuxtLink>
+        <NuxtLink to="/admin/naradie?tab=filters" class="admin-catalog__head-link">{{
+          sk.adminNaradie.filtersLink
+        }}</NuxtLink>
+        <AppButton variant="secondary" @click="startBulk">{{
+          sk.adminNaradie.bulkAction
+        }}</AppButton>
+        <AppButton variant="primary" @click="startNew">{{ sk.adminNaradie.newAction }}</AppButton>
+      </div>
     </header>
-
-    <div class="admin-catalog__tabs" role="tablist" :aria-label="sk.adminCatalog.tabsLabel">
-      <button
-        v-for="item in tabs"
-        :id="tabId(item.id)"
-        :key="item.id"
-        type="button"
-        role="tab"
-        class="admin-catalog__tab"
-        :aria-controls="visitedTabs.has(item.id) ? tabPanelId(item.id) : undefined"
-        :aria-selected="tab === item.id"
-        :tabindex="tab === item.id ? 0 : -1"
-        @click="setTab(item.id)"
-        @keydown="onTabKeydown($event, item.id)"
-      >
-        {{ item.label }}
-      </button>
-    </div>
 
     <AppAlert :code="errorCode" />
 
     <!-- Tools -->
-    <section
-      v-if="visitedTabs.has('tools')"
-      v-show="tab === 'tools'"
-      :id="tabPanelId('tools')"
-      class="admin-catalog__panel"
-      role="tabpanel"
-      :aria-labelledby="tabId('tools')"
-      tabindex="0"
-    >
-      <!-- D-87: a tool nobody can rent is "Momentálne nedostupné" on the web. -->
+    <section v-if="tab === 'tools'" class="admin-catalog__panel">
+      <p v-if="bulkRegistered !== null" class="admin-catalog__notice" role="status">
+        {{
+          sk.adminNaradie.bulkDone.replace(
+            '{count}',
+            formatCount(bulkRegistered, sk.adminAssetRegistry.unitCount),
+          )
+        }}
+      </p>
+
+      <!-- D-87: a published tool nobody can rent is "Momentálne nedostupné" on the web. -->
       <div v-if="poolEmptyCount > 0" class="admin-catalog__banner" role="status">
+        <svg
+          class="admin-catalog__banner-icon"
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <path d="M12 3 2 20h20L12 3z" />
+          <path d="M12 10v4M12 17v.5" />
+        </svg>
         <p>
           <strong>{{
             sk.adminNaradie.poolEmptyBanner.replace('{count}', String(poolEmptyCount))
@@ -512,11 +515,27 @@ if (route.query.edit !== undefined && Number.isInteger(Number(route.query.edit))
       </div>
 
       <div class="admin-catalog__toolbar">
-        <AppField :label="sk.adminCatalog.searchLabel">
-          <template #default="slotProps">
-            <input :id="slotProps.id" v-model="search" type="search" autocomplete="off" />
-          </template>
-        </AppField>
+        <label class="admin-catalog__search">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-4-4" />
+          </svg>
+          <span class="admin-catalog__visually-hidden">{{ sk.adminCatalog.searchLabel }}</span>
+          <input
+            v-model="search"
+            type="search"
+            autocomplete="off"
+            :placeholder="sk.adminNaradie.searchPlaceholder"
+          />
+        </label>
         <div class="admin-catalog__show" role="group" :aria-label="sk.adminNaradie.showLabel">
           <button
             v-for="option in showOptions"
@@ -526,100 +545,66 @@ if (route.query.edit !== undefined && Number.isInteger(Number(route.query.edit))
             :aria-pressed="show === option.value"
             @click="show = option.value"
           >
-            {{ option.label }} <span class="admin-catalog__show-count">{{ option.count }}</span>
+            {{
+              sk.adminNaradie.showWithCount
+                .replace('{label}', option.label)
+                .replace('{count}', String(option.count))
+            }}
           </button>
         </div>
       </div>
 
       <EmptyState v-if="visible.length === 0" :message="sk.adminCatalog.noMatch" />
-      <ul v-else class="admin-catalog__list">
-        <li v-for="assetType in visible" :key="assetType.id" class="admin-catalog__row">
-          <span class="admin-catalog__thumb" aria-hidden="true">
-            <img
-              v-if="assetType.imageUrl"
-              :src="assetType.imageUrl"
-              alt=""
-              width="96"
-              height="96"
-              loading="lazy"
-            />
-          </span>
-          <span class="admin-catalog__row-text">
-            <NuxtLink :to="`/admin/naradie/${assetType.id}`" class="admin-catalog__row-name">
-              {{ assetType.name }}
-              <span v-if="assetType.principalIds.length > 0" class="admin-catalog__tag">
-                {{ sk.adminCatalog.accessoryBadge }}
-              </span>
-            </NuxtLink>
-            <span class="admin-catalog__row-meta">
-              {{ sk.adminCatalog.perDay.replace('{amount}', formatMoney(assetType.dayRate)) }} ·
-              {{
-                sk.adminCatalog.depositMeta.replace(
-                  '{amount}',
-                  formatMoney(assetType.depositAmount),
-                )
-              }}
+      <div v-else class="admin-catalog__table" role="table" :aria-label="sk.adminNaradie.title">
+        <div class="admin-catalog__table-head" role="row">
+          <span class="admin-catalog__col-name" role="columnheader">{{
+            sk.adminNaradie.columns.tool
+          }}</span>
+          <span class="admin-catalog__col-price" role="columnheader">{{
+            sk.adminNaradie.columns.price
+          }}</span>
+          <span class="admin-catalog__col-units" role="columnheader">{{
+            sk.adminNaradie.columns.units
+          }}</span>
+        </div>
+        <NuxtLink
+          v-for="assetType in visible"
+          :key="assetType.id"
+          :to="`/admin/naradie/${assetType.id}`"
+          class="admin-catalog__trow"
+          role="row"
+        >
+          <span class="admin-catalog__col-name" role="cell">
+            <span class="admin-catalog__tthumb" aria-hidden="true">
+              <img
+                v-if="assetType.imageUrl"
+                :src="assetType.imageUrl"
+                alt=""
+                width="96"
+                height="96"
+                loading="lazy"
+              />
             </span>
-            <!-- D-88: how the units stand; derived, so worded, never a chip. -->
-            <span class="admin-catalog__units">
-              <span v-if="unitsOf(assetType).rentable > 0" class="admin-catalog__unit-count">
-                {{
-                  sk.adminNaradie.units.rentable.replace(
-                    '{count}',
-                    String(unitsOf(assetType).rentable),
-                  )
-                }}
-              </span>
-              <span v-if="unitsOf(assetType).out > 0" class="admin-catalog__unit-count">
-                {{ sk.adminNaradie.units.out.replace('{count}', String(unitsOf(assetType).out)) }}
-              </span>
-              <span v-if="unitsOf(assetType).toLabel > 0" class="admin-catalog__unit-count">
-                {{
-                  sk.adminNaradie.units.toLabel.replace(
-                    '{count}',
-                    String(unitsOf(assetType).toLabel),
-                  )
-                }}
-              </span>
-              <span v-if="unitsOf(assetType).offline > 0" class="admin-catalog__unit-count">
-                {{
-                  sk.adminNaradie.units.offline.replace(
-                    '{count}',
-                    String(unitsOf(assetType).offline),
-                  )
-                }}
-              </span>
-              <DerivedBadge v-if="unitsOf(assetType).poolEmpty" tone="noshow">
-                {{ sk.adminNaradie.units.poolEmpty }}
-              </DerivedBadge>
-            </span>
+            <span class="admin-catalog__tname">{{ assetType.name }}</span>
           </span>
-          <StateChip
-            v-if="!assetType.published"
-            tone="neutral"
-            :label="sk.adminCatalog.unpublished"
-          />
-          <NuxtLink
-            :to="`/admin/naradie/${assetType.id}`"
-            class="admin-catalog__open"
-            :aria-label="sk.adminNaradie.openActionFor.replace('{name}', assetType.name)"
-          >
-            {{ sk.adminNaradie.openAction }}
-          </NuxtLink>
-        </li>
-      </ul>
+          <span class="admin-catalog__col-price" role="cell">{{
+            sk.adminCatalog.perDay.replace('{amount}', formatMoney(assetType.dayRate))
+          }}</span>
+          <span class="admin-catalog__col-units" role="cell">
+            <span
+              v-for="chip in unitChips(assetType)"
+              :key="chip.key"
+              class="admin-catalog__pill"
+              :class="`admin-catalog__pill--${chip.tone}`"
+              >{{ chip.text }}</span
+            >
+          </span>
+        </NuxtLink>
+      </div>
     </section>
 
     <!-- Prices -->
-    <section
-      v-if="visitedTabs.has('prices')"
-      v-show="tab === 'prices'"
-      :id="tabPanelId('prices')"
-      class="admin-catalog__panel"
-      role="tabpanel"
-      :aria-labelledby="tabId('prices')"
-      tabindex="0"
-    >
+    <section v-if="tab === 'prices'" class="admin-catalog__panel">
       <AppAlert variant="warn" :message="sk.adminCatalog.provisionalPricesNotice" />
       <div class="admin-catalog__price-toolbar">
         <div class="admin-catalog__price-heading">
@@ -766,15 +751,7 @@ if (route.query.edit !== undefined && Number.isInteger(Number(route.query.edit))
     </section>
 
     <!-- Filters -->
-    <section
-      v-if="visitedTabs.has('filters')"
-      v-show="tab === 'filters'"
-      :id="tabPanelId('filters')"
-      class="admin-catalog__panel"
-      role="tabpanel"
-      :aria-labelledby="tabId('filters')"
-      tabindex="0"
-    >
+    <section v-if="tab === 'filters'" class="admin-catalog__panel">
       <p class="admin-catalog__intro">{{ sk.adminClassification.intro }}</p>
       <div class="admin-catalog__classification-lists">
         <ClassificationListEditor
@@ -789,6 +766,19 @@ if (route.query.edit !== undefined && Number.isInteger(Number(route.query.edit))
         />
       </div>
     </section>
+
+    <!-- D-91: several tools' units at once, restored from S-20. -->
+    <SidePanel
+      :open="panel === 'bulk'"
+      :title-text="sk.adminNaradie.bulkHeading"
+      @close="panel = null"
+    >
+      <BulkUnitRegistration
+        v-if="panel === 'bulk'"
+        :asset-types="assetTypes"
+        @registered="onBulkRegistered"
+      />
+    </SidePanel>
 
     <SidePanel
       :open="panel === 'new'"
@@ -887,7 +877,7 @@ if (route.query.edit !== undefined && Number.isInteger(Number(route.query.edit))
 <style scoped>
 .admin-catalog {
   box-sizing: border-box;
-  max-width: 1000px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: var(--ht-space-5) var(--ht-space-4) var(--ht-space-7);
   display: flex;
@@ -952,29 +942,26 @@ if (route.query.edit !== undefined && Number.isInteger(Number(route.query.edit))
 .admin-catalog__toolbar {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0 var(--ht-space-4);
-}
-
-.admin-catalog__toolbar > :first-child {
-  flex: 1 1 260px;
+  align-items: center;
+  gap: var(--ht-space-3);
 }
 
 .admin-catalog__show {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--ht-space-1);
-  margin-bottom: var(--ht-space-4);
+  gap: var(--ht-space-2);
 }
 
+/* D-91: the design's filter pills; pressed is the dark fill. */
 .admin-catalog__show-option {
   min-height: var(--ht-hit-min);
-  padding: 0 var(--ht-space-3);
-  border: 1px solid var(--ht-line-strong);
-  border-radius: var(--ht-radius-card);
+  padding: 0 var(--ht-space-4);
+  border: var(--ht-line-width) solid var(--ht-line);
+  border-radius: var(--ht-radius-pill);
   background: var(--ht-surface);
   color: var(--ht-ink);
-  font-weight: 600;
+  font: inherit;
+  font-weight: 500;
   font-size: var(--ht-text-2);
   cursor: pointer;
 }
@@ -1070,11 +1057,199 @@ if (route.query.edit !== undefined && Number.isInteger(Number(route.query.edit))
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--ht-space-3);
+  gap: var(--ht-space-4);
   padding: var(--ht-space-3) var(--ht-space-4);
-  border: var(--ht-line-width) dashed var(--ht-derived-noshow);
+  border: var(--ht-line-width) solid var(--ht-warn);
+  border-radius: var(--ht-radius-card);
+  background: var(--ht-warn-wash);
+  color: var(--ht-ink);
+}
+
+.admin-catalog__banner-icon {
+  flex: none;
+  color: var(--ht-warn);
+}
+
+/* --- D-91: header, search and the list as the design of 16 December --- */
+
+.admin-catalog__back {
+  align-self: flex-start;
+  font-size: var(--ht-text-2);
+  color: var(--ht-brand);
+  text-decoration: none;
+}
+
+.admin-catalog__head-text {
+  flex: 1 1 24rem;
+}
+
+.admin-catalog__title {
+  font-size: var(--ht-text-6);
+  font-weight: 600;
+}
+
+.admin-catalog__head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ht-space-3);
+}
+
+.admin-catalog__head-link {
+  color: var(--ht-brand);
+  font-size: var(--ht-text-2);
+  font-weight: 600;
+}
+
+.admin-catalog__notice {
+  margin: 0;
+  padding: var(--ht-space-3) var(--ht-space-4);
+  border-radius: var(--ht-radius-card);
+  background: var(--ht-info-wash);
+  color: var(--ht-info);
+  font-weight: 600;
+}
+
+.admin-catalog__search {
+  flex: 1 1 18rem;
+  display: flex;
+  align-items: center;
+  gap: var(--ht-space-2);
+  min-height: var(--ht-hit-min);
+  padding: 0 var(--ht-space-3);
+  border: var(--ht-line-width) solid var(--ht-line);
   border-radius: var(--ht-radius-card);
   background: var(--ht-surface);
+  color: var(--ht-ink-muted);
+}
+
+.admin-catalog__search:focus-within {
+  outline: var(--ht-focus-ring-width) solid var(--ht-signal-deep);
+  outline-offset: var(--ht-focus-ring-offset);
+}
+
+.admin-catalog__search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ht-ink);
+  font: inherit;
+}
+
+.admin-catalog__visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.admin-catalog__table {
+  overflow: hidden;
+  border: var(--ht-line-width) solid var(--ht-line);
+  border-radius: var(--ht-radius-card);
+  background: var(--ht-surface);
+}
+
+.admin-catalog__table-head,
+.admin-catalog__trow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ht-space-4);
+  padding: var(--ht-space-3) var(--ht-space-5);
+}
+
+.admin-catalog__table-head {
+  padding-block: var(--ht-space-2);
+  color: var(--ht-ink-muted);
+  font-size: var(--ht-text-1);
+}
+
+.admin-catalog__trow {
+  border-top: var(--ht-line-width) solid var(--ht-surface-sunk);
+  color: var(--ht-ink);
+  text-decoration: none;
+}
+
+.admin-catalog__trow:hover {
+  background: var(--ht-paper);
+}
+
+.admin-catalog__trow:focus-visible {
+  outline: var(--ht-focus-ring-width) solid var(--ht-signal-deep);
+  outline-offset: calc(-1 * var(--ht-focus-ring-width));
+}
+
+.admin-catalog__col-name {
+  flex: 1 1 20rem;
+  display: flex;
+  align-items: center;
+  gap: var(--ht-space-3);
+  min-width: 0;
+}
+
+.admin-catalog__col-price {
+  flex: 0 0 7rem;
+}
+
+.admin-catalog__col-units {
+  flex: 0 1 24rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ht-space-2);
+}
+
+.admin-catalog__tthumb {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--ht-radius-card);
+  background: var(--ht-surface-sunk);
+  overflow: hidden;
+}
+
+.admin-catalog__tthumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.admin-catalog__tname {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* Pills: a wash with its own ink, the words carry the fact (never colour alone). */
+.admin-catalog__pill {
+  padding: 3px 10px;
+  border-radius: var(--ht-radius-pill);
+  font-size: var(--ht-text-1);
+  white-space: nowrap;
+}
+
+.admin-catalog__pill--ok {
+  background: var(--ht-ok-wash);
+  color: var(--ht-ok);
+}
+
+.admin-catalog__pill--info {
+  background: var(--ht-info-wash);
+  color: var(--ht-info);
+}
+
+.admin-catalog__pill--neutral {
+  background: var(--ht-surface-sunk);
+  color: var(--ht-ink-muted);
+}
+
+.admin-catalog__pill--warn {
+  background: var(--ht-warn-wash);
+  color: var(--ht-warn-ink);
+  font-weight: 600;
 }
 
 .admin-catalog__banner p {
