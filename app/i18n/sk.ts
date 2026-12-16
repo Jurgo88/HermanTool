@@ -560,12 +560,12 @@ export const sk = {
     brandSuffix: 'Správa',
     navLabel: 'Správa',
     todayLink: 'Dnes',
-    catalogLink: 'Katalóg',
+    // D-88 (#353): Katalóg and Kusy a štítky, one section.
+    naradieLink: 'Náradie',
     statisticsLink: 'Štatistiky',
     reservationsLink: 'Rezervácie',
     settingsLink: 'Nastavenia',
     deliveryLink: 'Dovoz',
-    assetRegistryLink: 'Kusy a štítky',
     statusLink: 'Stav systému',
     pinLink: 'Môj PIN',
     counterLink: 'Pult',
@@ -1208,6 +1208,59 @@ export const sk = {
   // C-24 (FR-26, S-20).
   assetTagSheet: {
     sheetLabel: 'Hárok štítkov {page} z {pages}',
+  },
+  // Náradie (D-88, D-87; #353): the AssetTypes with their units.
+  adminNaradie: {
+    title: 'Náradie',
+    lead: '{count} druhov náradia · {empty} bez kusov na prenájom',
+    newAction: '+ Pridať náradie',
+    showLabel: 'Zobraziť',
+    show: {
+      all: 'Všetko',
+      rentable: 'Na prenájom',
+      poolEmpty: 'Bez kusov',
+      toLabel: 'Čaká na štítok',
+      unpublished: 'Skryté',
+    },
+    poolEmptyBanner: '{count} náradí nemá žiadny kus na prenájom.',
+    poolEmptyBannerHint:
+      'Na webe sa zobrazujú ako „Momentálne nedostupné“. Pridajte im kusy alebo ich skryte.',
+    poolEmptyShowAction: 'Zobraziť ich',
+    units: {
+      rentable: '● {count} na prenájom',
+      out: '◐ {count} vonku',
+      toLabel: '{count} čaká na štítok',
+      offline: '{count} mimo prevádzky',
+      poolEmpty: 'Bez kusov – na webe nedostupné',
+    },
+    openAction: 'Otvoriť',
+    openActionFor: 'Otvoriť {name}',
+    backToList: '‹ Náradie',
+    tabsLabel: 'Časti náradia',
+    tabs: { data: 'Údaje', units: 'Kusy ({count})' },
+    webAvailable: '● Na webe dostupné',
+    webPoolEmpty: 'Na webe „Momentálne nedostupné“ – žiadny kus na prenájom',
+    viewOnWeb: 'Zobraziť na webe ↗',
+  },
+  // C-33 (D-88, W9; #353): the Kusy tab of one tool.
+  adminAssetTypeUnits: {
+    heading: 'Kusy ({count})',
+    loading: 'Načítavam kusy…',
+    empty:
+      'Zatiaľ žiadne kusy. Kým nepridáte aspoň jeden a nepotvrdíte jeho štítok, zákazníci vidia náradie ako „Momentálne nedostupné“.',
+    addHeading: 'Pridať kusy',
+    quantityLabel: 'Koľko kusov máte?',
+    addAction: 'Pridať {count} ks',
+    stepsHeading: 'Ako sa kus dostane na web',
+    steps: [
+      'Pridajte kusy – každý dostane vlastný QR kód.',
+      'Vytlačte štítky (A4, mierka 100 %) a nalepte ich na náradie.',
+      'Potvrďte nalepenie – až potom je kus na prenájom.',
+    ],
+    printAction: 'Tlačiť štítky ({count})',
+    stuckAction: 'Potvrdiť nalepené ({count})',
+    reprintAction: 'Štítok',
+    reprintLabel: 'Vytlačiť znova štítok {tag}',
   },
   adminAssetRegistry: {
     title: 'Kusy a štítky',

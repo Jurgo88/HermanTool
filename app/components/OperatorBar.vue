@@ -247,7 +247,7 @@ await load()
         <span v-if="displayName" class="operator-bar__who">
           {{ sk.operatorBar.signedInAs.replace('{name}', displayName) }}
         </span>
-        <NuxtLink to="/admin/catalog" class="operator-bar__switch">
+        <NuxtLink to="/admin" class="operator-bar__switch">
           {{ sk.operatorBar.adminLink }}
         </NuxtLink>
         <button type="button" class="operator-bar__logout" :disabled="loggingOut" @click="logout">
