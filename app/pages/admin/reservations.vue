@@ -45,6 +45,8 @@ interface NoShowView {
   customerName: string
   customerPhone: string | null
   period: PeriodView
+  // D-92: on site and nothing paid — „Zrušiť – neprišiel“ is offered.
+  canCancel: boolean
 }
 
 interface PlanRowView {
@@ -159,7 +161,9 @@ interface TableRow {
   tone: 'ok' | 'info' | 'neutral' | 'warn' | 'danger'
   phone: string | null
   action: string
-  to: string
+  to: string | null
+  // D-92: a NoShow row resolves in C-36 instead of linking away.
+  resolve?: NoShowView
 }
 
 function planRow(row: PlanRowView): TableRow {
@@ -196,6 +200,14 @@ function overdueState(entry: OverdueView): string {
     : formatCount(entry.daysOverdue, sk.adminToday.daysOverdue)
 }
 
+// D-92: the NoShow being resolved; the list is read again once the server
+// confirmed, never trimmed on a guess.
+const resolving = ref<NoShowView | null>(null)
+async function onResolved() {
+  resolving.value = null
+  await load()
+}
+
 const rows = computed<TableRow[]>(() => {
   if (!day.value) return []
   if (tab.value === 'today') return day.value.plan.map(planRow)
@@ -220,11 +232,12 @@ const rows = computed<TableRow[]>(() => {
       when: formatRentalPeriod(entry.period),
       customer: entry.customerName,
       subject: entry.assetTypeName,
-      state: sk.adminToday.noShowBadge,
+      state: sk.adminOverview.noShowPill,
       tone: 'warn' as const,
       phone: entry.customerPhone,
       action: sk.adminReservations.resolveAction,
-      to: '/admin/counter/no-shows',
+      to: null,
+      resolve: entry,
     }))
   }
   return []
@@ -278,7 +291,7 @@ const rows = computed<TableRow[]>(() => {
       <!-- Dnes, Oneskorené, Neprevzaté: one table, as the design (D-91). -->
       <template v-if="(tab === 'today' || tab === 'overdue' || tab === 'noShows') && day">
         <EmptyState v-if="rows.length === 0" :message="sk.adminReservations.emptyHints[tab]" />
-        <AppTable v-else>
+        <AppTable v-else class="reservations-page__card">
           <thead>
             <tr>
               <th scope="col">{{ sk.adminReservations.columns.when }}</th>
@@ -295,23 +308,29 @@ const rows = computed<TableRow[]>(() => {
           <tbody>
             <tr v-for="row in rows" :key="row.key">
               <td class="reservations-page__time">{{ row.when }}</td>
-              <td>{{ row.customer }}</td>
-              <td>{{ row.subject }}</td>
-              <td>
+              <td class="reservations-page__customer">
+                {{ row.customer }}
+                <span v-if="row.phone" class="reservations-page__phone">{{ row.phone }}</span>
+              </td>
+              <td class="reservations-page__subject">{{ row.subject }}</td>
+              <td class="reservations-page__state">
                 <StatusPill :tone="row.tone">{{ row.state }}</StatusPill>
               </td>
               <td class="reservations-page__action-cell">
                 <span class="reservations-page__row-actions">
-                  <a
+                  <RowAction
                     v-if="row.phone"
                     :href="phoneHref(row.phone)"
-                    class="reservations-page__action"
+                    icon="phone"
                     :aria-label="sk.adminCounter.callCustomerAction.replace('{phone}', row.phone)"
-                    >{{ sk.adminReservations.callAction }}</a
+                    >{{ sk.adminReservations.callAction }}</RowAction
                   >
-                  <NuxtLink :to="row.to" class="reservations-page__action">{{
+                  <RowAction v-if="row.resolve" tone="primary" @click="resolving = row.resolve">{{
                     row.action
-                  }}</NuxtLink>
+                  }}</RowAction>
+                  <RowAction v-else-if="row.to" :to="row.to" tone="primary">{{
+                    row.action
+                  }}</RowAction>
                 </span>
               </td>
             </tr>
@@ -323,15 +342,28 @@ const rows = computed<TableRow[]>(() => {
 
       <AdminDeliverySchedule v-else-if="tab === 'deliveries'" />
     </section>
+
+    <NoShowResolveDialog :target="resolving" @close="resolving = null" @resolved="onResolved" />
   </div>
 </template>
 
 <style scoped>
 .reservations-page {
+  box-sizing: border-box;
+  max-width: var(--ht-admin-page-width);
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: var(--ht-space-4);
-  padding: var(--ht-space-5) var(--ht-space-4);
+  padding: var(--ht-space-5) var(--ht-space-4) var(--ht-space-7);
+}
+
+/* The day tables sit on a card, like every other list. */
+.reservations-page__card {
+  border: var(--ht-line-width) solid var(--ht-line);
+  border-radius: var(--ht-radius-card);
+  background: var(--ht-surface);
+  overflow: hidden;
 }
 
 .reservations-page__title {
@@ -342,12 +374,15 @@ const rows = computed<TableRow[]>(() => {
 
 .reservations-page__tabs {
   display: flex;
-  flex-wrap: wrap;
+  overflow-x: auto;
+  scrollbar-width: none;
   gap: var(--ht-space-1);
   border-bottom: var(--ht-line-width) solid var(--ht-line);
 }
 
 .reservations-page__tab {
+  flex: none;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: var(--ht-space-2);
@@ -368,8 +403,7 @@ const rows = computed<TableRow[]>(() => {
   border-bottom-color: var(--ht-brand);
 }
 
-.reservations-page__tab:focus-visible,
-.reservations-page__action:focus-visible {
+.reservations-page__tab:focus-visible {
   outline: var(--ht-focus-ring-width) solid var(--ht-signal-deep);
   outline-offset: var(--ht-focus-ring-offset);
 }
@@ -401,28 +435,55 @@ const rows = computed<TableRow[]>(() => {
   text-align: right;
 }
 
-.reservations-page__action {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--ht-hit-min);
-  padding: 0 var(--ht-space-4);
-  border: var(--ht-line-width) solid var(--ht-line);
-  border-radius: var(--ht-button-radius);
-  background: var(--ht-surface);
-  color: var(--ht-ink);
-  font-family: var(--ht-button-font);
-  font-size: var(--ht-text-2);
-  font-weight: var(--ht-button-weight);
-  letter-spacing: var(--ht-button-tracking);
-  text-transform: var(--ht-button-case);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
 .reservations-page__row-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--ht-space-3);
+}
+
+.reservations-page__customer {
+  font-weight: 500;
+}
+
+.reservations-page__phone {
+  display: block;
+  color: var(--ht-ink-muted);
+  font-size: var(--ht-text-1);
+  font-weight: 400;
+}
+
+/* Phone: each row a compact block — when on the left, the rest beside it. */
+@media (max-width: 720px) {
+  .reservations-page__card :deep(thead) {
+    display: none;
+  }
+
+  .reservations-page__card :deep(tbody tr) {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    column-gap: var(--ht-space-3);
+    row-gap: var(--ht-space-1);
+    padding: var(--ht-space-3) 0;
+    border-top: var(--ht-line-width) solid var(--ht-line);
+  }
+
+  .reservations-page__card :deep(tbody td) {
+    grid-column: 2;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .reservations-page__card :deep(tbody td.reservations-page__time) {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    font-weight: 600;
+    white-space: normal;
+  }
+
+  .reservations-page__subject {
+    font-weight: 600;
+  }
 }
 
 .reservations-page__visually-hidden {

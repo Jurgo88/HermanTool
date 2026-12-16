@@ -38,7 +38,7 @@ const props = defineProps<{
   // D-91 (#353 follow-up): the Náradie detail shows the editor one part per
   // page tab — basics (name, description, classification, content), price
   // (day rate and deposit) or photos. Unset: the editor's own section tabs.
-  part?: 'basics' | 'price' | 'photos'
+  part?: 'basics' | 'price' | 'photos' | 'related'
 }>()
 
 const emit = defineEmits<{
@@ -103,10 +103,14 @@ const activeSection = ref<EditorSection>('basics')
 const showsSection = (section: EditorSection) => {
   if (!props.part) return activeSection.value === section
   if (props.part === 'photos') return section === 'image'
+  if (props.part === 'related') return section === 'classification'
   if (props.part === 'price') return section === 'basics'
   return section !== 'image'
 }
 const showsIdentityFields = computed(() => props.part !== 'price')
+// D-92: the Accessory and CompatibleAssetType pickers have a tab of their own.
+const showsRelatedPickers = computed(() => !props.part || props.part === 'related')
+const showsClassificationFields = computed(() => props.part !== 'related')
 const showsPriceFields = computed(() => props.part !== 'basics')
 const principalSearch = ref('')
 
@@ -239,7 +243,13 @@ function save() {
 </script>
 
 <template>
-  <form id="asset-type-editor-form" class="asset-type-editor" novalidate @submit.prevent="save">
+  <form
+    id="asset-type-editor-form"
+    class="asset-type-editor"
+    :class="{ 'asset-type-editor--parts': part }"
+    novalidate
+    @submit.prevent="save"
+  >
     <p v-if="!part" class="asset-type-editor__intro">{{ sk.adminCatalog.editorIntro }}</p>
 
     <div
@@ -273,7 +283,7 @@ function save() {
       :aria-labelledby="part ? undefined : 'asset-type-editor-tab-basics'"
       :tabindex="part ? undefined : 0"
     >
-      <div class="asset-type-editor__panel-heading">
+      <div v-show="showsIdentityFields" class="asset-type-editor__panel-heading">
         <span class="asset-type-editor__panel-mark" aria-hidden="true">01</span>
         <div>
           <h3>{{ sk.adminCatalog.sectionBasics }}</h3>
@@ -336,14 +346,14 @@ function save() {
       :aria-labelledby="part ? undefined : 'asset-type-editor-tab-classification'"
       :tabindex="part ? undefined : 0"
     >
-      <div class="asset-type-editor__panel-heading">
+      <div v-show="showsClassificationFields" class="asset-type-editor__panel-heading">
         <span class="asset-type-editor__panel-mark" aria-hidden="true">02</span>
         <div>
           <h3>{{ sk.adminCatalog.sectionClassification }}</h3>
           <p>{{ sk.adminCatalog.editorSectionHints.classification }}</p>
         </div>
       </div>
-      <div class="asset-type-editor__card">
+      <div v-show="showsClassificationFields" class="asset-type-editor__card">
         <AppField :label="sk.adminCatalog.fieldPowerSource">
           <template #default="slotProps">
             <select :id="slotProps.id" v-model="form.powerSourceId">
@@ -366,7 +376,10 @@ function save() {
           </label>
         </div>
       </div>
-      <div class="asset-type-editor__card asset-type-editor__accessory">
+      <div
+        v-show="showsRelatedPickers"
+        class="asset-type-editor__card asset-type-editor__accessory"
+      >
         <div class="asset-type-editor__panel-heading">
           <span class="asset-type-editor__panel-mark" aria-hidden="true">+</span>
           <div>
@@ -437,7 +450,10 @@ function save() {
           :message="sk.adminCatalog.accessoryOfHint"
         />
       </div>
-      <div class="asset-type-editor__card asset-type-editor__accessory">
+      <div
+        v-show="showsRelatedPickers"
+        class="asset-type-editor__card asset-type-editor__accessory"
+      >
         <div class="asset-type-editor__panel-heading">
           <span class="asset-type-editor__panel-mark" aria-hidden="true">≈</span>
           <div>
@@ -677,6 +693,11 @@ function save() {
   display: flex;
   flex-direction: column;
   gap: var(--ht-space-4);
+}
+
+/* D-92: in the Náradie tabs the section numbers say nothing. */
+.asset-type-editor--parts .asset-type-editor__panel-mark {
+  display: none;
 }
 
 .asset-type-editor__panel-heading {

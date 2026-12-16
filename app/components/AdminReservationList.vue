@@ -8,7 +8,7 @@
 // actions here beyond pointing at the counter; cancelling waits on OQ #1.
 // Days and states come from the server; the filter lives in the URL.
 import { sk } from '~/i18n/sk'
-import { formatDateTime, formatDay, formatRentalPeriod } from '~/utils/format'
+import { formatCount, formatDateTime, formatDay, formatRentalPeriod } from '~/utils/format'
 import { getErrorCode } from '~/utils/error-code'
 import { phoneHref } from '~/utils/phone'
 import {
@@ -88,7 +88,8 @@ await load()
 
 // The filter shares the URL with the page's tab: only a change of the filter
 // itself reloads the list.
-const filterKey = (query: typeof route.query) => JSON.stringify(filterToQuery(filterFromQuery(query)))
+const filterKey = (query: typeof route.query) =>
+  JSON.stringify(filterToQuery(filterFromQuery(query)))
 watch(
   () => filterKey(route.query),
   () => {
@@ -127,54 +128,56 @@ const rowCount = computed(
 
 <template>
   <div class="reservations-admin">
+    <!-- D-92: the filter in one compact row; it still lives in the URL. -->
+    <form
+      class="reservations-admin__filters"
+      :aria-label="sk.adminReservations.filtersHeading"
+      @submit.prevent="apply"
+    >
+      <label class="reservations-admin__field">
+        <span class="reservations-admin__label">{{ sk.adminReservations.windowLabel }}</span>
+        <select v-model="form.window">
+          <option value="upcoming">{{ sk.adminReservations.windows.upcoming }}</option>
+          <option value="current">{{ sk.adminReservations.windows.current }}</option>
+          <option value="custom">{{ sk.adminReservations.windows.custom }}</option>
+        </select>
+      </label>
+      <template v-if="form.window === 'custom'">
+        <label class="reservations-admin__field">
+          <span class="reservations-admin__label">{{ sk.adminReservations.fromLabel }}</span>
+          <input v-model="form.from" type="date" required />
+        </label>
+        <label class="reservations-admin__field">
+          <span class="reservations-admin__label">{{ sk.adminReservations.toLabel }}</span>
+          <input v-model="form.to" type="date" required />
+        </label>
+      </template>
+      <label class="reservations-admin__field reservations-admin__field--grow">
+        <span class="reservations-admin__label">{{ sk.adminReservations.searchLabel }}</span>
+        <input
+          v-model="form.q"
+          type="search"
+          maxlength="100"
+          :placeholder="sk.adminReservations.searchPlaceholder"
+        />
+      </label>
+      <fieldset class="reservations-admin__states">
+        <legend class="reservations-admin__label">{{ sk.adminReservations.statesLabel }}</legend>
+        <label v-for="state in ALL_STATES" :key="state" class="reservations-admin__state">
+          <input
+            type="checkbox"
+            :checked="form.states.includes(state)"
+            @change="toggleState(state, ($event.target as HTMLInputElement).checked)"
+          />
+          <span>{{ sk.adminReservations.states[state] }}</span>
+        </label>
+      </fieldset>
+      <AppButton type="submit" :pending="status === 'loading'">
+        {{ sk.adminReservations.applyAction }}
+      </AppButton>
+    </form>
 
-    <section class="reservations-admin__card" aria-labelledby="reservations-filter-heading">
-      <h2 id="reservations-filter-heading">{{ sk.adminReservations.filtersHeading }}</h2>
-      <form class="reservations-admin__filters" @submit.prevent="apply">
-        <AppField :label="sk.adminReservations.windowLabel">
-          <template #default="slotProps">
-            <select :id="slotProps.id" v-model="form.window">
-              <option value="upcoming">{{ sk.adminReservations.windows.upcoming }}</option>
-              <option value="current">{{ sk.adminReservations.windows.current }}</option>
-              <option value="custom">{{ sk.adminReservations.windows.custom }}</option>
-            </select>
-          </template>
-        </AppField>
-        <template v-if="form.window === 'custom'">
-          <AppField :label="sk.adminReservations.fromLabel">
-            <template #default="slotProps">
-              <input :id="slotProps.id" v-model="form.from" type="date" required />
-            </template>
-          </AppField>
-          <AppField :label="sk.adminReservations.toLabel">
-            <template #default="slotProps">
-              <input :id="slotProps.id" v-model="form.to" type="date" required />
-            </template>
-          </AppField>
-        </template>
-        <AppField :label="sk.adminReservations.searchLabel">
-          <template #default="slotProps">
-            <input :id="slotProps.id" v-model="form.q" type="search" maxlength="100" />
-          </template>
-        </AppField>
-        <fieldset class="reservations-admin__states">
-          <legend>{{ sk.adminReservations.statesLabel }}</legend>
-          <label v-for="state in ALL_STATES" :key="state" class="reservations-admin__state">
-            <input
-              type="checkbox"
-              :checked="form.states.includes(state)"
-              @change="toggleState(state, ($event.target as HTMLInputElement).checked)"
-            />
-            {{ sk.adminReservations.states[state] }}
-          </label>
-        </fieldset>
-        <AppButton type="submit" :pending="status === 'loading'">
-          {{ sk.adminReservations.applyAction }}
-        </AppButton>
-      </form>
-    </section>
-
-    <section class="reservations-admin__card" aria-live="polite">
+    <div aria-live="polite" class="reservations-admin__results">
       <AppAlert v-if="status === 'error'" :message="errorMessage" />
       <AppButton v-if="status === 'error'" variant="secondary" @click="load">
         {{ sk.adminReservations.retryAction }}
@@ -187,6 +190,7 @@ const rowCount = computed(
               .replace('{from}', formatDay(list.fromDay))
               .replace('{to}', formatDay(list.toDay))
           }}
+          · {{ formatCount(rowCount, sk.adminReservations.rowCount) }}
         </p>
         <AppAlert
           v-if="list.truncated"
@@ -195,60 +199,90 @@ const rowCount = computed(
         />
         <EmptyState v-if="rowCount === 0" :message="sk.adminReservations.empty" />
 
-        <ul v-else class="reservations-admin__groups">
-          <li
-            v-for="group in list.groups"
-            :key="group.reservationGroupId"
-            class="reservations-admin__group"
-          >
-            <p class="reservations-admin__group-head">
-              <strong>{{ customerLabel(group) }}</strong>
-              <a v-if="group.customer?.phone" :href="phoneHref(group.customer.phone)">{{
-                sk.adminReservations.callCustomerAction.replace('{phone}', group.customer.phone)
-              }}</a>
-              <span class="reservations-admin__note">
-                · {{ sk.adminReservations.paymentMethods[group.paymentMethod] }}
-              </span>
-              <StateChip
-                v-if="group.hasDelivery"
-                tone="neutral"
-                :label="sk.adminReservations.deliveryBadge"
-              />
-            </p>
-
-            <TwoClockRow
-              v-for="entry in group.reservations"
-              :key="entry.reservationId"
-              :title="entry.assetTypeName"
-              :expected-label="sk.adminReservations.expectedLabel"
-              :expected-value="formatRentalPeriod(entry.period)"
-              :actual-label="sk.adminReservations.actualLabel"
-              :actual-value="sk.adminReservations.possession[entry.possession]"
-            >
-              <div class="reservations-admin__entry-extra">
-                <StateChip
-                  :tone="stateTone(entry.state)"
-                  :label="sk.adminReservations.states[entry.state]"
-                />
-                <span v-if="entry.pendingExpiresAt" class="reservations-admin__note">
-                  {{
-                    sk.adminReservations.pendingUntil.replace(
-                      '{time}',
-                      formatDateTime(entry.pendingExpiresAt),
-                    )
-                  }}
-                </span>
-                <NuxtLink v-if="entry.pickupToday" to="/admin/counter">
-                  {{ sk.adminReservations.handOverAction }}
-                </NuxtLink>
-              </div>
-            </TwoClockRow>
-          </li>
-        </ul>
+        <!-- One ReservationGroup = one Customer and payment (D-13): a heading
+          row, then one row per Reservation with both clocks side by side —
+          the stored state as a StateChip, the physical side in words (D-47). -->
+        <div v-else class="reservations-admin__table">
+          <AppTable>
+            <thead>
+              <tr>
+                <th scope="col">{{ sk.adminReservations.columns.tool }}</th>
+                <th scope="col">{{ sk.adminReservations.expectedLabel }}</th>
+                <th scope="col">{{ sk.adminReservations.columns.state }}</th>
+                <th scope="col">{{ sk.adminReservations.actualLabel }}</th>
+                <th scope="col">
+                  <span class="reservations-admin__visually-hidden">{{
+                    sk.adminReservations.actionColumn
+                  }}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody v-for="group in list.groups" :key="group.reservationGroupId">
+              <tr class="reservations-admin__group-row">
+                <th colspan="5" scope="rowgroup">
+                  <span class="reservations-admin__group-head">
+                    <span class="reservations-admin__customer">{{ customerLabel(group) }}</span>
+                    <span v-if="group.customer?.phone" class="reservations-admin__phone">{{
+                      group.customer.phone
+                    }}</span>
+                    <StatusPill tone="neutral">{{
+                      sk.adminReservations.paymentMethods[group.paymentMethod]
+                    }}</StatusPill>
+                    <StatusPill v-if="group.hasDelivery" tone="info">{{
+                      sk.adminReservations.deliveryBadge
+                    }}</StatusPill>
+                    <RowAction
+                      v-if="group.customer?.phone"
+                      class="reservations-admin__call"
+                      :href="phoneHref(group.customer.phone)"
+                      icon="phone"
+                      :aria-label="
+                        sk.adminReservations.callCustomerAction.replace(
+                          '{phone}',
+                          group.customer.phone,
+                        )
+                      "
+                      >{{ sk.adminReservations.callAction }}</RowAction
+                    >
+                  </span>
+                </th>
+              </tr>
+              <tr v-for="entry in group.reservations" :key="entry.reservationId">
+                <td class="reservations-admin__tool">{{ entry.assetTypeName }}</td>
+                <td class="reservations-admin__period">{{ formatRentalPeriod(entry.period) }}</td>
+                <td>
+                  <StateChip
+                    :tone="stateTone(entry.state)"
+                    :label="sk.adminReservations.states[entry.state]"
+                  />
+                  <span
+                    v-if="entry.pendingExpiresAt"
+                    class="reservations-admin__note reservations-admin__expires"
+                  >
+                    {{
+                      sk.adminReservations.pendingUntil.replace(
+                        '{time}',
+                        formatDateTime(entry.pendingExpiresAt),
+                      )
+                    }}
+                  </span>
+                </td>
+                <td class="reservations-admin__actual">
+                  {{ sk.adminReservations.possession[entry.possession] }}
+                </td>
+                <td class="reservations-admin__action">
+                  <RowAction v-if="entry.pickupToday" to="/admin/counter" tone="primary">{{
+                    sk.adminReservations.handOutAction
+                  }}</RowAction>
+                </td>
+              </tr>
+            </tbody>
+          </AppTable>
+        </div>
       </template>
 
       <p v-else-if="status === 'loading'" aria-busy="true">{{ sk.adminReservations.loading }}</p>
-    </section>
+    </div>
   </div>
 </template>
 
@@ -259,47 +293,86 @@ const rowCount = computed(
   gap: var(--ht-space-4);
 }
 
-.reservations-admin__card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ht-space-3);
-  padding: var(--ht-space-4);
-  background: var(--ht-surface);
-  border: var(--ht-line-width) solid var(--ht-line);
-  border-radius: var(--ht-radius-card);
-}
-
-.reservations-admin__card h2 {
-  margin: 0;
-  font-size: var(--ht-text-4);
-}
-
 .reservations-admin__filters {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: var(--ht-space-3);
+  gap: var(--ht-space-3) var(--ht-space-4);
+  padding: var(--ht-space-4);
+  border: var(--ht-line-width) solid var(--ht-line);
+  border-radius: var(--ht-radius-card);
+  background: var(--ht-surface);
+}
+
+.reservations-admin__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ht-space-1);
+}
+
+.reservations-admin__field--grow {
+  flex: 1 1 14rem;
+}
+
+.reservations-admin__label {
+  color: var(--ht-ink-muted);
+  font-size: var(--ht-text-1);
+  font-weight: 500;
+}
+
+.reservations-admin__field select,
+.reservations-admin__field input {
+  min-height: var(--ht-hit-min);
+  padding: 0 var(--ht-space-3);
+  border: var(--ht-line-width) solid var(--ht-line-strong);
+  border-radius: var(--ht-radius-card);
+  background: var(--ht-surface);
+  color: var(--ht-ink);
+  font: inherit;
 }
 
 .reservations-admin__states {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--ht-space-3);
+  gap: var(--ht-space-2);
   margin: 0;
   padding: 0;
   border: 0;
 }
 
 .reservations-admin__states legend {
-  padding: 0;
   margin-bottom: var(--ht-space-1);
-  font-size: var(--ht-text-2);
 }
 
+/* Each state is a toggle pill; the native checkbox stays for the keyboard. */
 .reservations-admin__state {
   display: inline-flex;
   align-items: center;
-  gap: var(--ht-space-1);
+  gap: var(--ht-space-2);
+  min-height: var(--ht-hit-min);
+  padding: 0 var(--ht-space-3);
+  border: var(--ht-line-width) solid var(--ht-line);
+  border-radius: var(--ht-radius-pill);
+  background: var(--ht-surface);
+  font-size: var(--ht-text-2);
+  cursor: pointer;
+}
+
+.reservations-admin__state:has(input:checked) {
+  border-color: var(--ht-brand);
+  background: var(--ht-brand-tint);
+  color: var(--ht-brand);
+  font-weight: 600;
+}
+
+.reservations-admin__state input {
+  accent-color: var(--ht-brand);
+}
+
+.reservations-admin__results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ht-space-3);
 }
 
 .reservations-admin__note {
@@ -308,35 +381,112 @@ const rowCount = computed(
   font-size: var(--ht-text-2);
 }
 
-.reservations-admin__groups {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--ht-space-4);
+.reservations-admin__table {
+  border: var(--ht-line-width) solid var(--ht-line);
+  border-radius: var(--ht-radius-card);
+  background: var(--ht-surface);
+  overflow: hidden;
 }
 
-.reservations-admin__group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ht-space-2);
-  padding-top: var(--ht-space-3);
-  border-top: var(--ht-line-width) solid var(--ht-line);
+.reservations-admin__group-row th {
+  padding: var(--ht-space-3);
+  background: var(--ht-paper);
+  border-bottom: var(--ht-line-width) solid var(--ht-line);
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  font-family: var(--ht-font-sans);
+  color: var(--ht-ink);
 }
 
 .reservations-admin__group-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--ht-space-2);
-  margin: 0;
+  gap: var(--ht-space-2) var(--ht-space-3);
 }
 
-.reservations-admin__entry-extra {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ht-space-2);
+.reservations-admin__customer {
+  font-size: var(--ht-text-3);
+  font-weight: 600;
+}
+
+.reservations-admin__phone {
+  color: var(--ht-ink-muted);
+  font-size: var(--ht-text-2);
+  font-weight: 400;
+}
+
+.reservations-admin__call {
+  margin-left: auto;
+}
+
+.reservations-admin__tool {
+  font-weight: 500;
+}
+
+.reservations-admin__expires {
+  display: block;
+  margin-top: var(--ht-space-1);
+}
+
+.reservations-admin__period {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.reservations-admin__actual {
+  color: var(--ht-ink-muted);
+}
+
+.reservations-admin__action {
+  text-align: right;
+}
+
+.reservations-admin__visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Phone: the heading row stays, each Reservation stacks under it. */
+@media (max-width: 720px) {
+  .reservations-admin__table :deep(thead) {
+    display: none;
+  }
+
+  .reservations-admin__table :deep(tbody tr:not(.reservations-admin__group-row)) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ht-space-1) var(--ht-space-3);
+    padding: var(--ht-space-3);
+    border-bottom: var(--ht-line-width) solid var(--ht-line);
+  }
+
+  .reservations-admin__table :deep(tbody tr:not(.reservations-admin__group-row) td) {
+    padding: 0;
+    border: 0;
+  }
+
+  .reservations-admin__tool {
+    flex-basis: 100%;
+  }
+
+  .reservations-admin__table :deep(table),
+  .reservations-admin__table :deep(tbody),
+  .reservations-admin__group-row,
+  .reservations-admin__group-row th {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .reservations-admin__call {
+    margin-left: 0;
+  }
 }
 </style>

@@ -74,8 +74,8 @@
   /* The admin OperatorBar's measured height while it sticks (S-23, #314);
    * 0 everywhere else. Set at runtime by OperatorBar. */
   --ht-operator-bar-height: 0px;
-  /* The admin sidebar's width from 1280 px (C-31, #317). */
-  --ht-admin-sidebar-width: 15rem;
+  /* D-92: one width for every admin page, the same as the bar's content. */
+  --ht-admin-page-width: 1200px;
   --ht-radius-pill: 999px;
   /* Buttons, chips and catalog tiles. */
   --ht-radius-tile: var(--ht-radius-card);
@@ -240,6 +240,15 @@
   --ht-button-radius: var(--ht-radius-tile);
   --ht-button-primary-bg: var(--ht-brand);
   --ht-button-primary-hover: var(--ht-brand-deep);
+  /* D-92: tables separated by a hairline, the hovered row marked. */
+  --ht-table-stripe: transparent;
+  --ht-table-hover: var(--ht-paper);
+  --ht-table-cell-padding: var(--ht-space-3);
+  --ht-table-head-font: var(--ht-font-sans);
+  --ht-table-head-weight: 500;
+  --ht-table-head-case: none;
+  --ht-table-head-tracking: normal;
+  --ht-table-head-line: var(--ht-line);
 }
 
 /* AssetTag label sheet (S-20, FR-26; issue #130). A4, 3 × 7 = 21 labels of

@@ -269,10 +269,17 @@ async function save(clear = false) {
 
 <style scoped>
 .settings {
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: var(--ht-space-4);
-  padding: var(--ht-space-5) var(--ht-space-4);
+  padding: var(--ht-space-5) var(--ht-space-4) var(--ht-space-7);
+  /* D-92: aligned with the bar like every admin page; forms stay readable. */
+  max-width: var(--ht-admin-page-width);
+  margin: 0 auto;
+}
+
+.settings > * {
   max-width: 48rem;
 }
 

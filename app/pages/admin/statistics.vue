@@ -388,10 +388,13 @@ const sortedRows = computed(() => {
 
 <style scoped>
 .statistics {
+  box-sizing: border-box;
+  max-width: var(--ht-admin-page-width);
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: var(--ht-space-6);
-  padding: var(--ht-space-5) var(--ht-space-4);
+  padding: var(--ht-space-5) var(--ht-space-4) var(--ht-space-7);
 }
 
 .statistics__title {

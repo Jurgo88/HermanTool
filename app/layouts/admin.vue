@@ -16,10 +16,9 @@ usePwaHead('operator', 'public')
 
 <template>
   <div class="admin-surface" data-surface="admin">
-    <!-- S-23: the top bar below 1280 px, the sidebar (C-31, #317) from 1280 px.
-      The bar comes first: it loads the signed-in Operator the sidebar shows. -->
+    <!-- S-23 (D-92): one top bar at every width — four sections, search, the
+      counter and the Operator's menu. The sidebar (C-31) is retired. -->
     <OperatorBar />
-    <AdminSidebar class="admin-surface__sidebar" />
     <div class="admin-surface__main">
       <slot />
     </div>
@@ -36,27 +35,10 @@ usePwaHead('operator', 'public')
   padding-bottom: var(--ht-safe-bottom);
 }
 
-.admin-surface__sidebar {
-  display: none;
-}
-
-@media (min-width: 1280px) {
-  .admin-surface {
-    display: grid;
-    grid-template-columns: var(--ht-admin-sidebar-width) minmax(0, 1fr);
-    grid-template-areas: 'sidebar main';
-    align-items: start;
-  }
-
-  .admin-surface__sidebar {
-    display: flex;
-    grid-area: sidebar;
-  }
-
-  .admin-surface__main {
-    grid-area: main;
-    min-width: 0;
-  }
+.admin-surface__main {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 @media print {

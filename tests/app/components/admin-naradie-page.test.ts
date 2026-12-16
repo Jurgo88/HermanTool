@@ -97,7 +97,7 @@ describe('Náradie list (D-88, D-87)', () => {
 
   it('opens the price table and the catalog filters from the header', async () => {
     const page = await mountSuspended(NaradiePage)
-    const hrefs = page.findAll('.admin-catalog__head-link').map((a) => a.attributes('href'))
+    const hrefs = page.findAll('.admin-catalog__head-actions a').map((a) => a.attributes('href'))
 
     expect(hrefs).toEqual(['/admin/naradie?tab=prices', '/admin/naradie?tab=filters'])
   })

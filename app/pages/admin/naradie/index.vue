@@ -462,12 +462,8 @@ if (route.query.edit !== undefined && Number.isInteger(Number(route.query.edit))
         </p>
       </div>
       <div v-if="tab === 'tools'" class="admin-catalog__head-actions">
-        <NuxtLink to="/admin/naradie?tab=prices" class="admin-catalog__head-link">{{
-          sk.adminNaradie.pricesLink
-        }}</NuxtLink>
-        <NuxtLink to="/admin/naradie?tab=filters" class="admin-catalog__head-link">{{
-          sk.adminNaradie.filtersLink
-        }}</NuxtLink>
+        <RowAction to="/admin/naradie?tab=prices">{{ sk.adminNaradie.pricesLink }}</RowAction>
+        <RowAction to="/admin/naradie?tab=filters">{{ sk.adminNaradie.filtersLink }}</RowAction>
         <AppButton variant="secondary" @click="startBulk">{{
           sk.adminNaradie.bulkAction
         }}</AppButton>
@@ -584,6 +580,19 @@ if (route.query.edit !== undefined && Number.isInteger(Number(route.query.edit))
                 height="96"
                 loading="lazy"
               />
+              <svg
+                v-else
+                class="admin-catalog__placeholder"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                aria-hidden="true"
+              >
+                <path
+                  d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"
+                />
+              </svg>
             </span>
             <span class="admin-catalog__tname">{{ assetType.name }}</span>
           </span>
@@ -877,7 +886,7 @@ if (route.query.edit !== undefined && Number.isInteger(Number(route.query.edit))
 <style scoped>
 .admin-catalog {
   box-sizing: border-box;
-  max-width: 1280px;
+  max-width: var(--ht-admin-page-width);
   margin: 0 auto;
   padding: var(--ht-space-5) var(--ht-space-4) var(--ht-space-7);
   display: flex;
@@ -1212,6 +1221,18 @@ if (route.query.edit !== undefined && Number.isInteger(Number(route.query.edit))
   overflow: hidden;
 }
 
+.admin-catalog__tthumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ht-line-strong);
+}
+
+.admin-catalog__placeholder {
+  width: 24px;
+  height: 24px;
+}
+
 .admin-catalog__tthumb img {
   width: 100%;
   height: 100%;
@@ -1244,6 +1265,36 @@ if (route.query.edit !== undefined && Number.isInteger(Number(route.query.edit))
 .admin-catalog__pill--neutral {
   background: var(--ht-surface-sunk);
   color: var(--ht-ink-muted);
+}
+
+/* Phone: no column heads, the filters scroll sideways in one row. */
+@media (max-width: 640px) {
+  .admin-catalog__table-head {
+    display: none;
+  }
+
+  .admin-catalog__trow {
+    padding: var(--ht-space-3) var(--ht-space-4);
+    gap: var(--ht-space-2) var(--ht-space-3);
+  }
+
+  .admin-catalog__col-price {
+    flex: 0 0 auto;
+    color: var(--ht-ink-muted);
+    font-size: var(--ht-text-2);
+  }
+
+  .admin-catalog__show {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    width: 100%;
+  }
+
+  .admin-catalog__show-option {
+    flex: none;
+    white-space: nowrap;
+  }
 }
 
 .admin-catalog__pill--warn {

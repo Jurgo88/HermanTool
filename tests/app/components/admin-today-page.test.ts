@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mountSuspended, registerEndpoint } from '@nuxt/test-utils/runtime'
 import TodayPage from '~/pages/admin/index.vue'
 
@@ -106,8 +106,8 @@ describe('S-32 Prehľad page (D-89)', () => {
     expect(page.text()).toContain('21 náradí nemá žiadny kus na prenájom')
     expect(page.text()).toContain('Napr. Odvlhčovač, Píla, Brúska…')
     expect(page.text()).toContain('4 kusy čakajú na štítok')
-    // Two job alerts, two Náradie items, one Overdue, one NoShow.
-    expect(page.find('.overview__badge').text()).toBe('6')
+    // Two job alerts, two Náradie items, one Overdue, one NoShow — in words.
+    expect(page.find('.overview__todo-count').text()).toBe('6 vecí')
     const hrefs = page.findAll('a').map((a) => a.attributes('href'))
     expect(hrefs).toEqual(
       expect.arrayContaining(['/admin/naradie?show=poolEmpty', '/admin/naradie?show=toLabel']),
@@ -138,18 +138,54 @@ describe('S-32 Prehľad page (D-89)', () => {
         '/admin/status',
         '/admin/counter/assets/90',
         '/admin/reservations?tab=today',
-        '/admin/reservations?tab=noShows',
         '/admin/reservations?tab=deliveries',
         'tel:+421900000000',
       ]),
     )
   })
 
-  it('has no control that changes state — links only', async () => {
-    registerEndpoint('/api/admin/today', () => busyDay)
+  // D-92: the one action here is resolving a NoShow — in a dialog, which
+  // writes only once the Operator confirms; the row leaves once the server did.
+  it('resolves a NoShow through its dialog, then reads the day again', async () => {
+    const posted: unknown[] = []
+    let day: typeof busyDay = { ...busyDay, noShows: busyDay.noShows.map((n) => ({ ...n, canCancel: true })) }
+    registerEndpoint('/api/admin/today', () => day)
+    registerEndpoint('/api/admin/reservations/2/no-show-resolution', {
+      method: 'POST',
+      handler: async (event) => {
+        const { readBody } = await import('h3')
+        posted.push(await readBody(event))
+        day = { ...busyDay, noShows: [] }
+        return { outcome: 'cancelled' }
+      },
+    })
+    const page = await mountSuspended(TodayPage)
+    expect(page.findAll('form')).toHaveLength(0)
+
+    const resolve = page.findAll('button').find((b) => b.text() === 'Vyriešiť')!
+    await resolve.trigger('click')
+    const dialog = page.find('.no-show-resolve__form')
+    await dialog.find('input[value="cancelled"]').setValue(true)
+    await dialog.find('textarea').setValue('Nedvíha, nepríde.')
+    expect(dialog.find('button[type="submit"]').text()).toBe('Zrušiť rezerváciu')
+    await dialog.trigger('submit')
+
+    await vi.waitFor(() =>
+      expect(posted).toEqual([{ outcome: 'cancelled', note: 'Nedvíha, nepríde.' }]),
+    )
+    await vi.waitFor(() => expect(page.text()).not.toContain('Neprevzaté'))
+  })
+
+  it('offers only „Príde neskôr“ when the NoShow was paid (D-92, OQ #1)', async () => {
+    registerEndpoint('/api/admin/today', () => ({
+      ...busyDay,
+      noShows: busyDay.noShows.map((n) => ({ ...n, canCancel: false })),
+    }))
     const page = await mountSuspended(TodayPage)
 
-    expect(page.findAll('button')).toHaveLength(0)
-    expect(page.findAll('form')).toHaveLength(0)
+    await page.findAll('button').find((b) => b.text() === 'Vyriešiť')!.trigger('click')
+    const dialog = page.find('.no-show-resolve__form')
+    expect(dialog.find('input[value="cancelled"]').exists()).toBe(false)
+    expect(dialog.text()).toContain('Táto bola zaplatená')
   })
 })

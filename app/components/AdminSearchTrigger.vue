@@ -17,7 +17,20 @@ const { show, shortcut } = useAdminSearch()
     aria-haspopup="dialog"
     @click="show"
   >
-    {{ sk.operatorBar.search.action }}
+    <svg
+      class="admin-search-trigger__icon"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      aria-hidden="true"
+    >
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-4-4" />
+    </svg>
+    <span class="admin-search-trigger__label">{{ sk.operatorBar.search.action }}</span>
     <kbd class="admin-search-trigger__kbd" aria-hidden="true">{{ shortcut }}</kbd>
   </button>
 </template>
@@ -76,7 +89,30 @@ const { show, shortcut } = useAdminSearch()
   outline-color: var(--ht-signal-deep);
 }
 
-@media (max-width: 1279px) {
+/* D-92: the bar is light at every width — the search reads as a field. */
+.admin-search-trigger {
+  min-width: 11rem;
+  color: var(--ht-ink-muted);
+  background: var(--ht-paper);
+  border-color: var(--ht-line);
+  font-weight: 500;
+}
+
+.admin-search-trigger__label {
+  flex: 1;
+  text-align: left;
+}
+
+.admin-search-trigger__icon {
+  flex: none;
+}
+
+@media (max-width: 720px) {
+  .admin-search-trigger {
+    min-width: 0;
+  }
+
+  .admin-search-trigger__label,
   .admin-search-trigger__kbd {
     display: none;
   }
