@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.21, `D-85`; in §16.22, `D-86`; in §16.23, `D-87`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.21, `D-85`; in §16.22, `D-86`; in §16.23, `D-87`; in §16.24, `D-88`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -363,6 +363,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-85** | **D-65's limit is three active on-site ReservationGroups per contact, not one.** | P4 §16.21 | accepted — owner decision 14 Dec 2026; amends D-65 |
 | **D-86** | **Production deploys from a `production` branch, moved to `main` only by a manual release that requires green CI, fast-forwards, and applies migrations before the code.** | P4 §16.22 | accepted — owner decision 16 Dec 2026; amends D-30's trigger; builds R-03's mitigation |
 | **D-87** | **An AssetType whose pool is 0 is shown as "Momentálne nedostupné" with the shop's contact, listed last on S-01; never as a month of "taken" days. Derived, never stored.** | P4 §16.23 | accepted — owner decision 16 Dec 2026 |
+| **D-88** | **One admin section, Náradie, for an AssetType and its units (S-19 + S-20); adding a tool ends with its unit count, registered right after; W9 unchanged.** | P4 §16.24 | accepted — owner decision 16 Dec 2026 |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -1276,6 +1277,23 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 - A pool of one or more that is fully reserved stays `none` — "obsadené" is true there.
 - Nothing is stored: `poolEmpty` is derived on every read (FR-28), and checkout is unchanged — D-33's hold already refuses a pool of 0.
 - `selectable` keeps its meaning, "not before today". A `none` day stays selectable because an hourly Reservation may still fit it (D-67, #288); the calendar already refuses `none` in day mode.
+
+## 16.24 Náradie: the AssetType and its units in one section (16 December 2026)
+
+### D-88 — One admin section, Náradie, for AssetTypes and their Assets; adding a tool ends with its unit count (S-19 + S-20)
+
+**Context:** an AssetType was created in Katalóg (`S-19`, `/admin/catalog`) and its Assets registered in Kusy a štítky (`S-20`, `/admin/asset-registry`). Nothing on the first page said the second step existed. 21 of 71 imported AssetTypes had no unit, so a Visitor saw them as taken (D-87), and the Operator did not know where "the number of pieces" was changed.
+
+**Considered:** (a) keep two sections and add a link between them; (b) one section with the tool and its units, the creation of a tool asking for its count; (c) let creating an AssetType register a unit automatically.
+
+**Trade-offs:** (a) leaves the second step to be discovered. (c) breaks W9: a unit is registered, labelled, then confirmed — a unit nobody labelled would count in the pool. (b) changes the admin's information architecture, not the domain.
+
+**Recommended: (b).** Owner decision 16 Dec 2026.
+- **Náradie** (`/admin/naradie`) lists every AssetType with how its units stand — on rent, out (with a Customer or under inspection), waiting for a label, out of service — derived on every read from Asset Registry (`GET /api/admin/asset-type-units`), never stored. Filters with counts: all, rentable, without units (published and pool-empty, D-87), waiting for a label, hidden. A banner counts the published tools without a unit and filters to them. The price table and the PowerSource/UseArea lists stay as the section's other tabs.
+- **One tool** (`/admin/naradie/[id]`): the `S-19` editor (its own sections: basics with price and deposit, classification, content, photographs), publish/hide, how it stands on the web, and **Kusy**: its units with tag code and state, adding by count, printing labels, confirming them stuck (`markAssetRentable`), reprinting one, cancelling one registered by mistake. W9 is unchanged: registration never makes a unit rentable.
+- **Adding a tool** asks "Koľko kusov máte?" (default 1, at least 1). Once the AssetType is created, that many units are registered through Asset Registry's own route (two requests, two contexts, D-02 — no cross-context transaction), and the tool opens on Kusy with its labels ready to print. If the registration fails, the tool exists without units and opens on Kusy, whose empty state says so and offers the count again.
+- `/admin/catalog` and `/admin/asset-registry` redirect (an old `?edit=` opens the tool, `?tab=labels` the list filtered to labels). In the UI the words are "Náradie" and "Kusy"; in code AssetType and Asset stay (Part 1).
+- Dropped with `S-20`: registering several tools from one list and the CSV import. The pilot import used a script; per tool by count covers the Operator's work. Revisit if a delivery of many tools at once comes.
 
 ## Appendix — Open Questions
 
