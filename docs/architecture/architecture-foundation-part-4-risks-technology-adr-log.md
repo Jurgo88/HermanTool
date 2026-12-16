@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.22, `D-86`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -43,7 +43,7 @@ D-11 permits the fixed multi-year option only once "a specific statute or a lawy
 **Severity: High · Category: vendor**
 
 Verified 18 July 2026: Free is 300 credits/month, hard-capped. Production deploys cost **15 credits each — about 20 per month if you spend credits on nothing else.** Bandwidth is 20 credits/GB, compute 10 credits/GB-hour, web requests 2 credits/10k, all from the same pool. A solo developer driving Claude Code against a production-only environment deploys far more than twenty times a month; the credits run out mid-month, the site pauses until the next billing cycle, and the Operator cannot hand over a drill. Netlify has also changed this pricing four times, most recently in April 2026 when bandwidth doubled from 10 to 20 credits/GB — so the €0 posture rests on a table that moved twice in the last year.
-**Mitigation, and it is largely free:** production deploys include **unlimited deploy previews and branch deploys**, which do not cost credits. Test on branch deploys; batch production deploys. Serve every photograph from R2 (D-27) so image bandwidth never touches Netlify's meter. Accept that the remedy for exhaustion is €9/month, and treat that as a decision already half-made rather than an emergency.
+**Mitigation, and it is largely free:** production deploys include **unlimited deploy previews and branch deploys**, which do not cost credits. Test on branch deploys; batch production deploys. Serve every photograph from R2 (D-27) so image bandwidth never touches Netlify's meter. Accept that the remedy for exhaustion is €9/month, and treat that as a decision already half-made rather than an emergency. *Batching built by D-86 (16 Dec 2026): production deploys from the `production` branch, released on demand.*
 
 ### R-04 — No backups exist on the free stack
 **Severity: High · Category: operational**
@@ -305,7 +305,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-27** | **Cloudflare R2, two buckets: `evidence` (unbacked, lifecycle backstop) and `conditions` (backed up).** | P4 §14.4 | accepted |
 | **D-28** | **Resend for transactional email.** | P4 §14.5 | accepted |
 | **D-29** | **Sentry Developer, with PII scrubbed in the SDK rather than by the vendor.** | P4 §14.6 | accepted |
-| **D-30** | **Migrations are files in the repo, applied by GitHub Actions, rehearsed on a second free project, expand/contract only.** | P4 §14.7 | accepted |
+| **D-30** | **Migrations are files in the repo, applied by GitHub Actions, rehearsed on a second free project, expand/contract only.** | P4 §14.7 | accepted — trigger amended by D-86 (applied on release to `production`) |
 | **D-31** | **Secrets: `.env` local, Netlify env vars in production, nothing in the repo, service-role key never client-side.** | P4 §14.8 | accepted |
 | **D-32** | **Nightly `pg_dump` to R2 via GitHub Actions, with a named retention horizon. Satisfies NFR-03's intent at €0.** | P4 §14.9 | accepted — **horizon value open** |
 | **D-33** | **Per-(AssetType, day) hold counter maintained in the same transaction as Reservation creation, enforcing D-08 under concurrency.** | P4 §16 | accepted — implemented; verified by OQ #23 |
@@ -360,6 +360,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-82** | **A Customer may keep an optional CustomerProfile, signed in by an e-mail link through Supabase Auth: it prefills checkout, lists the person's ReservationGroups, keeps Delivery addresses and the marketing choice. The per-group Customer record stays as D-14 has it; guest checkout stays. Kept until the person deletes it (owner; counsel to confirm).** | P4 §16.18 | accepted — owner decision 11 Dec 2026; amends D-14 (no persistent identity), resolves #306 (option C) |
 | **D-83** | **Opening the e-mailed on-site confirmation link confirms the ReservationGroup: S-26 POSTs on load in a browser, no second click. Still a POST from the page's script, never the GET of the link; an automated browser (`navigator.webdriver`) gets the button. A used link answers "already confirmed", at any age; only the request that marks the link sends the e-mail.** | P4 §16.19 | accepted — owner decision 14 Dec 2026; amends D-65's S-26 mechanics |
 | **D-84** | **Once a returned Asset is back in the pool, its Reservation stops holding capacity from the next 30-minute slot to the end of its period: the rest of that day and every later day are released, at once and automatically. The paid period and the price do not change and nothing is refunded. Return to the pool no longer waits for the day after the period.** | P4 §16.20 | accepted — owner decision 14 Dec 2026; supersedes D-09 (and FR-05's "rejoins the pool the following day"); OQ #1 stays open |
+| **D-86** | **Production deploys from a `production` branch, moved to `main` only by a manual release that requires green CI, fast-forwards, and applies migrations before the code.** | P4 §16.22 | accepted — owner decision 16 Dec 2026; amends D-30's trigger; builds R-03's mitigation |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -1222,6 +1223,26 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 - **Unchanged:** the Reservation's period, state, day rate and price (nothing is refunded, D-21); Overdue and NoShow (still derived from the period and the Possession clock, FR-28); D-38's pool; hourly Reservations keep D-77, and an early hourly return releases the rest of its hold the same way.
 
 **Consequences:** an Asset is offered again as soon as it is ready. The commercial period and the held capacity can now differ, so reports of utilisation that read the period keep counting the paid days. The `asset_type_day_holds` mirror trigger only mirrors writes to that table and is unaffected.
+
+## 16.22 Production released on demand (16 December 2026)
+
+### D-86 — Production deploys from a `production` branch (amends D-30's trigger, builds R-03's mitigation)
+
+**Context:** Netlify built production from `main`, so every merged PR was a production deploy — 19 between 1 and 16 December. On Netlify Free each costs 15 of 300 monthly credits (R-03); at that pace the credits run out mid-month and the site pauses. Deploy previews and branch deploys cost nothing.
+
+**Considered:** (a) keep deploying every merge and pay €9/month when the credits run out; (b) a `production` branch moved to `main` by a manual release; (c) an `ignore` rule that skips builds when only docs or tests change; (d) a scheduled nightly release.
+
+**Trade-offs:** (a) spends money on deploys nobody asked to see. (c) saves only the docs-only merges — most merges change code. (d) deploys at a time nobody is watching, and still deploys every day there was a merge. (b) costs one click per release and makes the release a visible event.
+
+**Recommended: (b).**
+- Netlify's production branch is `production`. `main` stays the integration branch: PRs, CI, merges, deploy previews. A merge to `main` deploys nothing.
+- `production` only fast-forwards. Nothing is committed to it directly; a fix reaches it through a PR to `main` and a release.
+- `.github/workflows/release.yml` (run by hand): refuses unless CI passed on `main`'s head and `production` is its ancestor; applies pending migrations; then pushes `main` to `production`, which Netlify builds once.
+- D-30 is unchanged except for its trigger: migrations are applied when `production` moves, before the code (expand/contract), not on merge to `main`. `apply-migrations.yml` fires on a push to `production`; the release applies them itself because a push made by `GITHUB_TOKEN` starts no other workflow.
+
+**Consequence:** scheduled jobs call the deployed API, so a job workflow merged to `main` before its endpoint is released fails until the release. Release both together.
+
+**Revisit when:** the Tenant moves to a paid Netlify plan, or a rehearsal Supabase project exists (R-05) — then a release can rehearse migrations there first.
 
 ## Appendix — Open Questions
 
