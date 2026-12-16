@@ -13,7 +13,8 @@ export interface AdminLink {
 
 // Order of use, not order of build (S-23).
 export const ADMIN_PRIMARY_LINKS: AdminLink[] = [
-  { to: '/admin', label: sk.operatorBar.todayLink, exact: true },
+  // S-32 (D-89, #355): Prehľad, the admin's home.
+  { to: '/admin', label: sk.operatorBar.overviewLink, exact: true },
   { to: '/admin/reservations', label: sk.operatorBar.reservationsLink },
   { to: '/admin/delivery', label: sk.operatorBar.deliveryLink },
   // D-88 (#353): the AssetTypes and their units, one section.
