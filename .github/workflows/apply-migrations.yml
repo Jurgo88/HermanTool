@@ -1,5 +1,7 @@
-# Apply database migrations on merge to main (D-30). Migrations are files
-# in this repo, reviewed in the diff, applied by GitHub Actions — never
+# Apply database migrations when production moves (D-30, trigger amended by
+# D-86: production deploys from the `production` branch, not `main`).
+# Migrations are files in this repo, reviewed in the diff, applied by
+# GitHub Actions — never
 # from a developer's laptop, never typed into the Supabase dashboard
 # (Part 4 §14.7). Expand/contract only (CLAUDE.md) — no single migration
 # in this repo is destructive in one step.
@@ -15,17 +17,21 @@
 #     necessary. Only one Supabase project exists at the time of writing
 #     (no rehearsal project yet, R-05) — this secret therefore points at
 #     the same database the application itself runs against, so every
-#     migration merged to main takes effect immediately, not on a delay.
+#     migration released to production takes effect immediately.
 #
-# Runs only when migration files actually change, and only on `main` — a
-# migration is never applied speculatively from a feature branch. Once a
+# Runs only when migration files actually change, and only on `production`
+# — a migration is never applied from a feature branch, nor from `main`
+# before the code that needs it is released. The normal path is
+# release.yml, which applies migrations itself before it moves
+# `production` (its GITHUB_TOKEN push does not start this workflow); this
+# trigger covers a `production` push made by hand. Once a
 # second (rehearsal) Supabase project exists, rehearse there first — a
 # separate, not-yet-built step this workflow does not perform.
 name: Apply database migrations
 
 on:
   push:
-    branches: [main]
+    branches: [production]
     paths:
       - 'supabase/migrations/**'
   workflow_dispatch: {}
