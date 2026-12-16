@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.21, `D-85`; in §16.22, `D-86`; in §16.23, `D-87`; in §16.24, `D-88`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.21, `D-85`; in §16.22, `D-86`; in §16.23, `D-87`; in §16.24, `D-88`; in §16.25, `D-89`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -364,6 +364,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-86** | **Production deploys from a `production` branch, moved to `main` only by a manual release that requires green CI, fast-forwards, and applies migrations before the code.** | P4 §16.22 | accepted — owner decision 16 Dec 2026; amends D-30's trigger; builds R-03's mitigation |
 | **D-87** | **An AssetType whose pool is 0 is shown as "Momentálne nedostupné" with the shop's contact, listed last on S-01; never as a month of "taken" days. Derived, never stored.** | P4 §16.23 | accepted — owner decision 16 Dec 2026 |
 | **D-88** | **One admin section, Náradie, for an AssetType and its units (S-19 + S-20); adding a tool ends with its unit count, registered right after; W9 unchanged.** | P4 §16.24 | accepted — owner decision 16 Dec 2026 |
+| **D-89** | **`S-32` Prehľad replaces `S-31` Dnes at `/admin`: greeting, three tiles, "Treba vyriešiť" with only what applies, "Dnešný plán" in server order. Menu: Prehľad · Rezervácie · Náradie · Štatistiky, "▶ Pult" apart.** | P4 §16.25 | accepted — owner decision 16 Dec 2026; amends D-79 |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -1294,6 +1295,22 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 - **Adding a tool** asks "Koľko kusov máte?" (default 1, at least 1). Once the AssetType is created, that many units are registered through Asset Registry's own route (two requests, two contexts, D-02 — no cross-context transaction), and the tool opens on Kusy with its labels ready to print. If the registration fails, the tool exists without units and opens on Kusy, whose empty state says so and offers the count again.
 - `/admin/catalog` and `/admin/asset-registry` redirect (an old `?edit=` opens the tool, `?tab=labels` the list filtered to labels). In the UI the words are "Náradie" and "Kusy"; in code AssetType and Asset stay (Part 1).
 - Dropped with `S-20`: registering several tools from one list and the CSV import. The pilot import used a script; per tool by count covers the Operator's work. Revisit if a delivery of many tools at once comes.
+
+## 16.25 Prehľad: the admin's home asks what needs doing (16 December 2026)
+
+### D-89 — `S-32` Prehľad replaces `S-31` Dnes at `/admin`; the menu is Prehľad · Rezervácie · Náradie · Štatistiky with the counter set apart (amends D-79)
+
+**Context:** `S-31` (D-79) listed the day block by block. It did not show what was wrong with the offer itself — 21 published tools without a unit (D-87), units never labelled (W9) — and the Operator had to read every block to learn whether anything needed them.
+
+**Considered:** (a) add the Náradie items as more `S-31` blocks; (b) a home that leads with a short "Treba vyriešiť" list of only what applies, then the day as one plan; (c) a dashboard of figures.
+
+**Trade-offs:** (a) lengthens a page whose problem is length. (c) shows numbers to interpret rather than things to do. (b) puts the decision first and keeps every row a link (read-only, as D-79 requires).
+
+**Recommended: (b).** Owner decision 16 Dec 2026.
+- **`S-32` Prehľad** at `/admin`: a greeting by the Tenant's hour (morning / day / evening, from the server) and the day; three tiles — pickups, returns, Delivery legs today — each opening where the work is done; **Treba vyriešiť**, only the items that apply, the silent failure first: a failing job (NFR-14), published tools with an empty pool (D-87, "Pridať kusy" → Náradie filtered), units waiting for a label (W9, "Tlačiť štítky"), each Overdue and NoShow (FR-28, derived, with the Customer's phone); "Všetko v poriadku ✓" when none; **Dnešný plán**, today's pickups, returns and legs in one table, day rentals first ("Počas dňa"), then by time — ordered by the server (D-51); **Zajtra**, collapsed, as in D-79.
+- `GET /api/admin/today` gains `partOfDay`, `catalog` (pool-empty count with up to three names, units to label) and `plan`. Nothing is stored.
+- **Menu** (`S-23`): Prehľad · Rezervácie · Náradie · Štatistiky; the counter entry stays a separate, highlighted "▶ Pult"; settings, status, PIN and logout stay behind the Operator's name (FR-34, D-16). The phone behaviour of #312 (sideways scroll, active link in view) is unchanged.
+- D-79's other terms stand: read-only, the counter is still the post-login destination.
 
 ## Appendix — Open Questions
 
