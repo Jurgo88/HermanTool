@@ -3,7 +3,7 @@ import { createCatalogImageDeps } from '../../utils/catalog-deps'
 
 // D-78, D-53: serves a confirmed catalog image same-origin, streamed from
 // the catalog-images bucket. Keys are never reused, so the response is
-// cached forever by the browser and by Netlify's CDN.
+// cached forever by the browser and by Cloudflare's CDN (D-96).
 //
 // The key is checked against the table before R2 is asked: a pending or
 // removed image is never served, and nothing outside the table's keys
@@ -27,7 +27,7 @@ export default defineEventHandler(async (event) => {
   setResponseHeaders(event, {
     'Content-Type': object.contentType,
     'Cache-Control': 'public, max-age=31536000, immutable',
-    'Netlify-CDN-Cache-Control': 'public, durable, max-age=31536000, immutable',
+    'Cloudflare-CDN-Cache-Control': 'public, max-age=31536000, immutable',
     'X-Content-Type-Options': 'nosniff',
     ...(object.contentLength != null ? { 'Content-Length': String(object.contentLength) } : {}),
     ...(object.etag ? { ETag: object.etag } : {}),

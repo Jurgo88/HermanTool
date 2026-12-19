@@ -1,0 +1,23 @@
+// D-96 (#369): rentstar.sk on Cloudflare Workers. deploy.yml builds with
+// NITRO_PRESET=cloudflare_module and runs `wrangler deploy` with this file.
+//
+// Configuration and secrets (NUXT_*) are set on the Worker in the Cloudflare
+// dashboard (Workers & Pages > hermantool > Settings > Variables and Secrets)
+// or with `wrangler secret put`, never in this file. keep_vars stops a
+// deploy from wiping the ones set in the dashboard.
+{
+  "name": "hermantool",
+  "main": ".output/server/index.mjs",
+  "compatibility_date": "2026-07-21",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": ".output/public",
+    "binding": "ASSETS",
+  },
+  "keep_vars": true,
+  "observability": {
+    "enabled": true,
+  },
+  // Custom domains (rentstar.sk, www.rentstar.sk) are attached once the
+  // workers.dev deploy is verified — see #369.
+}

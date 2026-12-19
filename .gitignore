@@ -14,3 +14,6 @@ supabase/.temp/
 # converted images ship from public/catalog/ (D-56).
 docs/catalog-source/*
 !docs/catalog-source/pilot-catalog.csv
+
+# D-96: wrangler dev state
+.wrangler/

@@ -1,7 +1,33 @@
+import { fileURLToPath } from 'node:url'
+
+// D-96 (#369): the production build targets Cloudflare Workers
+// (NITRO_PRESET=cloudflare_module, set by deploy.yml). Local dev, tests and
+// CI keep Nitro's Node preset.
+const onCloudflare = (process.env.NITRO_PRESET ?? '').startsWith('cloudflare')
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: '2026-07-21',
-  modules: ['@nuxt/eslint', '@sentry/nuxt/module'],
+  // D-29 / D-96: the Sentry Nuxt module's server half is Node-only, so the
+  // Workers build leaves it out (no DSN is configured yet).
+  modules: ['@nuxt/eslint', ...(onCloudflare ? [] : ['@sentry/nuxt/module'])],
+
+  nitro: {
+    // D-96: server/plugins/database-request-scope.ts keeps one database
+    // client per request on Workers and needs the request context for it.
+    experimental: { asyncContext: true },
+    cloudflare: { nodeCompat: true, deployConfig: false },
+    alias: onCloudflare
+      ? {
+          '@sentry/nuxt': fileURLToPath(
+            new URL('./server/utils/sentry-workers-stub.ts', import.meta.url),
+          ),
+          '@react-email/render': fileURLToPath(
+            new URL('./server/utils/react-email-render-stub.ts', import.meta.url),
+          ),
+        }
+      : {},
+  },
 
   // WP-6.1 (NFR-12; docs/design/interface-design-foundation.md §9): icons and
   // document language. No service worker is registered anywhere in this app

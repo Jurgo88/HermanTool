@@ -1,6 +1,5 @@
-# Release to production (D-86, R-03, D-30). Netlify deploys production from
-# the `production` branch, not from `main`: every production deploy costs
-# credits on Netlify Free (R-03), so merges collect on `main` and reach
+# Release to production (D-86, R-03, D-30; hosting D-96). Production is the
+# `production` branch, not `main`: merges collect on `main` and reach
 # production only when this workflow is run by hand.
 #
 # Order:
@@ -10,7 +9,8 @@
 #   3. Apply pending migrations FIRST, then move the code (D-30,
 #      expand/contract: the new schema must be in place before code that
 #      reads it is deployed, and the old code keeps working on it).
-#   4. Push `main` to `production`; Netlify builds that one commit.
+#   4. Push `main` to `production`, then start deploy.yml, which builds that
+#      one commit for Cloudflare Workers and deploys it (D-96).
 #
 # A push made with GITHUB_TOKEN does not start other workflows, so
 # apply-migrations.yml does not fire for step 4 — step 3 is the migration.
@@ -26,7 +26,7 @@ concurrency:
 
 permissions:
   contents: write
-  actions: read
+  actions: write # D-96: start deploy.yml after moving production
 
 jobs:
   release:
@@ -86,3 +86,11 @@ jobs:
       - name: Move production to main
         if: env.NOTHING_TO_RELEASE != '1'
         run: git push origin HEAD:refs/heads/production
+
+      # D-96: the push above was made with GITHUB_TOKEN, which starts no
+      # workflow, so the deploy is started explicitly.
+      - name: Deploy production
+        if: env.NOTHING_TO_RELEASE != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref production --repo "${{ github.repository }}"
