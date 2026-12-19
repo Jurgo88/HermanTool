@@ -17,6 +17,34 @@ export default defineNuxtConfig({
     // client per request on Workers and needs the request context for it.
     experimental: { asyncContext: true },
     cloudflare: { nodeCompat: true, deployConfig: false },
+    // D-96: the AWS SDK (R2 gateways, D-27) swaps its Node runtime for a
+    // fetch/WebCrypto one through the package.json "browser" field, which
+    // Nitro's resolver does not read. On Workers the Node runtimeConfig
+    // (fs-based credential/region loaders, node:http handler) breaks
+    // `new S3Client()`, so the Workers build loads each SDK runtimeConfig's
+    // browser sibling instead. `@aws-sdk/client-s3` is aliased to its ES build
+    // below because its CommonJS `main` inlines the Node runtime.
+    rollupConfig: onCloudflare
+      ? {
+          plugins: [
+            {
+              name: 'aws-sdk-browser-runtime-config',
+              load: {
+                order: 'pre',
+                async handler(id) {
+                  const file = id.split('?')[0] ?? ''
+                  if (!/[\\/]@aws-sdk[\\/].*[\\/]runtimeConfig\.js$/.test(file)) return null
+                  const { readFile } = await import('node:fs/promises')
+                  return readFile(
+                    file.replace(/runtimeConfig\.js$/, 'runtimeConfig.browser.js'),
+                    'utf8',
+                  )
+                },
+              },
+            },
+          ],
+        }
+      : {},
     alias: onCloudflare
       ? {
           '@sentry/nuxt': fileURLToPath(
@@ -24,6 +52,9 @@ export default defineNuxtConfig({
           ),
           '@react-email/render': fileURLToPath(
             new URL('./server/utils/react-email-render-stub.ts', import.meta.url),
+          ),
+          '@aws-sdk/client-s3': fileURLToPath(
+            new URL('./node_modules/@aws-sdk/client-s3/dist-es/index.js', import.meta.url),
           ),
         }
       : {},
