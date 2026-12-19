@@ -123,6 +123,10 @@ NORMATIVE. Read it before implementing anything non-trivial.
 - Part 4 §16.31 — the rest of the admin reviewed on screen (D-95): rare row
   actions behind „⋯“ (`RowMenu`), Štatistiky/Stav systému/Nastavenia/Môj PIN
   brought in line, sentence-case form labels on the admin surface
+- Part 4 §16.32 — hosting on Cloudflare Workers (D-96, supersedes the
+  Netlify choice; amends D-31, D-39): `cloudflare_module` build, Worker
+  secrets, request-scoped database client on Workers
+  (server/plugins/database-request-scope.ts); D-86 release unchanged
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)
@@ -190,8 +194,9 @@ PowerSource, UseArea, Accessory.
 - Payments: Stripe, Tenant's own account, hosted checkout
 - Email: Resend
 - Error tracking: Sentry Developer, PII scrubbed in SDK
-- Hosting: Netlify, production from the `production` branch via
-  release.yml (D-86). Domain: Websupport (DNS only)
+- Hosting: Cloudflare Workers (D-96, supersedes Netlify), production
+  from the `production` branch via release.yml → deploy.yml (D-86).
+  Domain: Websupport registrar, DNS on Cloudflare
 - Migrations: files in repo, GitHub Actions, expand/contract only (D-30),
   applied on release to `production` (D-86)
 
@@ -308,8 +313,8 @@ the Customer record on 2026-12-03 (#75) and for its dependents on
 - Formatting and linting: Prettier + ESLint. The config is the 
   source of truth; do not hand-format against it.
 - Package manager: pnpm and never mix.
-- Node 26, pinned via .nvmrc (see Tech stack). Local, CI, and Netlify 
-  must match.
+- Node 26, pinned via .nvmrc (see Tech stack). Local, CI and the deploy
+  build must match.
 - pnpm managed via Corepack; version pinned in package.json 
   "packageManager" field.
 

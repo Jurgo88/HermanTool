@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.21, `D-85`; in §16.22, `D-86`; in §16.23, `D-87`; in §16.24, `D-88`; in §16.25, `D-89`; in §16.26, `D-90`; in §16.27, `D-91`; in §16.28, `D-92`; in §16.29, `D-93`; in §16.30, `D-94`; in §16.31, `D-95`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.21, `D-85`; in §16.22, `D-86`; in §16.23, `D-87`; in §16.24, `D-88`; in §16.25, `D-89`; in §16.26, `D-90`; in §16.27, `D-91`; in §16.28, `D-92`; in §16.29, `D-93`; in §16.30, `D-94`; in §16.31, `D-95`; in §16.32, `D-96`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -306,7 +306,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-28** | **Resend for transactional email.** | P4 §14.5 | accepted |
 | **D-29** | **Sentry Developer, with PII scrubbed in the SDK rather than by the vendor.** | P4 §14.6 | accepted |
 | **D-30** | **Migrations are files in the repo, applied by GitHub Actions, rehearsed on a second free project, expand/contract only.** | P4 §14.7 | accepted — trigger amended by D-86 (applied on release to `production`) |
-| **D-31** | **Secrets: `.env` local, Netlify env vars in production, nothing in the repo, service-role key never client-side.** | P4 §14.8 | accepted |
+| **D-31** | **Secrets: `.env` local, Netlify env vars in production, nothing in the repo, service-role key never client-side.** | P4 §14.8 | accepted — production location amended by D-96 (Worker secrets in Cloudflare) |
 | **D-32** | **Nightly `pg_dump` to R2 via GitHub Actions, with a named retention horizon. Satisfies NFR-03's intent at €0.** | P4 §14.9 | accepted — **horizon value open** |
 | **D-33** | **Per-(AssetType, day) hold counter maintained in the same transaction as Reservation creation, enforcing D-08 under concurrency.** | P4 §16 | accepted — implemented; verified by OQ #23 |
 | **D-34** | **Banned terms and dependency direction enforced in CI; the build fails on violation.** | P4 §16 | accepted — **not implemented (IR-03)** |
@@ -371,6 +371,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-93** | **Náradie detail in two parts — Základné (name, prices, units) and Stránka na webe — each card saving only its own fields; pickers list the chosen and matches only; „Pridať kusy“ in the list row of a tool with no unit; whole bordered tabs; dialogs with a close button.** | P4 §16.29 | accepted — owner decisions 16 Dec 2026; amends D-88, D-91, D-92 |
 | **D-94** | **The Operator can keep a ReservationGroup out of Štatistiky (the owner's trials on the production database) and put it back; nothing about the group changes; append-only `statistics_exclusions`, latest row in force; range figures leave it out, "now" figures still count it.** | P4 §16.30 | accepted — owner decision 16 Dec 2026 |
 | **D-95** | **The rest of the admin reviewed on screen: rare row actions behind „⋯“ (`C-39 RowMenu`); Štatistiky with figures in the body face, three tiles a row, a framed range form, a segmented sort and right-aligned numbers; Stav systému worded and failing jobs first; Nastavenia ordered by use; Môj PIN aligned with the other pages; sentence-case form labels on the admin surface.** | P4 §16.31 | accepted — the interface's own judgment, which the owner left to it (16 Dec 2026) |
+| **D-96** | **Hosting moves from Netlify to Cloudflare Workers: Nitro `cloudflare_module`, a request-scoped database client on Workers, configuration and secrets on the Worker; release on demand from `production` (D-86) unchanged.** | P4 §16.32 | accepted — owner decision 19 Dec 2026; supersedes §14.0's hosting choice and R-03's Netlify mitigation; amends D-31 (where production secrets live) and D-39 (on Workers) |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -1404,6 +1405,22 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 - **Nastavenia:** opening hours and the web contact first; the online discount, moot while online payment is off (D-73), lower.
 - **Môj PIN:** aligned with the bar, the form in a card, the success said as an alert.
 - **Form labels** (`AppField`) in sentence case on the admin surface through tokens; the public surface keeps its condensed capitals.
+
+## 16.32 Hosting moves to Cloudflare Workers (19 December 2026)
+
+### D-96 — Hosting moves from Netlify to Cloudflare Workers (supersedes §14.0's hosting choice; amends D-31 and D-39)
+
+**Context:** on 19 December 2026 Netlify paused every project of the owner's shared Free team because an unrelated project exceeded the team's Functions limit. rentstar.sk went down with it, and every GitHub-scheduled job (sweeps, reminders, erasure) failed against the paused site. Netlify restores a paused team only at the next billing period. R-03 had named quota exhaustion as the risk and €9/month as its remedy; what it did not foresee is a quota shared with projects that have nothing to do with this platform. The owner decided not to stay on Netlify (#369).
+
+**Decision (owner, 19 Dec 2026):**
+- **Hosting:** Cloudflare Workers, one Worker `hermantool`, built by Nitro's `cloudflare_module` preset with `nodejs_compat` (`wrangler.jsonc`). The domain rentstar.sk is attached to the Worker as a custom domain; DNS stays on Cloudflare.
+- **Release on demand stays (D-86):** `release.yml` moves `production` and starts `deploy.yml`, which builds that commit for Workers and runs `wrangler deploy`. The only deploy credential in GitHub is a Cloudflare API token (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`).
+- **Secrets (amends D-31):** production configuration and secrets are Worker variables and secrets in Cloudflare, `NUXT_`-prefixed as before; still nothing in the repository. `keep_vars` stops a deploy from removing them.
+- **Database client (amends D-39 on Workers only):** a Worker may not reuse a socket opened by another request, so D-39's module-scope client cannot carry over. `server/plugins/database-request-scope.ts` keeps one client per request (D-39's "one request, one connection" still holds) and ends it after the response. The connection goes to the Supabase pooler as before (`prepare: false`, D-24); a Hyperdrive binding (`HYPERDRIVE`) is used when present and is the planned next step for connection latency. Node (local, tests, scripts) keeps D-39 unchanged.
+- **Error tracking (D-29):** the Sentry Nuxt SDK's server half is Node-only and is left out of the Workers build; `Sentry.withMonitor` runs its callback unwatched there. No DSN was configured yet, so nothing is lost today; `@sentry/cloudflare` is the follow-up before a DSN is set. The D-41 job-run ledger, the first signal, is unaffected.
+- **Data location (D-71) unchanged:** Supabase eu-central-1 and the R2 buckets in EU jurisdiction hold the data; the Worker processes requests. Cloudflare, already a processor for R2, now also hosts the site; the privacy notice says so and lists Cloudflare among US-based processors.
+
+**Trade-offs:** Workers' free allowance (100 000 requests a day) is per account and not shared with Netlify projects. A new connection per request adds latency to the database until Hyperdrive is in front of it. R-03's mitigation text and OQ #9 describe Netlify and are historical from here on.
 
 ## Appendix — Open Questions
 

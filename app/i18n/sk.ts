@@ -323,16 +323,15 @@ export const sk = {
             'Vaše údaje nepredávame. Spracúvajú ich za nás títo sprostredkovatelia, každý len v rozsahu svojej služby:',
             [
               'Supabase: databáza a prihlásenie pracovníkov, dáta uložené v EÚ (Frankfurt),',
-              'Cloudflare: úložisko fotografií dokladov a stavu náradia a záloh databázy, dáta uložené v EÚ,',
+              'Cloudflare: hosting webovej stránky a úložisko fotografií dokladov a stavu náradia a záloh databázy, uložené dáta v EÚ,',
               'Stripe: spracovanie platieb kartou,',
               'Resend: odosielanie e-mailov,',
-              'Netlify: hosting webovej stránky,',
               'Sentry: sledovanie chýb aplikácie, bez osobných údajov, dáta uložené v EÚ,',
               'Anthropic: odporúčanie náradia podľa článku 8,',
               'Seznam.cz (Mapy.com): návrhy adresy a výpočet vzdialenosti pri dovoze podľa článku 6, so sídlom v EÚ.',
             ],
             'Ak nám to ukladá zákon, poskytneme údaje orgánom verejnej moci, napríklad polícii pri trestnom oznámení o nevrátenom náradí.',
-            'Netlify, Resend, Stripe a Anthropic majú sídlo v USA, takže sa k nim vaše údaje môžu dostať mimo EÚ. Prenos je zabezpečený rámcom EÚ – USA na ochranu údajov, ak je sprostredkovateľ v ňom certifikovaný, inak štandardnými zmluvnými doložkami Európskej komisie.',
+            'Cloudflare, Resend, Stripe a Anthropic majú sídlo v USA, takže sa k nim vaše údaje môžu dostať mimo EÚ. Prenos je zabezpečený rámcom EÚ – USA na ochranu údajov, ak je sprostredkovateľ v ňom certifikovaný, inak štandardnými zmluvnými doložkami Európskej komisie.',
           ],
         },
         {
@@ -2091,7 +2090,7 @@ export const sk = {
     },
     hints: {
       missingEmailKey:
-        'Chýba kľúč pre odosielanie e-mailov (Resend). Doplňte ho v nastaveniach Netlify ako NUXT_RESEND_API_KEY. Kým chýba, zákazníkom neodchádzajú ani potvrdenia rezervácií.',
+        'Chýba kľúč pre odosielanie e-mailov (Resend). Doplňte ho v nastaveniach Cloudflare (Worker hermantool) ako NUXT_RESEND_API_KEY. Kým chýba, zákazníkom neodchádzajú ani potvrdenia rezervácií.',
       missingJobConfig: 'Úlohe chýba nastavenie v GitHube (tajné údaje alebo premenné repozitára).',
       backupNotConfigured:
         'Záloha sa ešte nikdy nevykonala. V GitHube treba doplniť údaje pre zálohu (pripojenie k databáze a úložisko Cloudflare R2) a vytvoriť bucket na zálohy.',

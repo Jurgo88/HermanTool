@@ -1,44 +1,27 @@
-# Production deploy to Netlify (D-25, D-34, #337).
+# Production deploy to Cloudflare Workers (D-96, #369; D-86 release on demand).
 #
-# The production build runs here, on GitHub Actions minutes, instead of on
-# Netlify (free plan: 300 build minutes a month). `netlify deploy --build`
-# runs the same build Netlify would (netlify.toml, Nitro `netlify` preset,
-# functions) and pulls the project's environment variables from Netlify, so
-# no build secret (Sentry, R2, Stripe, ...) is duplicated in GitHub.
+# Production is the `production` branch (D-86). release.yml moves it and
+# then starts this workflow (a push made with GITHUB_TOKEN starts no
+# workflow on its own); a push to `production` by hand starts it too.
+#
+# The build targets Workers (NITRO_PRESET=cloudflare_module, nuxt.config.ts)
+# and `wrangler deploy` uploads it with wrangler.jsonc. The Worker's
+# configuration and secrets (NUXT_*) live on the Worker in Cloudflare, not
+# here: nothing but the deploy token is stored in GitHub.
 #
 # Required repository secrets (Settings > Secrets and variables > Actions):
-#   NETLIFY_AUTH_TOKEN  Netlify personal access token
-#   NETLIFY_SITE_ID     6800dc24-f5cd-4f6b-9c0e-53b45cea1b07
-#
-# Once this workflow has deployed successfully, Netlify builds are stopped
-# (Project configuration > Build & deploy > Build settings > Stopped builds),
-# otherwise every push would be built twice.
+#   CLOUDFLARE_API_TOKEN   token with "Edit Cloudflare Workers" on the account
+#   CLOUDFLARE_ACCOUNT_ID  the Cloudflare account id
 name: Deploy
 
 on:
   push:
-    branches: [main]
-    # Changes that cannot affect the deployed site do not trigger a deploy.
-    # Nothing under docs/ is imported by the build (only cited in comments).
-    paths-ignore:
-      - 'docs/**'
-      - '**.md'
-      - 'tests/**'
-      - 'supabase/**'
-      - '.github/**'
-      - '!.github/workflows/deploy.yml'
-      - '.agents/**'
-      - '.env.example'
-      - '.mcp.json'
-      - 'skills-lock.json'
-      - 'vitest.config.ts'
-      - '.prettierrc.json'
-      - '.prettierignore'
+    branches: [production]
   workflow_dispatch:
 
-# A newer push to main supersedes a deploy still in progress.
+# A newer deploy supersedes one still in progress.
 concurrency:
-  group: netlify-production
+  group: production-deploy
   cancel-in-progress: true
 
 jobs:
@@ -47,10 +30,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: production
 
       - uses: actions/setup-node@v4
         with:
-          # Same pin as local, CI and Netlify (Node 26, .node-version)
+          # Same pin as local and CI (Node 26, .node-version)
           node-version-file: '.node-version'
 
       - name: Enable Corepack (pnpm via packageManager field)
@@ -59,12 +44,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build and deploy
+      - name: Build for Cloudflare Workers
         env:
-          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-          NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+          NITRO_PRESET: cloudflare_module
+        run: pnpm build
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: >
-          pnpm dlx netlify-cli@latest deploy
-          --build
-          --prod
+          pnpm dlx wrangler@4 deploy
           --message "GitHub Actions ${{ github.sha }}"

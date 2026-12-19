@@ -44,9 +44,26 @@ export function createDatabaseClient(databaseUrl: string): postgres.Sql {
 // truncate isolation (createDatabaseClient, called directly, is
 // correct there), and the backup script is a one-shot process with
 // nothing to reuse a connection across.
+//
+// D-96 (#369): on Cloudflare Workers a socket belongs to the request that
+// opened it -- a module-scope client reused by the next request fails with
+// "Cannot perform I/O on behalf of a different request". There the client is
+// request-scoped instead: server/plugins/database-request-scope.ts registers
+// a resolver that keeps one client per request (Hyperdrive in front of
+// Supabase does the pooling D-39 relied on postgres.js for) and ends it after
+// the response. Everywhere else (Node: local dev, tests, scripts) the
+// module-scope client above stays exactly as D-39 has it.
 let sharedClient: postgres.Sql | null = null
 
+type RequestScopedResolver = (databaseUrl: string) => postgres.Sql
+let requestScopedResolver: RequestScopedResolver | null = null
+
+export function setRequestScopedDatabaseClient(resolver: RequestScopedResolver | null): void {
+  requestScopedResolver = resolver
+}
+
 export function getSharedDatabaseClient(databaseUrl: string): postgres.Sql {
+  if (requestScopedResolver) return requestScopedResolver(databaseUrl)
   sharedClient ??= createDatabaseClient(databaseUrl)
   return sharedClient
 }
