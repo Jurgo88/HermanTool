@@ -101,6 +101,18 @@ async function recordJobRun(
 // GitHub Actions' own run history are unaffected by this -- the ledger
 // is a second, owner-visible signal alongside them (D-29's Sentry Crons
 // is a third, once IR-05 lands).
+// D-41 (#373): an SDK error (R2, D-27) often carries no useful message —
+// "UnknownError" says nothing about whether R2 refused (403), could not
+// find (404) or failed (5xx). The HTTP status it carries is recorded with it.
+export function describeJobError(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err)
+  const status =
+    typeof err === 'object' && err !== null
+      ? (err as { $metadata?: { httpStatusCode?: unknown } }).$metadata?.httpStatusCode
+      : undefined
+  return typeof status === 'number' ? `${message} (HTTP ${status})` : message
+}
+
 export async function runScheduledJob<T>(
   sql: postgres.Sql,
   params: { tenantId: TenantId; jobName: JobName },
@@ -127,7 +139,7 @@ export async function runScheduledJob<T>(
       finishedAt: new Date(),
       outcome: 'failure',
       processedCount: 0,
-      errorMessage: err instanceof Error ? err.message : String(err),
+      errorMessage: describeJobError(err),
     })
     throw err
   }
