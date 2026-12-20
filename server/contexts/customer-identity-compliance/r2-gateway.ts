@@ -18,6 +18,18 @@ import {
 } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 
+// D-96 (#373): on Workers the SDK's error-schema lookup does not resolve
+// a bodiless HEAD 404 to the NotFound class — it throws a base exception
+// named "Unknown" that still carries the HTTP status. "The object is not
+// there" is therefore read from the status, with the class kept as the
+// Node-build path. Anything else (403, 5xx, network) is still a real error.
+export function isObjectMissingError(err: unknown): boolean {
+  if (err instanceof NotFound) return true
+  if (typeof err !== 'object' || err === null) return false
+  const e = err as { name?: unknown; $metadata?: { httpStatusCode?: unknown } }
+  return e.name === 'NotFound' || e.name === 'NoSuchKey' || e.$metadata?.httpStatusCode === 404
+}
+
 // Exported so the D-40 sweep (./identity-evidence.ts's
 // sweepUnconfirmedIdentityEvidence) can use "the presigned URL's own
 // lifetime" as its cutoff without a second, driftable copy of this value.
@@ -84,7 +96,7 @@ export function createR2IdentityEvidenceGateway(params: {
         // happened" (D-40) — everything else (network, credentials, a
         // genuinely broken bucket) must surface as a real error rather
         // than being silently read as "unconfirmed."
-        if (err instanceof NotFound) return { exists: false, contentLength: null }
+        if (isObjectMissingError(err)) return { exists: false, contentLength: null }
         throw err
       }
     },

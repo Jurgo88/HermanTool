@@ -16,6 +16,18 @@ import {
 } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 
+// D-96 (#373): on Workers the SDK's error-schema lookup does not resolve
+// a bodiless HEAD 404 to the NotFound class — it throws a base exception
+// named "Unknown" that still carries the HTTP status. "The object is not
+// there" is therefore read from the status, with the class kept as the
+// Node-build path. Anything else (403, 5xx, network) is still a real error.
+export function isObjectMissingError(err: unknown): boolean {
+  if (err instanceof NotFound) return true
+  if (typeof err !== 'object' || err === null) return false
+  const e = err as { name?: unknown; $metadata?: { httpStatusCode?: unknown } }
+  return e.name === 'NotFound' || e.name === 'NoSuchKey' || e.$metadata?.httpStatusCode === 404
+}
+
 // Exported so the pending sweep uses the presigned URL's own lifetime as
 // its cutoff, never a second copy of the value.
 export const CATALOG_IMAGE_UPLOAD_URL_TTL_SECONDS = 5 * 60
@@ -75,7 +87,7 @@ export function createR2CatalogImageGateway(params: {
       } catch (err) {
         // NotFound is the one expected outcome of "the upload never
         // happened" (D-40); anything else is a real error.
-        if (err instanceof NotFound) return { exists: false, contentLength: null }
+        if (isObjectMissingError(err)) return { exists: false, contentLength: null }
         throw err
       }
     },
@@ -91,7 +103,7 @@ export function createR2CatalogImageGateway(params: {
           etag: result.ETag ?? null,
         }
       } catch (err) {
-        if (err instanceof NoSuchKey || err instanceof NotFound) return null
+        if (err instanceof NoSuchKey || isObjectMissingError(err)) return null
         throw err
       }
     },
