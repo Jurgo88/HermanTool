@@ -10,16 +10,20 @@
 #   - secrets.SWEEP_JOB_SECRET — must match NUXT_INTERNAL_JOB_SECRET set
 #                                 in Netlify's environment variables (D-31)
 #
-# Every 15 minutes: frequent enough that a counter Operator's client
-# missing its own confirm call (closed tab, dropped connection) gets
-# resolved within one pickup window, not aggressive like the D-08 holds
-# sweep's every-10-minutes (nothing here protects a live invariant --
-# an unconfirmed row simply never counts as evidence until this runs).
+# Twice a day, 06:00 and 12:00 Bratislava winter time (cron is UTC, so
+# 07:00 and 13:00 in summer) (#373). The client's own confirm call
+# resolves almost every upload; this only catches one whose confirm call
+# never arrived (closed tab, dropped connection). 06:00 covers everything
+# uploaded overnight before the counter opens; 12:00 covers morning
+# uploads collected in the afternoon. An upload left unconfirmed at
+# HandoverOut falls back to capture at the counter (W3) -- nothing here
+# protects a live invariant: an unconfirmed row simply never counts as
+# evidence until this runs (D-40).
 name: Sweep unconfirmed IdentityEvidence
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '0 5,11 * * *'
   workflow_dispatch: {}
 
 jobs:
