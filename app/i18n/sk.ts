@@ -1482,6 +1482,11 @@ export const sk = {
     scanLabel: 'Kód štítku',
     scanAction: 'Vyhľadať',
     scanning: 'Hľadám…',
+    scannedAsset: 'Naskenované: {name}',
+    scannedAssetMismatch:
+      'Tento štítok patrí k náradiu {name}, rezervované je {reserved}. Naskenujte štítok rezervovaného náradia.',
+    scannedTagUnknown: 'Štítok {tag} nepoznáme. Skontrolujte kód alebo naskenujte znova.',
+    rescanAction: 'Skenovať znova',
     lookupHeading: 'Vyhľadanie',
     assetLookupResult: 'Kus #{assetId}, stav: {status}',
     openAssetAction: 'Otvoriť kartu náradia',

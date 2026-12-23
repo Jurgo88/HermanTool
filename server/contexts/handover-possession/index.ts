@@ -85,7 +85,7 @@ export { createPostgresHandoverPossessionRepository } from './repository'
 export type { ConditionReportStorageGateway, ObjectStat } from './r2-gateway'
 export { createR2ConditionReportGateway } from './r2-gateway'
 
-export { resolveScanEvent } from './scan-resolution'
+export { lookUpAssetTag, resolveScanEvent } from './scan-resolution'
 
 export type { ConfirmConditionReportUploadOutcome } from './condition-report-confirmation'
 export { confirmConditionReportUpload, sweepUnconfirmedConditionReports } from './condition-report-confirmation'

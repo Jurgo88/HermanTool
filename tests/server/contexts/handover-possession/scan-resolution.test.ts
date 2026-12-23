@@ -1,10 +1,19 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { TenantId } from '../../../../server/contexts/_shared'
 import type { AssetStatus } from '../../../../server/contexts/asset-registry'
-import { resolveScanEvent } from '../../../../server/contexts/handover-possession/scan-resolution'
+import {
+  lookUpAssetTag,
+  resolveScanEvent,
+} from '../../../../server/contexts/handover-possession/scan-resolution'
 import { ScanEventTagNotBoundError } from '../../../../server/contexts/handover-possession/types'
-import { createFakeAssetRegistryRepository, type FakeAssetRegistryRepository } from '../asset-registry/fake-repository'
-import { createFakeHandoverPossessionRepository, type FakeHandoverPossessionRepository } from './fake-repository'
+import {
+  createFakeAssetRegistryRepository,
+  type FakeAssetRegistryRepository,
+} from '../asset-registry/fake-repository'
+import {
+  createFakeHandoverPossessionRepository,
+  type FakeHandoverPossessionRepository,
+} from './fake-repository'
 
 const tenantA = '11111111-1111-1111-1111-111111111111' as TenantId
 const tenantB = '22222222-2222-2222-2222-222222222222' as TenantId
@@ -85,6 +94,51 @@ describe('resolveScanEvent', () => {
 
     await expect(
       resolveScanEvent(repo, assetRegistry, { tenantId: tenantA, tagCode: 'TAG-4', operatorId }),
+    ).rejects.toThrow(ScanEventTagNotBoundError)
+  })
+})
+
+describe('lookUpAssetTag (S-10, FR-18, #381)', () => {
+  let assetRegistry: FakeAssetRegistryRepository
+  let repo: FakeHandoverPossessionRepository
+
+  beforeEach(() => {
+    assetRegistry = createFakeAssetRegistryRepository()
+    repo = createFakeHandoverPossessionRepository(assetRegistry)
+    assetRegistry.seedAssetType(tenantA, 1)
+  })
+
+  it('names the Asset a tag is bound to, and records no ScanEvent', async () => {
+    const asset = await assetRegistry.insertAsset(tenantA, {
+      assetTypeId: 1,
+      status: 'rentable',
+      operatorId,
+    })
+    await assetRegistry.insertAssetTag(tenantA, { assetId: asset.id, tagCode: 'TAG-L', operatorId })
+
+    const found = await lookUpAssetTag(assetRegistry, { tenantId: tenantA, tagCode: 'TAG-L' })
+
+    expect(found.id).toBe(asset.id)
+    expect(found.assetTypeId).toBe(1)
+    expect(repo.allScanEvents()).toHaveLength(0)
+  })
+
+  it('refuses an unbound tag', async () => {
+    await expect(
+      lookUpAssetTag(assetRegistry, { tenantId: tenantA, tagCode: 'NOPE' }),
+    ).rejects.toThrow(ScanEventTagNotBoundError)
+  })
+
+  it('never names an Asset of another Tenant (FR-33)', async () => {
+    const asset = await assetRegistry.insertAsset(tenantB, {
+      assetTypeId: 1,
+      status: 'rentable',
+      operatorId,
+    })
+    await assetRegistry.insertAssetTag(tenantB, { assetId: asset.id, tagCode: 'TAG-B', operatorId })
+
+    await expect(
+      lookUpAssetTag(assetRegistry, { tenantId: tenantA, tagCode: 'TAG-B' }),
     ).rejects.toThrow(ScanEventTagNotBoundError)
   })
 })
