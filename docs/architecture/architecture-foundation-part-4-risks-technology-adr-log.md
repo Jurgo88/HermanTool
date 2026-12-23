@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.21, `D-85`; in §16.22, `D-86`; in §16.23, `D-87`; in §16.24, `D-88`; in §16.25, `D-89`; in §16.26, `D-90`; in §16.27, `D-91`; in §16.28, `D-92`; in §16.29, `D-93`; in §16.30, `D-94`; in §16.31, `D-95`; in §16.32, `D-96`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.21, `D-85`; in §16.22, `D-86`; in §16.23, `D-87`; in §16.24, `D-88`; in §16.25, `D-89`; in §16.26, `D-90`; in §16.27, `D-91`; in §16.28, `D-92`; in §16.29, `D-93`; in §16.30, `D-94`; in §16.31, `D-95`; in §16.32, `D-96`; in §16.33, `D-97`; in §16.34, `D-98`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -317,7 +317,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-39** | **Reused database client and locally verified Operator sessions on the request path; remote verification retained for evidence access.** | P4 §16.2 | accepted — **token lifetime open (OQ #25)** |
 | **D-40** | **A photograph counts as evidence only once its object is confirmed stored; presigned uploads are size-bounded.** | P4 §16.2 | accepted — **size value open (OQ #26)** |
 | **D-41** | **Every internal scheduled endpoint records a job run; one ledger serves FR-40 and FR-44.** | P4 §16.2 | accepted |
-| **D-42** | **FR-38's cookie banner is superseded: every cookie this platform sets is strictly necessary, so no consent banner is obligatory.** | P4 §16.2 | accepted — supersedes FR-38; resolves OQ #28 |
+| **D-42** | **FR-38's cookie banner is superseded: every cookie this platform sets is strictly necessary, so no consent banner is obligatory.** | P4 §16.2 | superseded by D-98 (23 Dec 2026) for the banner; the cookie inventory stays — supersedes FR-38; resolves OQ #28 |
 | **D-43** | **Styling: design tokens and an owned component layer. No CSS framework, no UI kit.** | P4 §16.3 | accepted |
 | **D-44** | **The banned-terms list extends to component names, props, CSS classes and i18n keys.** | P4 §16.3 | accepted |
 | **D-45** | **Camera-first scanning at the counter, manual tag entry as the named fallback.** | P4 §16.3 | accepted — **UI-OQ-1 resolved: (b) and (c) both built, see below** |
@@ -372,6 +372,8 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-94** | **The Operator can keep a ReservationGroup out of Štatistiky (the owner's trials on the production database) and put it back; nothing about the group changes; append-only `statistics_exclusions`, latest row in force; range figures leave it out, "now" figures still count it.** | P4 §16.30 | accepted — owner decision 16 Dec 2026 |
 | **D-95** | **The rest of the admin reviewed on screen: rare row actions behind „⋯“ (`C-39 RowMenu`); Štatistiky with figures in the body face, three tiles a row, a framed range form, a segmented sort and right-aligned numbers; Stav systému worded and failing jobs first; Nastavenia ordered by use; Môj PIN aligned with the other pages; sentence-case form labels on the admin surface.** | P4 §16.31 | accepted — the interface's own judgment, which the owner left to it (16 Dec 2026) |
 | **D-96** | **Hosting moves from Netlify to Cloudflare Workers: Nitro `cloudflare_module`, a request-scoped database client on Workers, configuration and secrets on the Worker; release on demand from `production` (D-86) unchanged.** | P4 §16.32 | accepted — owner decision 19 Dec 2026; supersedes §14.0's hosting choice and R-03's Netlify mitigation; amends D-31 (where production secrets live) and D-39 (on Workers) |
+| **D-97** | **The shop map on the public surface is Google Maps, embedded click-to-load: nothing of Google's loads until the Visitor presses „Zobraziť mapu“; the link opens Google Maps. Distance pricing stays on Mapy.com (D-74).** | P4 §16.33 | accepted — owner decision 23 Dec 2026; replaces #302's same-origin Mapy.com static image; keeps D-42 (no banner) by loading the third party only on request |
+| **D-98** | **A cookie banner on the public surface: „Prijať všetko“ and „Len nevyhnutné“ equally prominent, per-category settings, the choice kept in the browser (`ht_consent`) and changeable from the footer. Nothing optional loads before consent: the Google map (D-97) is the first category, analytics the next.** | P4 §16.34 | accepted — owner decision 23 Dec 2026; supersedes D-42's "no banner" (its inventory stays) |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -1422,6 +1424,31 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 - **Data location (D-71) unchanged:** Supabase eu-central-1 and the R2 buckets in EU jurisdiction hold the data; the Worker processes requests. Cloudflare, already a processor for R2, now also hosts the site; the privacy notice says so and lists Cloudflare among US-based processors.
 
 **Trade-offs:** Workers' free allowance (100 000 requests a day) is per account and not shared with Netlify projects. A new connection per request adds latency to the database until Hyperdrive is in front of it. R-03's mitigation text and OQ #9 describe Netlify and are historical from here on.
+
+## 16.33 The shop map moves to Google Maps, click-to-load (23 December 2026)
+
+### D-97 — The shop map is an embedded Google map, loaded only when the Visitor asks for it (replaces #302's static image; keeps D-42)
+
+**Context:** S-01's map of the shop was a Mapy.com static image proxied through `/shop-map` so that no third party reached the Visitor's browser (#302, D-42). After the move to Workers (D-96) it answered 502 on every request, and the owner asked for Google Maps instead (#383).
+
+**Decision (owner, 23 Dec 2026):** an interactive Google map in an iframe. To keep D-42 true — every cookie this platform sets is strictly necessary, so no banner — the iframe is not in the page until the Visitor presses „Zobraziť mapu“; a line under the button says the map comes from Google, which may set its own cookies. The link „Otvoriť v Google Maps“ is always shown, and the footer link points there too. The embed needs no key. `/shop-map` is removed; the Mapy.com static-map gateway stays unused. Delivery's address suggestions and road-distance pricing stay on Mapy.com (D-74).
+
+**Trade-offs:** an interactive map is a third-party embed; click-to-load means the Visitor makes that choice, not the page. The privacy notice says so (version `2026-12-navrh-3`); it is still a draft awaiting the lawyer (OQ #1/#4 conversation).
+
+## 16.34 A cookie banner, for the map now and analytics next (23 December 2026)
+
+### D-98 — The public surface asks for cookie consent (supersedes D-42's "no banner"; amends D-97)
+
+**Context:** D-42 dropped FR-38's banner because every cookie the platform set was strictly necessary. D-97 brought the first third-party embed (Google Maps), and the owner plans analytics, which needs consent in any case (#385).
+
+**Decision (owner, 23 Dec 2026):**
+- A banner at the bottom of every public page until the Visitor chooses: „Prijať všetko“ and „Len nevyhnutné“ side by side, same weight, one click each; „Nastavenia“ opens per-category choices; a link to Ochrana súkromia. Admin and counter surfaces have none.
+- **Categories:** strictly necessary (always on, not a choice: `ht_checkout_group`, Operator sign-in, the Reservation draft and the choice itself in localStorage) and optional ones from `app/utils/consent.ts`. The only optional one today is **Mapy** (D-97). Analytics is added as a new category with its own text and a `CONSENT_VERSION` bump, so everyone is asked again; until a Visitor grants it, no analytics script loads.
+- **Record:** the choice (categories and time) is kept only in the Visitor's browser (`ht_consent`, localStorage), never sent to the server. A missing, malformed or older-version record means "not asked", never "granted".
+- **Withdrawal:** „Nastavenia cookies“ in the footer reopens the settings at any time.
+- **The map (amends D-97):** shown at once when Mapy is granted; otherwise „Zobraziť mapu“ stays, and pressing it records consent for Mapy.
+
+**Trade-offs:** a banner costs every first visit a moment; it is the price of the map and of analytics. The privacy notice draft (`2026-12-navrh-3`) describes the choice; it still awaits the lawyer.
 
 ## Appendix — Open Questions
 

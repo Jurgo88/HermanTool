@@ -64,6 +64,8 @@ onMounted(() => loadCustomerProfile())
     </header>
     <slot />
     <PublicFooter :info="shopInfo" />
+    <!-- D-98: the cookie choice, before anything optional loads. -->
+    <CookieConsent />
   </div>
 </template>
 

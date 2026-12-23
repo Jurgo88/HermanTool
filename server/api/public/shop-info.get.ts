@@ -14,5 +14,5 @@ export default defineEventHandler(async (event) => {
   const sql = getSharedDatabaseClient(config.databaseUrl)
   const tenantId = await getSeededTenantId(sql)
   const settings = await getTenantSettings(sql, tenantId)
-  return shopInfoOf(settings, { mapConfigured: Boolean(config.mapyApiKey) })
+  return shopInfoOf(settings)
 })

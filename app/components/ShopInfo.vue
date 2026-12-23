@@ -1,9 +1,11 @@
 <script setup lang="ts">
 // S-01 (D-59, D-42; #301, #302, #303): where to find the shop, when it is
 // open — which is also when tools are picked up and returned — and how to
-// reach it. The map is a same-origin static image (no third-party request,
-// no cookie); without it, the map link alone. Nothing is computed here: the
-// hours come as "HH:MM" and are laid out by the formatting module.
+// reach it. D-97 (#383), D-98 (#385): the map is Google Maps in an iframe,
+// loaded only with consent for „Mapy“ — from the cookie choice, or by
+// pressing „Zobraziť mapu“, which records it; the link is always there.
+// Nothing is computed here: the hours come as "HH:MM" and are laid out by
+// the formatting module.
 import { sk } from '~/i18n/sk'
 import { formatOpeningHours } from '~/utils/format'
 import type { ShopInfoView } from '~/composables/useShopInfo'
@@ -15,11 +17,8 @@ const rows = computed(() =>
     ? formatOpeningHours(props.info.openingHours, sk.shopInfo.weekdayShort)
     : [],
 )
-// A failed image (provider down) falls back to the link alone.
-// Bound, not a literal: a literal src would be bundled as an asset.
-const mapSrc = '/shop-map'
-const mapFailed = ref(false)
-const showMap = computed(() => props.info.mapAvailable && !mapFailed.value)
+const { allows, grant } = useConsent()
+const mapShown = computed(() => allows('maps'))
 </script>
 
 <template>
@@ -63,23 +62,21 @@ const showMap = computed(() => props.info.mapAvailable && !mapFailed.value)
         </div>
       </div>
 
-      <div v-if="showMap || info.mapLink" class="shop-info__map">
-        <a
-          v-if="showMap && info.mapLink"
-          :href="info.mapLink"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="shop-info__map-image"
-        >
-          <img
-            :src="mapSrc"
-            :alt="sk.shopInfo.mapAlt.replace('{address}', info.address ?? '')"
-            width="640"
-            height="360"
-            loading="lazy"
-            @error="mapFailed = true"
-          />
-        </a>
+      <div v-if="info.mapEmbedUrl || info.mapLink" class="shop-info__map">
+        <iframe
+          v-if="mapShown && info.mapEmbedUrl"
+          :src="info.mapEmbedUrl"
+          :title="sk.shopInfo.mapTitle.replace('{address}', info.address ?? '')"
+          class="shop-info__map-frame"
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+        ></iframe>
+        <div v-else-if="info.mapEmbedUrl" class="shop-info__map-placeholder">
+          <AppButton type="button" variant="secondary" @click="grant('maps')">
+            {{ sk.shopInfo.mapShowAction }}
+          </AppButton>
+          <p class="shop-info__note">{{ sk.shopInfo.mapConsentNote }}</p>
+        </div>
         <a
           v-if="info.mapLink"
           :href="info.mapLink"
@@ -170,12 +167,24 @@ const showMap = computed(() => props.info.mapAvailable && !mapFailed.value)
   gap: var(--ht-space-2);
 }
 
-.shop-info__map-image img {
+.shop-info__map-frame,
+.shop-info__map-placeholder {
   display: block;
   width: 100%;
-  height: auto;
+  aspect-ratio: 16 / 9;
   border-radius: var(--ht-radius-card);
   border: var(--ht-line-width) solid var(--ht-line);
+}
+
+.shop-info__map-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ht-space-2);
+  padding: var(--ht-space-4);
+  text-align: center;
+  background: var(--ht-surface-sunk);
 }
 
 .shop-info__map-link {

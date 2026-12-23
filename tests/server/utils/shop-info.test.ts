@@ -3,7 +3,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   InvalidPublicContactError,
-  mapyLinkOf,
+  googleMapsEmbedOf,
+  googleMapsLinkOf,
   normalisePublicContact,
   openingHoursClockOf,
   shopInfoOf,
@@ -69,10 +70,10 @@ describe('normalisePublicContact (D-59, #301)', () => {
 
 describe('shopInfoOf (D-59, #301, #302, #303)', () => {
   it('exposes the public fields only — no fee, cap, buffer, discount or attribution', () => {
-    const info = shopInfoOf(settings(), { mapConfigured: true })
+    const info = shopInfoOf(settings())
 
     expect(Object.keys(info).sort()).toEqual(
-      ['address', 'email', 'mapAvailable', 'mapLink', 'openingHours', 'phone', 'phoneHref'].sort(),
+      ['address', 'email', 'mapEmbedUrl', 'mapLink', 'openingHours', 'phone', 'phoneHref'].sort(),
     )
   })
 
@@ -90,35 +91,39 @@ describe('shopInfoOf (D-59, #301, #302, #303)', () => {
   })
 
   it('derives a dialable tel: link from the phone as shown', () => {
-    const info = shopInfoOf(settings(), { mapConfigured: false })
+    const info = shopInfoOf(settings())
     expect(info.phone).toBe('+421 911 503 696')
     expect(info.phoneHref).toBe('tel:+421911503696')
-    expect(
-      shopInfoOf(settings({ publicPhone: null }), { mapConfigured: false }).phoneHref,
-    ).toBeNull()
+    expect(shopInfoOf(settings({ publicPhone: null })).phoneHref).toBeNull()
   })
 
-  it('offers the static map only with a key and a known position (#302)', () => {
-    expect(shopInfoOf(settings(), { mapConfigured: true }).mapAvailable).toBe(true)
-    expect(shopInfoOf(settings(), { mapConfigured: false }).mapAvailable).toBe(false)
+  it('offers the Google map from the position, else the address, else nothing (D-97)', () => {
+    expect(shopInfoOf(settings()).mapEmbedUrl).not.toBeNull()
+    expect(shopInfoOf(settings({ deliveryOriginPosition: null })).mapEmbedUrl).toContain('Jacovce')
     expect(
-      shopInfoOf(settings({ deliveryOriginPosition: null }), { mapConfigured: true }).mapAvailable,
-    ).toBe(false)
+      shopInfoOf(settings({ deliveryOriginPosition: null, deliveryOriginAddress: null }))
+        .mapEmbedUrl,
+    ).toBeNull()
   })
 })
 
-describe('mapyLinkOf (#302)', () => {
-  it('points a marker at the shop when its position is known', () => {
-    const url = new URL(mapyLinkOf({ lon: 18.15, lat: 48.59 }, 'Májová 103')!)
-    expect(url.origin + url.pathname).toBe('https://mapy.com/fnc/v1/showmap')
-    expect(url.searchParams.get('center')).toBe('18.15,48.59')
-    expect(url.searchParams.get('marker')).toBe('true')
+describe('googleMapsLinkOf / googleMapsEmbedOf (D-97, #383)', () => {
+  it('points at the shop by its position (lat,lon) when known', () => {
+    const link = new URL(googleMapsLinkOf({ lon: 18.15, lat: 48.59 }, 'Májová 103')!)
+    expect(link.origin + link.pathname).toBe('https://www.google.com/maps/search/')
+    expect(link.searchParams.get('api')).toBe('1')
+    expect(link.searchParams.get('query')).toBe('48.59,18.15')
+
+    const embed = new URL(googleMapsEmbedOf({ lon: 18.15, lat: 48.59 }, 'Májová 103')!)
+    expect(embed.origin + embed.pathname).toBe('https://www.google.com/maps')
+    expect(embed.searchParams.get('q')).toBe('48.59,18.15')
+    expect(embed.searchParams.get('output')).toBe('embed')
   })
 
-  it('searches for the address when the position is unknown, and gives nothing without either', () => {
-    const url = new URL(mapyLinkOf(null, 'Májová 103, 956 21 Jacovce')!)
-    expect(url.pathname).toBe('/fnc/v1/search')
-    expect(url.searchParams.get('query')).toBe('Májová 103, 956 21 Jacovce')
-    expect(mapyLinkOf(null, null)).toBeNull()
+  it('falls back to the address, and gives nothing without either', () => {
+    const link = new URL(googleMapsLinkOf(null, 'Májová 103, 956 21 Jacovce')!)
+    expect(link.searchParams.get('query')).toBe('Májová 103, 956 21 Jacovce')
+    expect(googleMapsLinkOf(null, null)).toBeNull()
+    expect(googleMapsEmbedOf(null, null)).toBeNull()
   })
 })
