@@ -308,14 +308,17 @@ export const sk = {
         {
           heading: '10. Cookies',
           body: [
-            'Používame len cookies nevyhnutné na službu, ktorú ste si sami vyžiadali, preto na ne nepotrebujeme váš súhlas:',
+            'Bez vášho súhlasu používame len cookies nevyhnutné na službu, ktorú ste si sami vyžiadali:',
             [
               'ht_checkout_group: prepája kroky jednej rezervácie (výber, súhlas s podmienkami, platba) vo vašom prehliadači,',
               'ht_operator_at a ht_operator_rt: prihlásenie našich pracovníkov; zákazníkov sa netýkajú.',
             ],
             'Rozpracovanú rezerváciu si pamätá váš prehliadač (úložisko localStorage), aby ste o ňu neprišli, keď stránku zatvoríte. Tento záznam zostáva len vo vašom zariadení, neposiela sa nám a zmažete ho vyprázdnením rezervácie.',
-            'Nepoužívame analytické ani reklamné cookies. Prvky tretích strán, ktoré by cookies nastavovali, sa bez vášho kliknutia nenačítajú.',
-            'Mapu našej prevádzky zo služby Google Maps (Google Ireland Limited) načítame až vtedy, keď kliknete na „Zobraziť mapu“. Potom môže Google vo vašom prehliadači nastaviť vlastné cookies podľa svojich pravidiel ochrany súkromia; tie spravuje Google, nie my. Bez kliknutia sa z Google nenačíta nič.',
+            'Iné cookies sa načítajú len s vaším súhlasom, ktorý dávate v lište pri prvej návšteve. Súhlas môžete kedykoľvek zmeniť alebo odvolať v pätičke cez „Nastavenia cookies“. Vašu voľbu (čo ste povolili a kedy) si pamätá len váš prehliadač (záznam ht_consent v úložisku localStorage) a neposiela sa nám.',
+            [
+              'Mapy: mapa našej prevádzky zo služby Google Maps (Google Ireland Limited). Pri jej načítaní môže Google vo vašom prehliadači nastaviť vlastné cookies podľa svojich pravidiel ochrany súkromia; tie spravuje Google, nie my. Bez súhlasu sa mapa nenačíta, kým nekliknete na „Zobraziť mapu“, čím súhlas dávate.',
+            ],
+            'Nepoužívame analytické ani reklamné cookies. Ak ich zavedieme, pribudnú v lište ako samostatná voľba a opýtame sa vás znova.',
           ],
         },
         {
@@ -671,9 +674,32 @@ export const sk = {
     mapLink: 'Otvoriť v Google Maps',
     mapShowAction: 'Zobraziť mapu',
     mapConsentNote:
-      'Mapa sa načíta zo služby Google Maps, až keď ju zobrazíte. Google pri tom môže nastaviť vlastné cookies.',
+      'Mapa je zo služby Google Maps, ktorá nastavuje vlastné cookies. Zobrazením mapy s tým súhlasíte; voľbu zmeníte v pätičke cez „Nastavenia cookies“.',
     closed: 'zatvorené',
     weekdayShort: ['Po', 'Ut', 'St', 'Št', 'Pi', 'So', 'Ne'],
+  },
+  // D-98 (#385): the cookie choice. Text names every optional category; a
+  // new one (analytics) needs its own line in `categories` and in `text`.
+  cookieConsent: {
+    bannerLabel: 'Súhlas s cookies',
+    text: 'Používame nevyhnutné cookies, bez ktorých stránka nefunguje. S vaším súhlasom načítame aj mapu prevádzky zo služby Google Maps, ktorá nastavuje vlastné cookies. Voľbu môžete kedykoľvek zmeniť v pätičke cez „Nastavenia cookies“.',
+    privacyLink: 'Ochrana súkromia',
+    acceptAll: 'Prijať všetko',
+    rejectAll: 'Len nevyhnutné',
+    settings: 'Nastavenia',
+    settingsTitle: 'Nastavenia cookies',
+    save: 'Uložiť voľbu',
+    necessary: {
+      label: 'Nevyhnutné',
+      description: 'Rozpracovaná rezervácia a prihlásenie. Bez nich stránka nefunguje, preto sú vždy zapnuté.',
+    },
+    categories: {
+      maps: {
+        label: 'Mapy',
+        description:
+          'Mapa prevádzky zo služby Google Maps (Google Ireland Limited). Google pri jej načítaní nastavuje vlastné cookies.',
+      },
+    },
   },
   // S-01 AI recommendation (D-64; #214). No how-to, no availability.
   toolRecommendation: {
@@ -1037,6 +1063,7 @@ export const sk = {
     catalogLink: 'Katalóg náradia',
     infoHeading: 'Informácie',
     mapAction: 'Ukázať na mape',
+    cookieSettings: 'Nastavenia cookies',
     hoursNote: 'V tomto čase aj výdaj a vrátenie náradia.',
     operatorLine: 'Prevádzkovateľ: {company}',
     // D-59 (#301): the legal identity, as in the terms (section 1).

@@ -11,6 +11,7 @@ import type { ShopInfoView } from '~/composables/useShopInfo'
 import { formatOpeningHours } from '~/utils/format'
 
 const props = defineProps<{ info: ShopInfoView | null | undefined }>()
+const { openSettings } = useConsent()
 
 const hours = computed(() =>
   props.info?.openingHours
@@ -90,6 +91,12 @@ const hasContact = computed(() => !!(props.info?.phone || props.info?.email || p
           </li>
           <li>
             <NuxtLink to="/sukromie">{{ sk.publicFooter.privacyLink }}</NuxtLink>
+          </li>
+          <li>
+            <!-- D-98: the cookie choice can be changed or withdrawn any time. -->
+            <button type="button" class="public-footer__cookie-settings" @click="openSettings">
+              {{ sk.publicFooter.cookieSettings }}
+            </button>
           </li>
         </ul>
       </nav>
@@ -180,7 +187,8 @@ const hasContact = computed(() => !!(props.info?.phone || props.info?.email || p
 }
 
 .public-footer__list a,
-.public-footer__map {
+.public-footer__map,
+.public-footer__cookie-settings {
   display: inline-flex;
   align-items: center;
   min-height: var(--ht-hit-min);
@@ -189,6 +197,7 @@ const hasContact = computed(() => !!(props.info?.phone || props.info?.email || p
 
 .public-footer__list a:hover,
 .public-footer__map:hover,
+.public-footer__cookie-settings:hover,
 .public-footer__staff:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -328,5 +337,13 @@ const hasContact = computed(() => !!(props.info?.phone || props.info?.email || p
     flex-wrap: wrap;
     gap: 0 var(--ht-space-4);
   }
+}
+.public-footer__cookie-settings {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 </style>

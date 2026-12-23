@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import ShopInfo from '~/components/ShopInfo.vue'
 import { sk } from '~/i18n/sk'
@@ -27,6 +27,10 @@ const info: ShopInfoView = {
 }
 
 describe('ShopInfo (S-01, #301, #302, #303)', () => {
+  beforeEach(() => {
+    useConsent().choice.value = null
+  })
+
   it('lists the opening hours with a closed Sunday and says they are the pickup hours', async () => {
     const wrapper = await mountSuspended(ShopInfo, { props: { info } })
     const text = wrapper.find('.shop-info__hours').text()
@@ -45,7 +49,7 @@ describe('ShopInfo (S-01, #301, #302, #303)', () => {
     expect(wrapper.text()).toContain('Májová 103, 956 21 Jacovce')
   })
 
-  it('loads nothing from Google until the Visitor asks for the map (D-42, D-97)', async () => {
+  it('loads nothing from Google without consent for maps (D-97, D-98)', async () => {
     const wrapper = await mountSuspended(ShopInfo, { props: { info } })
 
     expect(wrapper.find('iframe').exists()).toBe(false)
@@ -54,7 +58,7 @@ describe('ShopInfo (S-01, #301, #302, #303)', () => {
     expect(wrapper.find('.shop-info__map-link').text()).toBe(sk.shopInfo.mapLink)
   })
 
-  it('shows the Google map once asked, titled with the address', async () => {
+  it('shows the map once asked, and records that as consent for maps', async () => {
     const wrapper = await mountSuspended(ShopInfo, { props: { info } })
 
     await wrapper.find('.shop-info__map-placeholder button').trigger('click')
@@ -62,6 +66,14 @@ describe('ShopInfo (S-01, #301, #302, #303)', () => {
     const frame = wrapper.find('iframe')
     expect(frame.attributes('src')).toBe(info.mapEmbedUrl)
     expect(frame.attributes('title')).toContain('Májová 103')
+    expect(useConsent().allows('maps')).toBe(true)
+  })
+
+  it('shows the map straight away when maps were accepted in the cookie choice', async () => {
+    useConsent().acceptAll()
+    const wrapper = await mountSuspended(ShopInfo, { props: { info } })
+
+    expect(wrapper.find('iframe').exists()).toBe(true)
   })
 
   it('shows the map link alone when there is nothing to embed', async () => {

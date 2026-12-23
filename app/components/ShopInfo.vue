@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // S-01 (D-59, D-42; #301, #302, #303): where to find the shop, when it is
 // open — which is also when tools are picked up and returned — and how to
-// reach it. D-97 (#383): the map is Google Maps, loaded into an iframe only
-// when the Visitor asks for it (click-to-load: no third-party request, no
-// cookie before that, D-42); the link to Google Maps is always there.
+// reach it. D-97 (#383), D-98 (#385): the map is Google Maps in an iframe,
+// loaded only with consent for „Mapy“ — from the cookie choice, or by
+// pressing „Zobraziť mapu“, which records it; the link is always there.
 // Nothing is computed here: the hours come as "HH:MM" and are laid out by
 // the formatting module.
 import { sk } from '~/i18n/sk'
@@ -17,7 +17,8 @@ const rows = computed(() =>
     ? formatOpeningHours(props.info.openingHours, sk.shopInfo.weekdayShort)
     : [],
 )
-const mapShown = ref(false)
+const { allows, grant } = useConsent()
+const mapShown = computed(() => allows('maps'))
 </script>
 
 <template>
@@ -71,7 +72,7 @@ const mapShown = ref(false)
           referrerpolicy="no-referrer-when-downgrade"
         ></iframe>
         <div v-else-if="info.mapEmbedUrl" class="shop-info__map-placeholder">
-          <AppButton type="button" variant="secondary" @click="mapShown = true">
+          <AppButton type="button" variant="secondary" @click="grant('maps')">
             {{ sk.shopInfo.mapShowAction }}
           </AppButton>
           <p class="shop-info__note">{{ sk.shopInfo.mapConsentNote }}</p>

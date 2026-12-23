@@ -130,6 +130,11 @@ NORMATIVE. Read it before implementing anything non-trivial.
 - Part 4 §16.33 — the shop map is Google Maps, click-to-load (D-97, replaces
   #302's static image): nothing of Google's loads until „Zobraziť mapu“;
   the link opens Google Maps; distance pricing stays on Mapy.com (D-74)
+- Part 4 §16.34 — cookie banner (D-98, supersedes D-42's "no banner"):
+  „Prijať všetko“ / „Len nevyhnutné“ equal, categories in
+  app/utils/consent.ts (Mapy now, analytics next with a CONSENT_VERSION
+  bump), choice in localStorage `ht_consent`, „Nastavenia cookies“ in the
+  footer; nothing optional loads before consent
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)
@@ -279,6 +284,7 @@ the Customer record on 2026-12-03 (#75) and for its dependents on
   surfaces all shipped, PIN-gated via `<PinPrompt>`.
 - **IR-13 (Low) — RESOLVED** (`f510458`). D-42 records that FR-38's 
   cookie banner is superseded by a cookie inventory; no banner was built.
+  D-98 (23 Dec 2026) brings a banner back for the Google map and analytics.
 
 ## Launch-blocking open questions (do NOT invent defaults)
 - Cancellation/refund policy (OQ #1) — leave cancel path unimplemented,
