@@ -17,6 +17,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
+import { collectResponseBody } from '../_shared/response-body'
 
 // D-96 (#373): on Workers the SDK's error-schema lookup does not resolve
 // a bodiless HEAD 404 to the NotFound class — it throws a base exception
@@ -62,6 +63,8 @@ export function createR2IdentityEvidenceGateway(params: {
     region: 'auto',
     endpoint,
     credentials: { accessKeyId, secretAccessKey },
+    // D-96 (#379): reads a HEAD's empty body on Workers too.
+    streamCollector: collectResponseBody,
   })
 
   return {
