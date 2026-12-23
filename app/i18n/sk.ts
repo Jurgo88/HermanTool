@@ -230,8 +230,8 @@ export const sk = {
     // the cookie list is D-42's inventory. Change `version` with the text.
     // A string is a paragraph, an array of strings a list.
     privacy: {
-      version: '2026-11-navrh-2',
-      dateLabel: 'Návrh zo dňa 30. 11. 2026',
+      version: '2026-12-navrh-3',
+      dateLabel: 'Návrh zo dňa 23. 12. 2026',
       contentsHeading: 'Obsah',
       sections: [
         {
@@ -314,7 +314,8 @@ export const sk = {
               'ht_operator_at a ht_operator_rt: prihlásenie našich pracovníkov; zákazníkov sa netýkajú.',
             ],
             'Rozpracovanú rezerváciu si pamätá váš prehliadač (úložisko localStorage), aby ste o ňu neprišli, keď stránku zatvoríte. Tento záznam zostáva len vo vašom zariadení, neposiela sa nám a zmažete ho vyprázdnením rezervácie.',
-            'Nepoužívame analytické ani reklamné cookies a na stránke nie sú vložené prvky tretích strán, ktoré by cookies nastavovali.',
+            'Nepoužívame analytické ani reklamné cookies. Prvky tretích strán, ktoré by cookies nastavovali, sa bez vášho kliknutia nenačítajú.',
+            'Mapu našej prevádzky zo služby Google Maps (Google Ireland Limited) načítame až vtedy, keď kliknete na „Zobraziť mapu“. Potom môže Google vo vašom prehliadači nastaviť vlastné cookies podľa svojich pravidiel ochrany súkromia; tie spravuje Google, nie my. Bez kliknutia sa z Google nenačíta nič.',
           ],
         },
         {
@@ -666,8 +667,11 @@ export const sk = {
     addressLabel: 'Prevádzka',
     phoneLabel: 'Telefón',
     emailLabel: 'E-mail',
-    mapAlt: 'Mapa s polohou prevádzky Rent Star: {address}',
-    mapLink: 'Otvoriť v Mapy.com',
+    mapTitle: 'Mapa s polohou prevádzky Rent Star: {address}',
+    mapLink: 'Otvoriť v Google Maps',
+    mapShowAction: 'Zobraziť mapu',
+    mapConsentNote:
+      'Mapa sa načíta zo služby Google Maps, až keď ju zobrazíte. Google pri tom môže nastaviť vlastné cookies.',
     closed: 'zatvorené',
     weekdayShort: ['Po', 'Ut', 'St', 'Št', 'Pi', 'So', 'Ne'],
   },

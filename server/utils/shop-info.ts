@@ -55,24 +55,27 @@ export function openingHoursClockOf(hours: OpeningHours | null): OpeningHoursClo
   ) as OpeningHoursClock
 }
 
-// Mapy.com documented URLs (no key, freely available): a marker at the
-// shop when its position is known, otherwise a search for the address.
-const MAPY_URL = 'https://mapy.com/fnc/v1'
-export function mapyLinkOf(
+// D-97 (#383): the shop on Google Maps — a link that opens it, and the
+// embed address the page loads only after the Visitor asks for the map
+// (click-to-load, so nothing of Google's reaches a browser unasked, D-42).
+// Official Maps URLs; the embed needs no key. Distance pricing for
+// Delivery stays on Mapy.com (D-74).
+export function googleMapsLinkOf(
   position: { lon: number; lat: number } | null,
   address: string | null,
 ): string | null {
-  if (position) {
-    const query = new URLSearchParams({
-      mapset: 'basic',
-      center: `${position.lon},${position.lat}`,
-      zoom: '16',
-      marker: 'true',
-    })
-    return `${MAPY_URL}/showmap?${query.toString()}`
-  }
-  if (address) return `${MAPY_URL}/search?${new URLSearchParams({ query: address }).toString()}`
-  return null
+  const query = position ? `${position.lat},${position.lon}` : address
+  if (!query) return null
+  return `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query }).toString()}`
+}
+
+export function googleMapsEmbedOf(
+  position: { lon: number; lat: number } | null,
+  address: string | null,
+): string | null {
+  const q = position ? `${position.lat},${position.lon}` : address
+  if (!q) return null
+  return `https://www.google.com/maps?${new URLSearchParams({ q, z: '16', hl: 'sk', output: 'embed' }).toString()}`
 }
 
 export interface ShopInfoView {
@@ -83,16 +86,12 @@ export interface ShopInfoView {
   phoneHref: string | null
   email: string | null
   address: string | null
-  // True when /shop-map can draw the static map (key configured and the
-  // shop's position known); otherwise the page shows the link only.
-  mapAvailable: boolean
+  // D-97: loaded into an iframe only after the Visitor asks for the map.
+  mapEmbedUrl: string | null
   mapLink: string | null
 }
 
-export function shopInfoOf(
-  settings: TenantSettings,
-  options: { mapConfigured: boolean },
-): ShopInfoView {
+export function shopInfoOf(settings: TenantSettings): ShopInfoView {
   const position = settings.deliveryOriginPosition
   const address = settings.deliveryOriginAddress
   return {
@@ -101,7 +100,7 @@ export function shopInfoOf(
     phoneHref: settings.publicPhone ? `tel:${settings.publicPhone.replace(/\s+/g, '')}` : null,
     email: settings.publicEmail,
     address,
-    mapAvailable: options.mapConfigured && position !== null,
-    mapLink: mapyLinkOf(position, address),
+    mapEmbedUrl: googleMapsEmbedOf(position, address),
+    mapLink: googleMapsLinkOf(position, address),
   }
 }

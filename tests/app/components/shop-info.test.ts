@@ -4,9 +4,9 @@ import ShopInfo from '~/components/ShopInfo.vue'
 import { sk } from '~/i18n/sk'
 import type { ShopInfoView } from '~/composables/useShopInfo'
 
-// S-01 (D-59, D-42; #301, #302, #303): hours (also pickup and return),
-// contact and map. The map is a same-origin image, never a third-party
-// embed, and falls back to the link alone.
+// S-01 (D-59, D-42, D-97; #301, #303, #383): hours (also pickup and
+// return), contact and map. The Google map is loaded only after the
+// Visitor asks for it (click-to-load); the link is always there.
 const weekday = { open: '07:00', close: '17:00' }
 const info: ShopInfoView = {
   openingHours: {
@@ -22,8 +22,8 @@ const info: ShopInfoView = {
   phoneHref: 'tel:+421911503696',
   email: 'greenstar@greenstar.sk',
   address: 'Májová 103, 956 21 Jacovce',
-  mapAvailable: true,
-  mapLink: 'https://mapy.com/fnc/v1/showmap?center=18.15,48.59&marker=true',
+  mapEmbedUrl: 'https://www.google.com/maps?q=48.59%2C18.15&z=16&hl=sk&output=embed',
+  mapLink: 'https://www.google.com/maps/search/?api=1&query=48.59%2C18.15',
 }
 
 describe('ShopInfo (S-01, #301, #302, #303)', () => {
@@ -45,21 +45,31 @@ describe('ShopInfo (S-01, #301, #302, #303)', () => {
     expect(wrapper.text()).toContain('Májová 103, 956 21 Jacovce')
   })
 
-  it('draws the map from our own origin, no iframe, with the link beside it (D-42)', async () => {
+  it('loads nothing from Google until the Visitor asks for the map (D-42, D-97)', async () => {
     const wrapper = await mountSuspended(ShopInfo, { props: { info } })
 
-    expect(wrapper.find('img').attributes('src')).toBe('/shop-map')
-    expect(wrapper.find('img').attributes('alt')).toContain('Májová 103')
     expect(wrapper.find('iframe').exists()).toBe(false)
+    expect(wrapper.text()).toContain(sk.shopInfo.mapConsentNote)
     expect(wrapper.find('.shop-info__map-link').attributes('href')).toBe(info.mapLink)
+    expect(wrapper.find('.shop-info__map-link').text()).toBe(sk.shopInfo.mapLink)
   })
 
-  it('shows the map link alone when the static map is not available', async () => {
+  it('shows the Google map once asked, titled with the address', async () => {
+    const wrapper = await mountSuspended(ShopInfo, { props: { info } })
+
+    await wrapper.find('.shop-info__map-placeholder button').trigger('click')
+
+    const frame = wrapper.find('iframe')
+    expect(frame.attributes('src')).toBe(info.mapEmbedUrl)
+    expect(frame.attributes('title')).toContain('Májová 103')
+  })
+
+  it('shows the map link alone when there is nothing to embed', async () => {
     const wrapper = await mountSuspended(ShopInfo, {
-      props: { info: { ...info, mapAvailable: false } },
+      props: { info: { ...info, mapEmbedUrl: null } },
     })
 
-    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.find('.shop-info__map-placeholder').exists()).toBe(false)
     expect(wrapper.find('.shop-info__map-link').text()).toBe(sk.shopInfo.mapLink)
   })
 
@@ -73,7 +83,7 @@ describe('ShopInfo (S-01, #301, #302, #303)', () => {
           phoneHref: null,
           email: null,
           mapLink: null,
-          mapAvailable: false,
+          mapEmbedUrl: null,
         },
       },
     })

@@ -127,6 +127,9 @@ NORMATIVE. Read it before implementing anything non-trivial.
   Netlify choice; amends D-31, D-39): `cloudflare_module` build, Worker
   secrets, request-scoped database client on Workers
   (server/plugins/database-request-scope.ts); D-86 release unchanged
+- Part 4 §16.33 — the shop map is Google Maps, click-to-load (D-97, replaces
+  #302's static image): nothing of Google's loads until „Zobraziť mapu“;
+  the link opens Google Maps; distance pricing stays on Mapy.com (D-74)
 
 ## Precedence when instructions conflict
 1. Part 4 §16.2 implementation-review decisions (D-38…D-42)

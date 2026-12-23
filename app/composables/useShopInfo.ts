@@ -10,7 +10,7 @@ export interface ShopInfoView {
   phoneHref: string | null
   email: string | null
   address: string | null
-  mapAvailable: boolean
+  mapEmbedUrl: string | null
   mapLink: string | null
 }
 

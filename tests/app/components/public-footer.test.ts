@@ -18,8 +18,8 @@ const info = {
   phoneHref: 'tel:+421911503696',
   email: 'greenstar@greenstar.sk',
   address: 'Májová 103, 956 21 Jacovce',
-  mapAvailable: true,
-  mapLink: 'https://mapy.com/s/rentstar',
+  mapEmbedUrl: 'https://www.google.com/maps?q=48.59%2C18.15&output=embed',
+  mapLink: 'https://www.google.com/maps/search/?api=1&query=48.59%2C18.15',
 }
 
 describe('PublicFooter (C-32)', () => {
@@ -31,7 +31,7 @@ describe('PublicFooter (C-32)', () => {
       expect.arrayContaining([
         'tel:+421911503696',
         'mailto:greenstar@greenstar.sk',
-        'https://mapy.com/s/rentstar',
+        'https://www.google.com/maps/search/?api=1&query=48.59%2C18.15',
       ]),
     )
     expect(footer.find('address').text()).toBe('Májová 103, 956 21 Jacovce')

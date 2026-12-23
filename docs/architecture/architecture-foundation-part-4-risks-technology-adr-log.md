@@ -6,7 +6,7 @@
 | **Status** | Draft — authoritative for technology selection and risk |
 | **Scope** | Sections 13–16 and the Open Questions appendix. Section 17 (Independent Review) is Part 5. Section 16.2 reconciles the 04 August 2026 implementation review (`docs/reviews/implementation-review-2026-08-04.md`, findings `IR-01`…`IR-13`). |
 | **Depends on** | Parts 1, 2 and 3, all **frozen**. Their identifiers are referenced, never restated or renumbered. Section 16 reconciles Part 5's independent review; because Parts 1–3 are frozen, its corrections are expressed here as new decisions and flagged supersessions rather than as edits to those parts. |
-| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.21, `D-85`; in §16.22, `D-86`; in §16.23, `D-87`; in §16.24, `D-88`; in §16.25, `D-89`; in §16.26, `D-90`; in §16.27, `D-91`; in §16.28, `D-92`; in §16.29, `D-93`; in §16.30, `D-94`; in §16.31, `D-95`; in §16.32, `D-96`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
+| **Adds** | Decisions `D-24`…`D-32` (technology); in the §16 reconciliation pass, `D-10` and `D-33`…`D-37`; in the §16.2 implementation-review pass, `D-38`…`D-42`; in the §16.3 interface-design pass, `D-43`…`D-53`; in the §16.4 catalog pass, `D-54`…`D-60`; in §16.5, `D-61`; in the §16.6 client-feedback pass, `D-62`…`D-67`; in §16.7, `D-68`; in §16.8, `D-69`…`D-72`; in §16.9, `D-73`; in §16.10, `D-74`; in §16.11, `D-75`; in §16.12, `D-76`; in §16.13, `D-77`; in §16.14, `D-78`; in §16.15, `D-79`; in §16.16, `D-80`; in §16.17, `D-81`; in §16.18, `D-82`; in §16.19, `D-83`; in §16.20, `D-84`; in §16.21, `D-85`; in §16.22, `D-86`; in §16.23, `D-87`; in §16.24, `D-88`; in §16.25, `D-89`; in §16.26, `D-90`; in §16.27, `D-91`; in §16.28, `D-92`; in §16.29, `D-93`; in §16.30, `D-94`; in §16.31, `D-95`; in §16.32, `D-96`; in §16.33, `D-97`. Risks `R-01`…`R-17`. Ubiquitous Language: none before §16.4, which adds **PowerSource**, **UseArea** and **Accessory**; §16.18 adds **CustomerProfile**. |
 | **Prices verified** | 18 July 2026, against vendor pricing pages. Every number below has a date on it because every number below will move. |
 
 ### Flags: two contradictions and two defects
@@ -372,6 +372,7 @@ The map. Every decision from D-01, with its owning part and status. Reasoning is
 | **D-94** | **The Operator can keep a ReservationGroup out of Štatistiky (the owner's trials on the production database) and put it back; nothing about the group changes; append-only `statistics_exclusions`, latest row in force; range figures leave it out, "now" figures still count it.** | P4 §16.30 | accepted — owner decision 16 Dec 2026 |
 | **D-95** | **The rest of the admin reviewed on screen: rare row actions behind „⋯“ (`C-39 RowMenu`); Štatistiky with figures in the body face, three tiles a row, a framed range form, a segmented sort and right-aligned numbers; Stav systému worded and failing jobs first; Nastavenia ordered by use; Môj PIN aligned with the other pages; sentence-case form labels on the admin surface.** | P4 §16.31 | accepted — the interface's own judgment, which the owner left to it (16 Dec 2026) |
 | **D-96** | **Hosting moves from Netlify to Cloudflare Workers: Nitro `cloudflare_module`, a request-scoped database client on Workers, configuration and secrets on the Worker; release on demand from `production` (D-86) unchanged.** | P4 §16.32 | accepted — owner decision 19 Dec 2026; supersedes §14.0's hosting choice and R-03's Netlify mitigation; amends D-31 (where production secrets live) and D-39 (on Workers) |
+| **D-97** | **The shop map on the public surface is Google Maps, embedded click-to-load: nothing of Google's loads until the Visitor presses „Zobraziť mapu“; the link opens Google Maps. Distance pricing stays on Mapy.com (D-74).** | P4 §16.33 | accepted — owner decision 23 Dec 2026; replaces #302's same-origin Mapy.com static image; keeps D-42 (no banner) by loading the third party only on request |
 
 ### Long-term implications and migration difficulty — D-24 to D-32
 
@@ -1422,6 +1423,16 @@ Supabase runs in `eu-central-1` (Frankfurt). The R2 buckets (evidence, condition
 - **Data location (D-71) unchanged:** Supabase eu-central-1 and the R2 buckets in EU jurisdiction hold the data; the Worker processes requests. Cloudflare, already a processor for R2, now also hosts the site; the privacy notice says so and lists Cloudflare among US-based processors.
 
 **Trade-offs:** Workers' free allowance (100 000 requests a day) is per account and not shared with Netlify projects. A new connection per request adds latency to the database until Hyperdrive is in front of it. R-03's mitigation text and OQ #9 describe Netlify and are historical from here on.
+
+## 16.33 The shop map moves to Google Maps, click-to-load (23 December 2026)
+
+### D-97 — The shop map is an embedded Google map, loaded only when the Visitor asks for it (replaces #302's static image; keeps D-42)
+
+**Context:** S-01's map of the shop was a Mapy.com static image proxied through `/shop-map` so that no third party reached the Visitor's browser (#302, D-42). After the move to Workers (D-96) it answered 502 on every request, and the owner asked for Google Maps instead (#383).
+
+**Decision (owner, 23 Dec 2026):** an interactive Google map in an iframe. To keep D-42 true — every cookie this platform sets is strictly necessary, so no banner — the iframe is not in the page until the Visitor presses „Zobraziť mapu“; a line under the button says the map comes from Google, which may set its own cookies. The link „Otvoriť v Google Maps“ is always shown, and the footer link points there too. The embed needs no key. `/shop-map` is removed; the Mapy.com static-map gateway stays unused. Delivery's address suggestions and road-distance pricing stay on Mapy.com (D-74).
+
+**Trade-offs:** an interactive map is a third-party embed; click-to-load means the Visitor makes that choice, not the page. The privacy notice says so (version `2026-12-navrh-3`); it is still a draft awaiting the lawyer (OQ #1/#4 conversation).
 
 ## Appendix — Open Questions
 

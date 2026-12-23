@@ -40,7 +40,7 @@ describe('terms page (S-07, D-35)', () => {
       phoneHref: 'tel:+421911503696',
       email: 'greenstar@greenstar.sk',
       address: 'Májová 103, 956 21 Jacovce',
-      mapAvailable: false,
+      mapEmbedUrl: null,
       mapLink: null,
     }))
     const page = await mountSuspended(TermsPage)
