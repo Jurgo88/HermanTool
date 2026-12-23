@@ -9,7 +9,7 @@
 // HandoverIn & Settlement), which act ONLY on the resolved
 // 'handover_out'/'handover_in' outcome, never on a raw scan (per this
 // context's own module doc).
-import { AssetNotFoundError, type AssetRegistryRepository } from '../asset-registry'
+import { AssetNotFoundError, type Asset, type AssetRegistryRepository } from '../asset-registry'
 import type { HandoverPossessionRepository } from './repository'
 import { ScanEventTagNotBoundError, type ScanResolution } from './types'
 import type { TenantId } from '../_shared'
@@ -40,4 +40,20 @@ export async function resolveScanEvent(
   if (asset.status === 'rentable') return { kind: 'handover_out', asset, scanEvent }
   if (asset.status === 'in_possession') return { kind: 'handover_in', asset, scanEvent }
   return { kind: 'asset_lookup', asset, scanEvent }
+}
+
+// S-10, FR-18 (#381): which Asset a tag names, read-only. The HandoverOut
+// form shows it before the PIN so a neighbouring label on the sheet is
+// caught on screen, not by a refused HandoverOut. Records no ScanEvent: it
+// resolves nothing (FR-17 stays with resolveScanEvent) and the HandoverOut
+// that follows is the act. Tenant-scoped through Asset Registry (FR-33).
+export async function lookUpAssetTag(
+  assetRegistry: AssetRegistryRepository,
+  params: { tenantId: TenantId; tagCode: string },
+): Promise<Asset> {
+  const tag = await assetRegistry.getActiveTagBinding(params.tenantId, params.tagCode)
+  if (!tag) throw new ScanEventTagNotBoundError(params.tagCode)
+  const asset = await assetRegistry.getAsset(params.tenantId, tag.assetId)
+  if (!asset) throw new AssetNotFoundError(tag.assetId)
+  return asset
 }

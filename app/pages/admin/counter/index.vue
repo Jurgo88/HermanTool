@@ -63,6 +63,7 @@ interface TodaysReturnView {
 
 interface AssetTypeView {
   id: number
+  name: string
   depositAmount: { amount: number; currency: string }
 }
 
@@ -238,6 +239,7 @@ async function startHandoverOut(pickup: TodaysPickupView) {
   verificationDone.value = false
   setEvidenceFile(null)
   outTagCode.value = ''
+  outTagCheck.value = { state: 'idle' }
   outPhotos.value = []
   outLate.value = emptyLateAttestation()
   panel.value = 'handoverOut'
@@ -368,6 +370,7 @@ async function retryOutPhoto(index: number) {
 // S-17: a late record needs its time and reason before the PIN is asked for.
 function requestOutPin() {
   if (outPhotos.value.length === 0) return
+  if (outTagCheck.value.state === 'mismatch' || outTagCheck.value.state === 'unknown') return
   if (!isLateAttestationComplete(outLate.value)) {
     errorCode.value = null
     errorMessage.value = sk.lateAttestation.incomplete
@@ -452,9 +455,60 @@ const handoverInBackGuard = computed(() =>
 )
 const settlingAgreementId = ref<number | null>(null)
 
+// S-10, FR-18 (#381): the tag is named before the PIN, so a neighbouring
+// label caught by the camera is seen on screen, not as a refused HandoverOut.
+// Advisory only — the server still refuses a mismatch (AssetTypeMismatchError).
+type OutTagCheck =
+  | { state: 'idle' }
+  | { state: 'match'; name: string }
+  | { state: 'mismatch'; name: string }
+  | { state: 'unknown'; tag: string }
+const outTagCheck = ref<OutTagCheck>({ state: 'idle' })
+let outTagCheckSeq = 0
+
+async function checkOutTag(tagCode: string) {
+  const code = tagCode.trim()
+  const seq = ++outTagCheckSeq
+  if (!code || !activePickup.value) {
+    outTagCheck.value = { state: 'idle' }
+    return
+  }
+  try {
+    const { asset } = await $fetch<{ asset: { assetTypeId: number } }>(
+      `/api/handover/tags/${encodeURIComponent(code)}`,
+    )
+    if (seq !== outTagCheckSeq) return
+    const name = assetTypes.value.find((a) => a.id === asset.assetTypeId)?.name ?? code
+    outTagCheck.value =
+      asset.assetTypeId === activePickup.value?.reservation.assetTypeId
+        ? { state: 'match', name }
+        : { state: 'mismatch', name }
+  } catch (err) {
+    if (seq !== outTagCheckSeq) return
+    if (getErrorCode(err) === 'ScanEventTagNotBoundError') {
+      outTagCheck.value = { state: 'unknown', tag: code }
+      return
+    }
+    // Anything else: no verdict here; the HandoverOut itself still decides.
+    outTagCheck.value = { state: 'idle' }
+    await handleAuthError(err)
+  }
+}
+
 function onOutTagScanned(tagCode: string) {
   outTagCode.value = tagCode
+  void checkOutTag(tagCode)
 }
+
+function rescanOutTag() {
+  outTagCheckSeq++
+  outTagCode.value = ''
+  outTagCheck.value = { state: 'idle' }
+}
+
+watch(outTagCode, (value) => {
+  if (!value.trim()) outTagCheck.value = { state: 'idle' }
+})
 
 function startHandoverIn(tagCode: string) {
   errorCode.value = null
@@ -880,9 +934,28 @@ async function confirmSettlement(pin: string) {
               autocomplete="off"
               autocapitalize="characters"
               spellcheck="false"
+              @change="checkOutTag(outTagCode)"
             />
           </template>
         </AppField>
+        <p v-if="outTagCheck.state === 'match'">
+          {{ sk.adminCounter.scannedAsset.replace('{name}', outTagCheck.name) }}
+        </p>
+        <AppAlert
+          v-else-if="outTagCheck.state === 'mismatch'"
+          :message="
+            sk.adminCounter.scannedAssetMismatch
+              .replace('{name}', outTagCheck.name)
+              .replace('{reserved}', activePickup.assetTypeName)
+          "
+        />
+        <AppAlert
+          v-else-if="outTagCheck.state === 'unknown'"
+          :message="sk.adminCounter.scannedTagUnknown.replace('{tag}', outTagCheck.tag)"
+        />
+        <AppButton v-if="outTagCode" type="button" variant="secondary" size="counter" @click="rescanOutTag">
+          {{ sk.adminCounter.rescanAction }}
+        </AppButton>
         <PhotoCapture
           v-model="outPhotos"
           :states="outPhotoStates"
