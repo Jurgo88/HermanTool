@@ -452,6 +452,10 @@ const handoverInBackGuard = computed(() =>
 )
 const settlingAgreementId = ref<number | null>(null)
 
+function onOutTagScanned(tagCode: string) {
+  outTagCode.value = tagCode
+}
+
 function startHandoverIn(tagCode: string) {
   errorCode.value = null
   errorMessage.value = null
@@ -853,6 +857,19 @@ async function confirmSettlement(pin: string) {
             )
           }}
         </p>
+        <!-- S-10, FR-18 (#377): the tag scan chooses the Asset instance. The
+          camera fills the field below; typing stays the fallback (D-45). -->
+        <ScanTarget
+          v-if="!outTagCode"
+          :with-manual="false"
+          :hint-text="sk.adminCounter.scanHint"
+          :denied-text="sk.adminCounter.scanCameraDenied"
+          :unsupported-text="sk.adminCounter.scanCameraUnsupported"
+          :manual-label="sk.adminCounter.scanLabel"
+          :manual-action="sk.adminCounter.scanAction"
+          :scanning-label="sk.adminCounter.scanning"
+          @scan="onOutTagScanned"
+        />
         <AppField :label="sk.adminCounter.tagCodeLabel">
           <template #default="slotProps">
             <input
@@ -860,7 +877,6 @@ async function confirmSettlement(pin: string) {
               v-model="outTagCode"
               type="text"
               required
-              autofocus
               autocomplete="off"
               autocapitalize="characters"
               spellcheck="false"

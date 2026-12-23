@@ -26,8 +26,11 @@ withDefaults(
     manualAction: string
     scanningLabel: string
     pending?: boolean
+    // S-10 (#377): inside a form that already has its own tag-code field,
+    // the camera alone — no second, nested manual form.
+    withManual?: boolean
   }>(),
-  { pending: false },
+  { pending: false, withManual: true },
 )
 
 const emit = defineEmits<{ scan: [tagCode: string] }>()
@@ -149,7 +152,7 @@ defineExpose({ retry: startCamera })
     <p v-else-if="cameraState === 'denied'" role="alert">{{ deniedText }}</p>
     <p v-else-if="cameraState === 'unsupported'">{{ unsupportedText }}</p>
 
-    <form class="scan-target__manual" @submit.prevent="submitManual">
+    <form v-if="withManual" class="scan-target__manual" @submit.prevent="submitManual">
       <label>
         {{ manualLabel }}
         <input v-model="manualCode" type="text" autocomplete="off" />
